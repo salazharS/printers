@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gerar relatório · Printers 4.4</title>
+  <link rel="stylesheet" href="app_theme.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <style>
+    body.reports-dashboard .report-form-card{max-width:1040px;padding:1.4rem 1.5rem;background:#fff;border:1px solid #e9ecef;border-radius:12px;box-shadow:0 2px 10px #0000000d}
+    body.reports-dashboard .report-form-card form{display:grid;gap:1.2rem;color:#34495e}
+    body.reports-dashboard .report-form-card .form-field{display:flex;flex-direction:column;gap:.4rem;min-width:0;color:#40556b;font-size:.9rem;font-weight:600}
+    body.reports-dashboard .report-form-card .form-field input,body.reports-dashboard .report-form-card .form-field select{box-sizing:border-box;width:100%;min-height:44px;padding:.6rem .75rem;border:1px solid #d4dde7;border-radius:7px;background:#fff;color:#24364b;font:inherit;font-weight:400}
+    body.reports-dashboard .report-form-card .form-field input:focus,body.reports-dashboard .report-form-card .form-field select:focus{outline:0;border-color:#3498db;box-shadow:0 0 0 3px rgba(52,152,219,.14)}
+    body.reports-dashboard .report-page-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;align-items:start}
+    body.reports-dashboard .report-page-grid .span-all{grid-column:1/-1}
+    body.reports-dashboard .report-page-grid fieldset{min-width:0;margin:0;padding:.85rem;border:1px solid #e5ebf1;border-radius:9px}
+    body.reports-dashboard .report-page-grid legend{padding:0 .35rem;color:#40556b;font-size:.9rem;font-weight:600}
+    body.reports-dashboard .report-checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.45rem .8rem;max-height:250px;overflow:auto}
+    body.reports-dashboard .report-checks label{display:flex;gap:.5rem;align-items:flex-start;color:#40556b;font-size:.9rem;overflow-wrap:anywhere}
+    body.reports-dashboard .report-checks input{margin-top:.2rem;accent-color:#3498db}
+    body.reports-dashboard .report-page-actions{display:flex;justify-content:flex-end;gap:.65rem;margin-top:1.2rem;padding-top:1rem;border-top:1px solid #e9edf1}
+    body.reports-dashboard .report-status{margin:.8rem 0 0;color:#40556b}
+    body.reports-dashboard .report-status.error{color:#b42318}
+    .settings-detail-toolbar{display:flex;align-items:center;gap:.8rem;margin-bottom:1rem}
+    @media(max-width:600px){.settings-detail-toolbar{align-items:flex-start;flex-direction:column}}
+    @media(max-width:700px){body.reports-dashboard .report-page-grid{grid-template-columns:1fr}body.reports-dashboard .report-page-grid .span-all{grid-column:auto}body.reports-dashboard .report-checks{grid-template-columns:1fr}body.reports-dashboard .report-page-actions{flex-wrap:wrap}body.reports-dashboard .report-page-actions .btn{flex:1}}
+  </style>
+</head>
+<body class="reports-dashboard">
+  <header class="header"><div class="header-content">
+    <a class="logo" href="home.html"><i class="fas fa-print" aria-hidden="true"></i> Printers</a>
+    <div class="header-actions"><nav class="header-nav" aria-label="Navegação principal"><a href="home.html">Início</a><a href="printer_dashboard.html">Impressoras</a><a href="consumables_dashboard.html" aria-current="page">Relatórios</a><a href="toner_dashboard.html">Consumíveis</a><a href="trocas_dashboard.html">Trocas</a><a href="eco_dashboard.html">ECO</a><a href="settings.html">Configurações</a></nav></div>
+  </div></header>
+  <main class="main-content">
+    <nav class="breadcrumb" aria-label="Você está em"><a href="home.html"><i class="fas fa-home" aria-hidden="true"></i> Início</a><i class="fas fa-chevron-right" aria-hidden="true"></i><a href="consumables_dashboard.html">Relatórios</a><i class="fas fa-chevron-right" aria-hidden="true"></i><span>Gerar relatório</span></nav>
+    <header class="page-heading"><div><h1>Gerar relatório de consumíveis</h1><p>Defina o conteúdo do arquivo CSV. O período e os filtros atuais do painel são carregados inicialmente.</p></div></header>
+    <div class="settings-detail-toolbar"><a class="btn" href="consumables_dashboard.html"><i class="fas fa-arrow-left" aria-hidden="true"></i> Voltar</a></div>
+    <section class="report-form-card">
+      <form id="reportForm">
+        <div class="report-page-grid">
+          <label class="form-field">Tipo de dado<select name="metric"><option value="both">Trocas e observações</option><option value="events">Trocas</option><option value="observations">Observações de consumíveis</option><option value="cyclePages">Páginas por ciclo de troca</option><option value="pages">Páginas impressas por período</option><option value="cost">Gasto estimado nas trocas</option></select></label>
+          <label class="form-field">Período<select name="period"><option value="all">Todo o período</option><option value="today">Hoje</option><option value="month">Este mês</option><option value="sixMonths">Últimos 6 meses</option><option value="year">Último ano</option><option value="custom">Personalizado</option></select></label>
+          <label class="form-field custom-date-field" hidden>De<input name="from" type="date"></label>
+          <label class="form-field custom-date-field" hidden>Até<input name="to" type="date"></label>
+          <fieldset><legend>Impressoras</legend><div class="report-checks" id="printerOptions"><span>Carregando…</span></div></fieldset>
+          <fieldset><legend>Suprimentos</legend><div class="report-checks" id="supplyOptions"><span>Carregando…</span></div></fieldset>
+          <p class="filter-helpbox span-all">O CSV usa ponto e vírgula, inclui cabeçalho e pode ser aberto em planilhas. Trocas sem data conhecida não entram em filtros com período.</p>
+        </div>
+        <div class="report-page-actions"><a class="btn" href="consumables_dashboard.html">Voltar ao relatório</a><button class="btn btn-primary" id="downloadReport" type="submit" disabled><i class="fas fa-download" aria-hidden="true"></i> Baixar CSV</button></div>
+        <p class="report-status" id="reportStatus" role="status" aria-live="polite">Carregando histórico…</p>
+      </form>
+    </section>
+  </main>
+  <footer><div style="color:grey;opacity:.2;font-size:12px;text-align:center;margin:2rem 0 1.2rem"><p>Made by Felps</p></div></footer>
+  <script src="consumables_report.js"></script>
+</body>
+</html>

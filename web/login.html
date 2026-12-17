@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Entrar · Printers</title><link rel="stylesheet" href="app_theme.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <style>
+    body.auth-page{min-height:100vh;margin:0;padding:0;display:grid;grid-template-rows:auto 1fr auto;background:#f8f9fa}
+    .auth-header{min-height:80px;background:#0154a2;color:white;display:flex;align-items:center;padding:0 max(1rem,calc((100% - 1760px)/2 + clamp(1rem,2.2vw,2.5rem)));box-shadow:0 2px 10px #0000001a}
+    .auth-logo{color:#fff;text-decoration:none;font-size:1.35rem;font-weight:700}.auth-logo i{margin-right:.5rem}
+    .auth-main{display:grid;place-items:center;padding:2rem 1rem}
+    .auth-card{width:min(100%,460px);border:1px solid #e9ecef;border-radius:12px;background:#fff;box-shadow:0 8px 28px #193e5b14;overflow:hidden}
+    .auth-card-head{padding:1.5rem 1.75rem;background:#0154a2;color:#fff}.auth-card-head h1{font-size:1.35rem;margin:0}.auth-card-head p{margin:.4rem 0 0;color:#d5e8f8;font-size:.92rem}
+    .auth-card-body{padding:1.75rem}.auth-fields{display:grid;gap:1rem}.auth-field{display:grid;gap:.4rem;color:#40566c;font-weight:600;font-size:.9rem}.auth-field input,.auth-field select{height:46px;border:1px solid #cfdbe6;border-radius:8px;padding:.65rem .8rem;font:inherit;font-weight:400;color:#20364b;background:#fff}.auth-field input:focus,.auth-field select:focus{outline:0;border-color:#3597d8;box-shadow:0 0 0 3px #d9edfb}.auth-field small{font-weight:400;color:#718196}
+    .auth-message{margin:0;padding:.75rem .85rem;border-radius:7px;background:#fff5e5;color:#775515;font-size:.9rem;line-height:1.45}.auth-message.error{background:#fff0ef;color:#a12a22}.auth-message:empty{display:none}
+    .auth-submit{width:100%;justify-content:center;margin-top:.2rem}.auth-secure-note{display:flex;gap:.55rem;align-items:center;margin:1rem 0 0;color:#61758a;font-size:.82rem}.auth-secure-note i{color:#16845b}
+    .auth-footer{padding:1rem;color:#8996a3;text-align:center;font-size:.78rem}
+    @media(max-width:540px){.auth-card-head{padding:1.25rem}.auth-card-body{padding:1.25rem}.auth-header{height:64px}}
+  </style>
+</head>
+<body class="auth-page">
+  <header class="auth-header"><a class="auth-logo" href="/login.html"><i class="fas fa-print" aria-hidden="true"></i>Printers</a></header>
+  <main class="auth-main"><section class="auth-card" aria-labelledby="loginTitle">
+    <div class="auth-card-head"><h1 id="loginTitle">Acessar o painel</h1><p>Entre com sua conta local ou do Active Directory.</p></div>
+    <div class="auth-card-body"><form id="loginForm" class="auth-fields">
+      <label class="auth-field">Método de acesso<select id="provider" name="provider"><option value="ldap" selected>Active Directory</option><option value="local">Conta local</option></select></label>
+      <label class="auth-field"><span id="usernameLabel">Usuário</span><input id="username" name="username" autocomplete="username" required maxlength="256" autofocus><small id="usernameHint">Conta local do administrador.</small></label>
+      <label class="auth-field">Senha<input id="password" name="password" type="password" autocomplete="current-password" required maxlength="1024"></label>
+      <p class="auth-message" id="authMessage" role="alert" aria-live="polite"></p>
+      <button class="btn btn-primary auth-submit" id="loginButton" type="submit"><i class="fas fa-right-to-bracket" aria-hidden="true"></i> Entrar</button>
+    </form><p class="auth-secure-note"><i class="fas fa-shield-halved" aria-hidden="true"></i><span>As alterações são permitidas conforme o perfil da sua conta.</span></p></div>
+  </section></main>
+  <script>
+    const $=id=>document.getElementById(id), params=new URLSearchParams(location.search);
+    function message(text,error=false){$('authMessage').textContent=text;$('authMessage').classList.toggle('error',error)}
+    function updateProviderFields(){const ldap=$('provider').value==='ldap';$('usernameLabel').textContent=ldap?'Usuário do domínio':'Usuário';$('usernameHint').textContent=ldap?'Use usuário@domínio ou DOMÍNIO\\usuário.':'Conta local do administrador.'}
+    $('provider').addEventListener('change',updateProviderFields);
+    fetch('/api/auth/status',{cache:'no-store'}).then(r=>r.json()).then(status=>{
+      const ldapOption=$('provider').querySelector('option[value="ldap"]');ldapOption.disabled=!status.ldapEnabled;
+      if(!status.ldapEnabled)$('provider').value='local';updateProviderFields();
+      if(status.setupRequired&&status.isLocal){location.replace('/setup.html');return}
+      if(status.setupRequired&&!status.isLocal)message('O primeiro administrador precisa ser criado no próprio computador que executa o serviço.',true);
+    }).catch(()=>message('Não foi possível verificar o serviço de autenticação.',true));
+    $('loginForm').addEventListener('submit',async event=>{event.preventDefault();$('loginButton').disabled=true;message('Validando acesso...');try{const response=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:$('provider').value,username:$('username').value,password:$('password').value,next:params.get('next')||'/home.html'})});const result=await response.json();if(!response.ok)throw new Error(result.error||'Não foi possível entrar.');$('password').value='';location.replace(result.next||'/home.html')}catch(error){message(error.message,true);$('loginButton').disabled=false}});
+  </script>
+</body>
+</html>

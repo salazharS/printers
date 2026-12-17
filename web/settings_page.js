@@ -1,0 +1,156 @@
+(() => {
+  const page = document.body.dataset.settingsPage;
+  const $ = id => document.getElementById(id);
+  const fieldMap = {
+    service: {service: ['webHost', 'webPort', 'collectionIntervalMinutes']},
+    https: {service: ['tlsEnabled', 'tlsServerName', 'tlsCertificatePath', 'tlsPrivateKeyPath']},
+    ldap: {access: ['ldapEnabled', 'isActiveDirectory', 'ldapsUrl', 'caCertificatePath', 'userDomain', 'ldapBindUsername', 'authenticationQuery', 'userFilter', 'displayNameAttribute', 'emailAttribute', 'baseDn', 'defaultRole']},
+    groups: {access: ['viewerMembers', 'technicianMembers', 'adminMembers']},
+  }[page];
+  if (!fieldMap) return;
+  const memberFields = new Set(['viewerMembers', 'technicianMembers', 'adminMembers']);
+  const toggles = new Set(['tlsEnabled', 'ldapEnabled', 'isActiveDirectory']);
+  const actionIds = ['saveSettings', 'generateCsr', 'installCertificate', 'testLdap', 'testLdapConnection'];
+  function setStatus(message, kind = '') {
+    const dot = $('settingsStatusDot');
+    $('settingsStatusText').textContent = message;
+    dot.className = `settings-status-dot${kind ? ` is-${kind}` : ''}`;
+  }
+  function setFeedback(message, kind = '') {
+    $('settingsFeedback').textContent = message;
+    $('settingsFeedback').className = `settings-feedback${kind ? ` is-${kind}` : ''}`;
+  }
+  function setEditable(enabled) {
+    for (const scope of Object.keys(fieldMap)) {
+      for (const id of fieldMap[scope]) $(id).disabled = !enabled;
+    }
+    for (const id of ['ldapBindPassword', 'clearLdapBindPassword', 'ldapConnectionTestPassword', 'ldapTestUsername', 'ldapTestPassword', 'ldapSampleUsername']) {
+      if ($(id)) $(id).disabled = !enabled;
+    }
+    for (const id of actionIds) if ($(id)) $(id).disabled = !enabled;
+  }
+  function readValue(id) {
+    const element = $(id);
+    if (toggles.has(id)) return element.checked;
+    if (memberFields.has(id)) return element.value.split(/\r?\n/).map(value => value.trim()).filter(Boolean);
+    if (element.type === 'number') return Number(element.value);
+    return element.value.trim();
+  }
+  function makePayload() {
+    const payload = {service: {}, access: {}};
+    for (const [scope, ids] of Object.entries(fieldMap)) {
+      for (const id of ids) payload[scope][id] = readValue(id);
+    }
+    if (page === 'ldap') {
+      payload.access.ldapBindPassword = $('ldapBindPassword').value;
+      payload.access.clearLdapBindPassword = $('clearLdapBindPassword').checked;
+    }
+    return payload;
+  }
+  async function loadSettings() {
+    setStatus('Carregando'); setFeedback(''); setEditable(false);
+    try {
+      const response = await fetch('/api/settings', {cache: 'no-store'});
+      if (!response.ok) throw new Error(response.status === 403 ? 'Configurações disponíveis para Técnicos e Administradores.' : 'Não foi possível carregar as configurações.');
+      const data = await response.json();
+      for (const [scope, ids] of Object.entries(fieldMap)) {
+        for (const id of ids) {
+          const element = $(id), value = data[scope]?.[id];
+          if (toggles.has(id)) element.checked = Boolean(value);
+          else if (memberFields.has(id)) element.value = (value || []).join('\n');
+          else if (value !== undefined) element.value = value;
+        }
+      }
+      if (page === 'ldap') {
+        $('ldapBindPassword').value = '';
+        $('clearLdapBindPassword').checked = false;
+        $('ldapBindPasswordStatus').textContent = data.access.ldapBindPasswordConfigured
+          ? 'Há uma senha de bind protegida salva. Deixe vazio para mantê-la ou informe outra para substituir.'
+          : 'Nenhuma senha de bind está salva. Ao salvar, ela fica protegida pelo Windows DPAPI.';
+      }
+      if (page === 'groups') $('adminMembers').disabled = !data.access.adminMembersEditable;
+      setEditable(true);
+      if (page === 'groups') $('adminMembers').disabled = !data.access.adminMembersEditable;
+      setStatus('Configurações carregadas', 'ok');
+    } catch (error) {
+      setEditable(false); setStatus('Acesso indisponível', 'warn'); setFeedback(error.message, 'error');
+    }
+  }
+  function validateLdap(requireConnection = false) {
+    const rawUrl = $('ldapsUrl').value.trim(), ca = $('caCertificatePath').value.trim();
+    let query = $('authenticationQuery').value.trim();
+    if (query && !query.endsWith('=')) { query += '='; $('authenticationQuery').value = query; }
+    const filter = $('userFilter').value.trim();
+    if (requireConnection && !rawUrl) return 'Informe o servidor LDAP antes de testar.';
+    if (requireConnection && !$('baseDn').value.trim()) return 'Informe o DN base antes de testar.';
+    if (rawUrl) {
+      let parsed; try { parsed = new URL(rawUrl); } catch { return 'Informe ldap://servidor:389 ou ldaps://servidor:636.'; }
+      if (!['ldap:', 'ldaps:'].includes(parsed.protocol) || !parsed.hostname || parsed.username || parsed.password || !['', '/'].includes(parsed.pathname) || parsed.search || parsed.hash) return 'Use ldap://servidor:389 ou ldaps://servidor:636, sem usuário ou senha no endereço.';
+    }
+    if (/^(ldap|ldaps|https?):\/\//i.test(ca)) return 'Certificado da CA espera um caminho para arquivo PEM.';
+    if (query && !/^[A-Za-z][A-Za-z0-9-]*=$/.test(query)) return 'Consulta de autenticação inválida. Use um atributo seguido de =.';
+    if (filter && /^[&|!]/.test(filter) && !filter.endsWith(')')) return 'Confira a expressão do filtro LDAP.';
+    if ($('ldapEnabled').checked && !rawUrl) return 'Informe o servidor LDAP para ativar o login LDAP.';
+    return '';
+  }
+  $('settingsForm').addEventListener('submit', async event => {
+    event.preventDefault();
+    if (page === 'ldap') { const error = validateLdap(); if (error) { setFeedback(error, 'error'); return; } }
+    setFeedback('Salvando...');
+    try {
+      const response = await fetch('/api/settings', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(makePayload())});
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || 'Não foi possível salvar as configurações.');
+      await loadSettings();
+      setFeedback(result.restartRequired ? 'Configurações salvas. Algumas alterações exigem reiniciar o serviço.' : 'Configurações salvas.', 'success');
+    } catch (error) { setFeedback(error.message, 'error'); }
+  });
+  if (page === 'https') {
+    let requestId = '';
+    $('generateCsr').addEventListener('click', async () => {
+      $('tlsFeedback').textContent = 'Gerando solicitação...';
+      try {
+        const response = await fetch('/api/settings/tls/csr', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({serverName: $('tlsServerName').value.trim(), organization: $('certificateOrganization').value.trim()})});
+        const result = await response.json(); if (!response.ok) throw new Error(result.error || 'Não foi possível gerar a CSR.');
+        requestId = result.requestId; $('csrOutput').value = result.csr; $('installCertificate').disabled = false;
+        $('tlsFeedback').textContent = `CSR pronta para ${result.serverName}.`;
+      } catch (error) { $('tlsFeedback').textContent = error.message; }
+    });
+    $('installCertificate').addEventListener('click', async () => {
+      $('tlsFeedback').textContent = 'Validando e instalando certificado...';
+      try {
+        const response = await fetch('/api/settings/tls/install', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({requestId, certificate: $('signedCertificate').value})});
+        const result = await response.json(); if (!response.ok) throw new Error(result.error || 'Não foi possível instalar o certificado.');
+        $('tlsServerName').value = result.serverName; $('tlsCertificatePath').value = result.certificatePath; $('tlsPrivateKeyPath').value = result.privateKeyPath;
+        $('tlsEnabled').checked = false; $('tlsFeedback').textContent = `Certificado instalado até ${new Date(result.expiresAt).toLocaleDateString('pt-BR')}. Salve para aplicar.`;
+      } catch (error) { $('tlsFeedback').textContent = error.message; }
+    });
+  }
+  if (page === 'ldap') {
+    $('testLdapConnection').addEventListener('click', async () => {
+      const error = validateLdap(true); if (error) { $('ldapConnectionFeedback').textContent = error; return; }
+      $('ldapConnectionFeedback').textContent = 'Testando conexão e busca...';
+      try {
+        const payload = makePayload();
+        const response = await fetch('/api/settings/ldap/connection-test', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({access: payload.access, ldapBindPassword: $('ldapConnectionTestPassword').value || payload.access.ldapBindPassword, sampleUsername: $('ldapSampleUsername').value.trim()})});
+        const result = await response.json(); if (!response.ok) throw new Error(result.error || 'O teste de conexão falhou.');
+        $('ldapConnectionTestPassword').value = '';
+        const transport = result.encrypted ? 'LDAPS' : 'LDAP sem TLS';
+        $('ldapConnectionFeedback').textContent = result.sampleFound === null ? `Conexão ${transport} e bind válidos.` : result.sampleFound === 1 ? `Conexão ${transport}, bind e busca válidos.` : result.sampleFound === 0 ? 'Conexão e bind válidos, mas nenhum usuário correspondeu.' : `A busca retornou ${result.sampleFound} contas; ajuste o filtro.`;
+      } catch (error) { $('ldapConnectionFeedback').textContent = error.message; }
+    });
+    $('testLdap').addEventListener('click', async () => {
+      const error = validateLdap(true); if (error) { $('ldapFeedback').textContent = error; return; }
+      $('ldapFeedback').textContent = 'Validando login e perfil...';
+      try {
+        const response = await fetch('/api/settings/ldap/test', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({...makePayload(), username: $('ldapTestUsername').value.trim(), password: $('ldapTestPassword').value})});
+        const result = await response.json(); if (!response.ok) throw new Error(result.error || 'O teste de login falhou.');
+        $('ldapTestPassword').value = '';
+        const roles = {admin: 'Administrador', technician: 'Técnico', viewer: 'Visualização'};
+        $('ldapFeedback').textContent = `Login válido. Conta: ${result.user.displayName} · perfil ${roles[result.user.role] || result.user.role}.`;
+      } catch (error) { $('ldapFeedback').textContent = error.message; }
+    });
+    for (const id of ['authenticationQuery', 'userFilter']) $(id).addEventListener('blur', () => validateLdap(false));
+  }
+  loadSettings();
+})();

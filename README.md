@@ -1,0 +1,131 @@
+# Printers4.4
+
+Painel local para monitoramento de impressoras de diferentes fabricantes, histórico de consumíveis e estoque compartilhado. Cada fabricante precisa de um perfil de seletores para o HTML do equipamento. Esta versão roda como um serviço Windows e hospeda o painel e os cadastros na porta `8964`; o endereço depende de `webHost` em `config/service_config.json` (loopback por padrão).
+
+## Serviço único
+
+O serviço `printers` executa a coleta completa e hospeda o servidor web. Na inicialização ele coleta uma vez; depois repete no intervalo definido por `collectionIntervalMinutes` em `config/service_config.json` (padrão de 60 minutos; mínimo de 5). O estado e o horário da última coleta continuam no detalhe da impressora. Não há serviço nem página separados para Availability: o resultado de conexão vem da solicitação HTTP feita pela própria coleta. O instalador migra identidades anteriores (`printerss` e `printers-collector`) somente quando apontam para este executável.
+
+O serviço inicia automaticamente com o Windows depois de instalado. A interface (`webHost`) pode ser configurada para loopback ou para um endereço da rede local; a porta padrão é `8964`.
+
+## Instalação e execução
+
+Requisitos para compilar: Windows, Python 3.9 ou superior. Na pasta Printers4.4:
+
+```powershell
+Copy-Item config/config.example.json config/config.json
+Copy-Item config/service_config.example.json config/service_config.json
+Copy-Item config/access_config.example.json config/access_config.json
+python -m pip install -r tools/requirements-build.txt
+./tools/build_printers44.ps1
+```
+
+O executável é criado em `.build/deployment/printers44.exe`, sem substituir o executável que possa estar em uso. Para a atualização normal, abra PowerShell como administrador e execute `tools/compilar_printers44.bat`; o script compila em staging, para o serviço somente para trocar o executável e tenta restaurar os serviços existentes se a atualização falhar. Na primeira instalação, copie o executável do staging para a raiz antes de executar o instalador.
+
+### Instalador portátil
+
+`tools/install_service.ps1` é genérico: não contém usuário, empresa, IP nem caminho de uma instalação específica. Tudo vem dos parâmetros ou de `config/service_config.json` da instalação. Por padrão instala em `C:\ProgramData\Printers`, com ACL própria (SYSTEM e Administradores totais; conta do serviço apenas Modificar) e o serviço rodando como conta virtual de baixo privilégio `NT SERVICE\<nome do serviço>` (sem senha). Execute em PowerShell elevado, na pasta que contém `printers44.exe` (exe, `web/`, `printers44/` e `tools/`):
+
+```powershell
+./tools/install_service.ps1                                   # instala ou atualiza em C:\ProgramData\Printers
+./tools/install_service.ps1 -Root 'D:\Printers'               # outra raiz
+./tools/install_service.ps1 -MigrateFrom 'C:\caminho\antigo'  # copia config/ e data/ de uma instalação anterior
+./tools/install_service.ps1 -SkipHealth                       # não valida /api/health ao final
+```
+
+O instalador para o serviço e aguarda o processo sair antes de trocar o executável, nunca sobrescreve `config/` e `data/` existentes, re-cifra o segredo LDAP no escopo de máquina (executando o próprio exe como SYSTEM via tarefa agendada) para que o serviço leia as credenciais após a mudança de conta ou de máquina e restaura o serviço anterior se algo falhar. Para levar a instalação para outra máquina, copie o inventário (`config/printer_data.json`), `data/` e as listas de acesso; as credenciais DPAPI (`ldap-bind.dpapi`, `printer_credentials.txt`) e a chave TLS não são portáveis e precisam ser cadastradas de novo. `config/local_users.json` (somente hashes PBKDF2) pode ser copiado.
+
+Abra `http://<webHost>:<webPort>/` enquanto HTTPS estiver desativado; ao habilitá-lo em Configurações, use `https://<webHost>:<webPort>/`. Para parar e remover o serviço:
+
+```powershell
+./tools/remove_service.ps1
+```
+
+Para desenvolvimento sem instalar o serviço, execute `python -m printers44.printers_app --console`. O painel e a coleta iniciam juntos. `printers44.exe --web-only` inicia apenas o servidor para validar o pacote, sem consultar impressoras. Não execute `--console` enquanto o serviço já estiver ativo, pois ambos disputariam a porta e poderiam coletar simultaneamente.
+
+## Estrutura de pastas
+
+- `printers44/`: módulos Python do serviço, coleta, histórico, estoque e análise.
+- `printers44/authentication.py`: contas locais, autenticação LDAPS, sessões e perfis.
+- `printers44/tls_management.py`: CSR e instalação validada de certificados PEM de servidor.
+- `web/settings.html`: índice de cards para as páginas `settings_servico.html`, `settings_https.html`, `settings_ldap.html`, `settings_grupos.html` e `settings_selectors.html`. A tela de seletores administra perfis por fabricante; LDAP mantém testes separados de bind/pesquisa e login/perfil.
+- `web/`: páginas HTML e estilos empacotados no executável.
+- `tools/`: build, instalação/remoção do serviço, especificação PyInstaller e dependências de build.
+- `config/`: inventário (`printer_data.json`), configurações locais e modelos `.example.json`.
+- `data/`: histórico, pools de estoque, resumos e logs persistentes.
+- `tests/`: testes automatizados.
+
+O executável `printers44.exe` permanece na raiz como ponto de entrada do serviço. Inventário e configurações são lidos da pasta `config/`; não os mova sem atualizar a configuração e reconstruir o executável.
+
+## Cadastros pelo painel
+
+Os painéis permitem cadastrar/editar impressoras, associá-las a pools nomeados e registrar ou baixar unidades de estoque. Ao cadastrar uma compra, selecione um pool compartilhado ou uma impressora específica; a referência só determina quais consumíveis estão monitorados. Estoque, análises e baixas respeitam o pool/serial escolhido. A remoção de impressora preserva o histórico. Após coleta, compra ou baixa manual, `toner_analyzer.py` regenera as análises.
+
+O navegador não grava arquivos diretamente: as alterações passam pelo serviço e usam gravações atômicas. No primeiro acesso pelo próprio servidor, abra a página e crie o administrador local com uma senha de pelo menos 14 caracteres; não há senha padrão. Depois, em Configurações, informe LDAP/LDAPS e o Base DN editável. Grupos Visualização, Técnico e Administrador são locais do Printers e recebem logins do AD; não precisam existir no Active Directory. Somente Administradores veem e acessam Configurações. Alterações de interface, porta e HTTPS exigem reiniciar o serviço.
+
+Contas locais autenticam somente no servidor; contas de diretório aceitam LDAP simples (`ldap://...:389`) ou LDAPS (`ldaps://...:636`). LDAP simples não criptografa credenciais; prefira LDAPS com validação do nome e certificado do controlador, usando a confiança do sistema ou uma CA PEM configurada. Opcionalmente, uma conta de serviço pesquisa a pessoa por Base DN, filtro LDAP e consulta de autenticação; a senha pessoal é validada depois por bind no DN encontrado. A senha de serviço é protegida pelo DPAPI do Windows sob a conta do serviço e nunca aparece na resposta da API; a senha pessoal não é armazenada. As listas locais de membros associam UPN ou sAMAccountName a Visualização, Técnico ou Administrador; não consultam grupos `memberOf`. Se qualquer lista tiver usuários, somente contas listadas podem entrar; o perfil padrão só é usado quando as três listas estão vazias. Administrador exige associação explícita e somente Administradores alteram essa lista. A configuração separa teste de bind/pesquisa e teste de login/perfil.
+
+Sessões ficam em memória, expiram após 2 horas sem atividade ou 24 horas e usam cookie HttpOnly/SameSite; com HTTPS, o cookie usa `__Host-` e Secure. O perfil de sessões LDAP é revalidado pelas listas atuais em cada requisição protegida; remover uma conta de todas as listas invalida a sessão na próxima navegação/chamada. Alterações exigem origem idêntica e o perfil Visualização não pode gravar. Temporariamente, login por outro computador também funciona via HTTP para facilitar a implantação; esse tráfego não criptografa senha ou sessão. Para habilitar HTTPS, em Configurações gere uma CSR, envie-a à CA da organização e cole a cadeia assinada; o serviço mantém a chave privada e valida correspondência, SAN, finalidade de servidor TLS e prazo. A raiz da CA ainda precisa estar confiável nos clientes. Restrinja por ACL NTFS a chave privada e `config/local_users.json`; este arquivo guarda apenas hashes PBKDF2 e salts, nunca senhas em texto. Não existe sincronização em massa nem provisionamento de contas do diretório nesta versão; a autenticação e o mapeamento de perfil ocorrem no login.
+
+## Página inicial
+
+A página inicial apresenta um resumo operacional da frota, contagem respondendo na última coleta, páginas medidas hoje, ocorrências críticas, alertas, menores níveis e atividade recente. O painel usa a identidade azul do Printers e adapta os cartões a telas menores. Os quatro indicadores abrem detalhes; o catálogo fornece nome, modelo e IP, e páginas hoje são ordenadas da maior para a menor. O gráfico de colunas compara as cinco maiores produções com escala, valores e cores da paleta de gráficos; o detalhe lista todas. `home_summary.py` deriva os dados persistidos sem iniciar coleta; contadores de páginas exigem leituras suficientes e não são estimados.
+
+## Indicadores de consumíveis
+
+O painel apresenta os resultados persistidos pelo analisador. As estimativas são calculadas separadamente por impressora e consumível:
+
+- **Custo por página:** preço médio registrado dividido pela média de páginas por ciclo.
+- **Vida útil restante:** páginas restantes estimadas = média de páginas por ciclo × nível atual em porcentagem ÷ 100; os dias restantes dividem esse resultado pela média de páginas por dia útil.
+- **Ritmo de impressão:** variação recente dos contadores dividida pelo número de dias úteis do período.
+- **Compra de toner:** sem unidade compatível em estoque, a compra é necessária; com estoque, a recomendação aparece quando a troca prevista está a menos de 20 dias úteis. Com exatamente 20 dias úteis, o item ainda fica em dia.
+- **Outros consumíveis:** a recomendação de compra começa em 20% ou menos, mesmo que exista unidade em estoque.
+- **Alerta crítico:** toner e demais consumíveis ficam críticos em 10% ou menos quando não há unidade compatível em estoque.
+
+Em `web/consumables_dashboard.html`, o período **Consolidado** soma os dados de todo o escopo em uma única categoria, sem dividir os gráficos por mês; inclui eventos com e sem data. Isso permite comparar o gasto estimado acumulado por impressora em colunas. A série **Total de páginas** mostra o contador atual completo por impressora, acumulado ao longo do uso do equipamento. Ela independe do início da coleta e ignora os filtros de período e suprimentos, respeitando a seleção de impressoras. As demais séries de páginas continuam mostrando a variação mensal entre leituras observadas. As opções também estão disponíveis no gráfico comparativo.
+
+Uma data estimada de troca exige pelo menos duas medições de ciclo com contador e nível suficientes. Fins de semana são descontados no prazo; feriados não. Os estados e estimativas são gerados por `printers44/toner_analyzer.py`, após coleta ou alteração do estoque.
+
+### Página ECO
+
+A página `web/eco_dashboard.html` acompanha o período e a impressora selecionados e detalha os resultados por equipamento. Contadores de página não são atribuídos a um suprimento, portanto não há filtro de consumíveis nessa página. Em “Todo o período”, usa-se a leitura mais recente de cada impressora; em períodos delimitados, soma-se a variação entre leituras observadas no intervalo. Impressoras sem contador disponível ficam sem estimativa, em vez de serem tratadas como zero. A página usa os dados persistidos e não inicia coleta.
+
+Os equivalentes ambientais são aproximações por folha A4 simples: água associada à produção do papel de 7,5 L, emissão de 4,64 g CO₂e e custo de papel de R$ 0,06. O equivalente em árvores estima massa de papel usando 80 g/m², formato A4 e a referência de 17 árvores por tonelada curta de papel economizado. Isso não mede água consumida pela organização nem árvores efetivamente abatidas; frente e verso, cobertura, energia, toner, mão de obra e preço real não são conhecidos. A tela informa as premissas e fontes junto aos indicadores.
+
+## Dados e portabilidade
+
+O executável contém o código Python e as páginas HTML/CSS. Arquivos mutáveis ficam em `config/` e `data/`. Preserve essas duas pastas ao fazer backup ou atualizar o executável; `data/` contém retratos, leituras, trocas, estoque e análises. Os diagnósticos ficam em arquivos `.txt` dentro de `data/logs/`, incluindo o log rotativo do serviço e os detalhes de erro da coleta; a interface mostra apenas mensagens genéricas.
+
+Configuração de execução:
+
+- `config/printer_selectors.json`: perfis de fabricantes; o perfil Brother inicial registra seletores da página inicial, monitor, login, manutenção, erros, contadores e classificação.
+- `config/config.json`: nomes opcionais das variáveis de ambiente para autenticação HTTP; não salve senhas neste arquivo.
+- `config/printer_credentials.txt`: credenciais cifradas pelo DPAPI da máquina. Configure ou troque com `python -m printers44.printer_credentials` em um terminal elevado e execute `tools/install_service.ps1` como administrador para restringir a ACL do arquivo. Essa proteção é vinculada à máquina; configure de novo ao migrar para outro computador.
+- `config/printer_data.json`: inventário local. URLs `https://` antigas são convertidas para HTTP na consulta.
+- `config/service_config.json`: intervalo periódico, interface (`webHost`), porta (`webPort`) e parâmetros TLS. Se TLS estiver ativo, o serviço exige certificado e chave em arquivos PEM, com leitura restrita ao serviço e aos administradores.
+- `config/access_config.json`: endereço LDAP/LDAPS, Base DN, mapeamento e listas locais de membros dos perfis; não contém senhas.
+- `config/local_users.json`: hashes e salts das contas locais; criado pelo assistente de primeiro acesso e deve ter ACL NTFS restrita.
+
+Para cadastrar fabricante, abra **Configurações → Perfis de seletores**, crie um perfil baseado no perfil inicial e atualize os seletores CSS e padrões para as páginas do equipamento. Depois de salvo, o fabricante aparece no cadastro. A coleta usa somente o perfil associado; perfil ausente ou inválido gera erro explícito, sem aplicar regras de outro fabricante.
+
+Não distribua credenciais nem inventário de rede fora do ambiente autorizado.
+
+## Coleta e integridade
+
+`printers44/printer_collector.py` é o fluxo completo: status do monitor, toner, manutenção, contadores, retratos e histórico. `printers44/consumables_collector.py` permanece como comando auxiliar e reutiliza o mesmo coletor. As consultas acessam as impressoras por HTTP; o login reconhecido usa a mesma sessão para manter cookies durante a leitura das páginas protegidas. A falha de conexão/login não é convertida em nível zero.
+
+As regras de histórico, detecção de trocas, cálculo de ciclo e estoque compatível estão descritas em `AGENTS.md`. O painel apresenta os JSONs persistidos; o analisador Python calcula os estados e indicadores de compra descritos acima.
+
+## Testes
+
+Execute a suíte sem consultar impressoras reais:
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+Os testes de `printers_app.py` iniciam o servidor em porta temporária e usam uma pasta temporária para confirmar páginas, API e persistência dos cadastros.
+
+
+
+

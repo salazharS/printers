@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*.tmp
+.env
+config/*.json
+config/*.dpapi
+config/*.txt
+config/*.key
+config/*.pem
+data/
+.build/
+*.exe
+*.zip

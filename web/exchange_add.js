@@ -1,0 +1,66 @@
+(() => {
+  const form=document.getElementById('exchangeForm');
+  const message=document.getElementById('exchangeFormMessage');
+  const errorBox=document.getElementById('exchangeFormError');
+  const dateField=form.elements.replacementDate,unknownDate=form.elements.dateUnknown;
+  const eventId=new URLSearchParams(location.search).get('eventId');
+  let catalog=null,editingEvent=null;
+  const api=async(path,payload)=>{
+    let response;
+    try{response=await fetch(path,payload?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}:{cache:'no-store'})}
+    catch{throw Error('Não foi possível conectar ao serviço Printers.')}
+    const result=await response.json();if(!response.ok)throw Error(result.error||'Falha ao processar solicitação.');return result;
+  };
+  const fail=error=>{errorBox.textContent=error.message;errorBox.hidden=false};
+  const populateConsumables=selectedKey=>{
+    const printer=catalog.printers.find(item=>item.serial===form.elements.serial.value);
+    const options=(printer?.consumables||[]).map(item=>new Option(`${item.name} · ${item.key}`,item.key));
+    if(selectedKey&&!options.some(option=>option.value===selectedKey))options.push(new Option(selectedKey,selectedKey));
+    form.elements.consumableKey.replaceChildren(...options);
+    form.elements.consumableKey.disabled=!options.length;
+    if(selectedKey)form.elements.consumableKey.value=selectedKey;
+  };
+  const setUnknownDate=checked=>{unknownDate.checked=checked;dateField.disabled=checked;dateField.required=!checked;if(checked)dateField.value=''};
+  const init=async()=>{
+    try{
+      const [catalogResult,history]=await Promise.all([api('/api/catalog'),api('/api/replacements')]);
+      catalog=catalogResult;
+      form.elements.serial.replaceChildren(...catalog.printers.map(printer=>new Option(`${printer.name||printer.serial} · ${printer.model||''}`,printer.serial)));
+      if(!catalog.printers.length)throw Error('Nenhuma impressora cadastrada foi encontrada.');
+      if(eventId){
+        editingEvent=(history.events||[]).find(event=>event.eventId===eventId);
+        if(!editingEvent||!(editingEvent.manualEntry||editingEvent.type==='replacement_registered'))throw Error('A troca manual não foi encontrada para edição.');
+        document.getElementById('exchangeFormTitle').textContent='Editar troca manual';
+        document.getElementById('exchangeBreadcrumb').textContent='Editar troca';
+        document.getElementById('exchangeSubmitLabel').textContent='Salvar alterações';
+        if(!catalog.printers.some(printer=>printer.serial===editingEvent.serial)){
+          form.elements.serial.add(new Option(`${editingEvent.printerName||editingEvent.serial} · fora da frota ativa`,editingEvent.serial));
+        }
+        form.elements.serial.value=editingEvent.serial||'';
+      }else{
+        const now=new Date(),localDate=new Date(now.getTime()-now.getTimezoneOffset()*60000);
+        dateField.value=localDate.toISOString().slice(0,10);
+      }
+      form.elements.serial.addEventListener('change',()=>populateConsumables(editingEvent?.consumableKey));
+      populateConsumables(editingEvent?.consumableKey);
+      if(editingEvent){
+        form.elements.consumableKey.value=editingEvent.consumableKey||'';
+        const date=editingEvent.detectedAt&&editingEvent.dateStatus!=='unknown'?String(editingEvent.detectedAt).slice(0,10):'';
+        dateField.value=date;setUnknownDate(!date);
+      }
+    }catch(error){fail(error);form.querySelectorAll('input,select,button[type="submit"]').forEach(field=>field.disabled=true)}
+  };
+  unknownDate.addEventListener('change',()=>setUnknownDate(unknownDate.checked));
+  form.addEventListener('submit',async event=>{
+    event.preventDefault();message.textContent='';message.classList.remove('error');
+    const submit=form.querySelector('[type=submit]');submit.disabled=true;
+    const payload={serial:form.elements.serial.value,consumableKey:form.elements.consumableKey.value,replacementDate:unknownDate.checked?'':dateField.value};
+    try{
+      const result=editingEvent?await api('/api/replacements/manual/update',{...payload,eventId:editingEvent.eventId}):await api('/api/replacements/manual',payload);
+      message.textContent=editingEvent?'Alterações salvas.':result.stockUnitsConsumed?'Troca registrada; uma unidade disponível foi baixada do estoque.':unknownDate.checked?'Troca registrada sem data; o estoque não foi alterado.':'Troca registrada.';
+      setTimeout(()=>location.assign('trocas_dashboard.html'),850);
+    }catch(error){message.textContent=error.message;message.classList.add('error')}
+    finally{submit.disabled=false}
+  });
+  init();
+})();

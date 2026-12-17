@@ -1,0 +1,1151 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Impressoras</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <link rel="stylesheet" href="app_theme.css">
+    <script src="maintenance_display.js"></script>
+</head>
+<body class="printer-dashboard">
+    <!-- Header -->
+    <header class="header">
+        <div class="header-content">
+            <a class="logo" href="home.html"><i class="fas fa-print" aria-hidden="true"></i> Printers</a>
+                <div class="header-actions">
+                    <nav class="header-nav" aria-label="Navegação principal"><a href="home.html">Início</a><a href="printer_dashboard.html" aria-current="page">Impressoras</a><a href="consumables_dashboard.html">Relatórios</a><a href="toner_dashboard.html">Consumíveis</a><a href="trocas_dashboard.html">Trocas</a><a href="eco_dashboard.html">ECO</a><a href="settings.html">Configurações</a></nav>
+                </div>
+    </div>
+    </header>
+
+    <!-- Main Content -->
+  <main class="main-content">
+    <nav class="breadcrumb" aria-label="Você está em"><a href="home.html"><i class="fas fa-home" aria-hidden="true"></i> Início</a><i class="fas fa-chevron-right" aria-hidden="true"></i><span>Relatórios</span></nav>
+    <header class="page-heading report-page-heading">
+      <div><h1>Painel de impressoras</h1><p>Status, localização, contadores e manutenção dos equipamentos.</p></div>
+    </header>
+
+        <!-- Stats Cards -->
+        <div class="stats-grid">
+            <div class="stat-card" onclick="showPrintersByStatus('all')">
+                <div class="stat-header">
+                    <div class="stat-title">Total de Impressoras</div>
+                    <div class="stat-icon online">
+                        <i class="fas fa-print"></i>
+                    </div>
+                </div>
+                <div class="stat-value" id="totalPrinters">0</div>
+            </div>
+            <div class="stat-card" onclick="showPrintersByStatus('online')">
+                <div class="stat-header">
+                    <div class="stat-title">Saudáveis</div>
+                    <div class="stat-icon online">
+                        <i class="fas fa-check-circle"></i>
+                    </div>
+                </div>
+                <div class="stat-value" id="onlinePrinters">0</div>
+            </div>
+            <div class="stat-card" onclick="showPrintersByStatus('alert')">
+                <div class="stat-header">
+                    <div class="stat-title">Alerta</div>
+                    <div class="stat-icon alerta">
+                        <i class="fas fa-exclamation-triangle"></i>
+                    </div>
+                </div>
+                <div class="stat-value" id="alertPrinters">0</div>
+            </div>
+            <div class="stat-card" onclick="showPrintersByStatus('error')">
+                <div class="stat-header">
+                    <div class="stat-title">Com Problemas</div>
+                    <div class="stat-icon error">
+                        <i class="fas fa-times-circle"></i>
+                    </div>
+                </div>
+                <div class="stat-value" id="errorPrinters">0</div>
+            </div>
+        </div>
+
+        <!-- Filters Section -->
+        <div class="modal printer-filters-modal" id="printerFiltersModal" aria-hidden="true">
+          <section class="modal-content" role="dialog" aria-modal="true" aria-labelledby="printerFiltersTitle">
+            <div class="modal-header"><h2 class="modal-title" id="printerFiltersTitle">Filtros de impressoras</h2><button class="close" type="button" id="closePrinterFilters" aria-label="Fechar">&times;</button></div>
+            <div class="modal-body">
+        <div class="filters-section">
+            <div class="filters-grid">
+                <div class="filter-group">
+                    <label>Status</label>
+                    <select id="statusFilter">
+                        <option value="">Todos os Status</option>
+                        <option value="online">Conectada</option>
+                        <option value="alerta">Alerta</option>
+                        <option value="offline">Desconectada</option>
+                        <option value="error">Com Problemas</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>Localização</label>
+                    <select id="locationFilter">
+                        <option value="">Todas as Localizações</option>
+                    </select>
+                </div>
+            </div>
+            <div id="metricFilterRows" class="metric-filter-list"></div>
+            <div class="metric-filter-actions">
+                <button type="button" class="btn btn-outline" id="addMetricFilter"><i class="fas fa-plus"></i> Adicionar condição</button>
+            </div>
+            <div class="filters-actions">
+                <button class="btn btn-outline" id="clearFilters">
+                    <i class="fas fa-times"></i>
+                    Limpar Filtros
+                </button>
+                <button class="btn btn-primary" id="applyFilters">
+                    <i class="fas fa-filter"></i>
+                    Aplicar Filtros
+                </button>
+            </div>
+        </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Table Section -->
+        <div class="table-section">
+            <div class="table-header">
+                <div class="table-title">Impressoras</div>
+                <div class="table-actions">
+                    <label class="printer-search"><i class="fas fa-search" aria-hidden="true"></i><input id="printerSearch" type="search" placeholder="Buscar impressora..." aria-label="Buscar por nome da impressora"></label>
+                    <button class="btn-icon filter-trigger" type="button" id="openPrinterFilters" title="Filtrar impressoras" aria-label="Abrir filtros" aria-haspopup="dialog"><i class="fas fa-filter" aria-hidden="true"></i></button>
+                    <label class="rows-per-page"><span>Exibir</span><select id="rowsPerPage" aria-label="Impressoras por página">
+                        <option value="20">20</option>
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                        <option value="100">100</option>
+                    </select></label>
+                </div>
+            </div>
+            <div class="table-container">
+                <div id="loadingState" class="loading">
+                    <div class="spinner"></div>
+                    Carregando dados das impressoras...
+                </div>
+                <table class="printers-table" id="printersTable" style="display: none;">
+                    <thead>
+                        <tr>
+                            <th><input type="checkbox" id="selectAll"></th>
+                            <th>Nome da Impressora</th>
+                            <th>Patrimônio</th>
+                            <th>Número de série</th>
+                            <th>Modelo</th>
+                            <th>Localização</th>
+                            <th>Status</th>
+                            <th>Pool de suprimentos</th>
+                            <th>Consumíveis</th>
+                            <th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="printersTableBody">
+                        <!-- Conteúdo será gerado dinamicamente -->
+                    </tbody>
+                </table>
+            </div>
+            <div class="pagination">
+                <div class="pagination-info">
+                    Mostrando <span id="showingStart">1</span> a <span id="showingEnd">10</span> de <span id="totalRows">0</span> impressoras
+                </div>
+                <div class="pagination-controls" id="paginationControls">
+                    <!-- Controles de paginação serão gerados dinamicamente -->
+                </div>
+            </div>
+        </div>
+    <!-- Modal de status acompanha o conteúdo principal na navegação interna. -->
+    <div id="statusModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 class="modal-title" id="statusModalTitle">Impressoras por Status</h2>
+                <button class="close" onclick="closeStatusModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="statusModalContent">
+                    <!-- Conteúdo será preenchido dinamicamente -->
+                </div>
+            </div>
+        </div>
+    </div>
+    </main>
+
+    <div id="reportContent" style="display:none;">
+        <h1>Relatório de Impressoras</h1>
+        
+        <h2>Resumo</h2>
+        <div>
+            Total: <span id="r_totalPrinters"></span> |
+            Conectadas: <span id="r_onlinePrinters"></span> |
+            Erro: <span id="r_errorPrinters"></span> |
+            Alertas: <span id="r_alertPrinters"></span>
+        </div>
+
+        <h2>Status das Impressoras</h2>
+        <canvas id="statusChart"></canvas>
+
+        <h2>Relatório Detalhado</h2>
+        <div id="r_table"></div>
+     </div>
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- Scripts -->
+    <script>
+        // Variáveis globais
+        let printersData = [];
+        let filteredData = [];
+        let currentPage = 1;
+        let rowsPerPage = 20;
+        let expandedPrinterId = null;
+
+    // Função para carregar os dados das impressoras (ajuste conforme sua lógica atual)
+
+    document.getElementById('loadingState').style.display = 'none';
+    document.getElementById('printersTable').style.display = 'table';   
+
+    async function loadPrinterData() {
+        try {
+            const timestamp = new Date().getTime();
+            const indexResponse = await fetch(`data/history/index.json?t=${timestamp}`, {
+                cache: 'no-cache',
+                headers: { 'Cache-Control': 'no-cache', 'Pragma': 'no-cache' }
+            });
+
+            if (!indexResponse.ok) throw new Error("Erro ao carregar o índice das impressoras");
+            const index = await indexResponse.json();
+            const printers = (await Promise.all((index.printers || []).map(async printer => {
+                const snapshotFile = printer.snapshotFile || (printer.replacementsFile || '').replace('replacements.json', 'latest.json');
+                if (!snapshotFile) return null;
+                const response = await fetch(`data/history/${snapshotFile}?t=${timestamp}`, {cache:'no-cache'});
+                return response.ok ? response.json() : null;
+            }))).filter(Boolean);
+            if (!printers.length) {
+                const legacyResponse = await fetch(`collected_data.json?t=${timestamp}`, {cache:'no-cache'});
+                if (legacyResponse.ok) printers.push(...await legacyResponse.json());
+            }
+
+            
+            printersData = printers;
+            filteredData = [...printersData];
+            updateStats();
+            renderTable();
+            populateLocationFilter();
+            initializeMetricFilters();
+            populateMetricFilter();
+            checkLowConsumables();
+
+        } catch (error) {
+            console.error("Erro:", error);
+        }
+    }
+
+        // Função para popular filtro de localização
+        function populateLocationFilter() {
+            const locations = [...new Set(printersData.map(p => p.location))];
+            const locationFilter = document.getElementById('locationFilter');
+            locationFilter.innerHTML = '<option value="">Todas as Localizações</option>';
+            
+            locations.forEach(location => {
+                const option = document.createElement('option');
+                option.value = location;
+                option.textContent = location;
+                locationFilter.appendChild(option);
+            });
+        }
+
+        function isMonitorStatusAlert(status) {
+            const normalized = String(status || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR');
+            return Boolean(normalized && !['em espera', 'imprimindo', 'pronta', 'sleep'].includes(normalized));
+        }
+
+        function getPrinterAlertMessages(printer) {
+            const messages = [];
+            const monitorStatus = String(printer.monitorStatus || '').trim();
+            if (isMonitorStatusAlert(monitorStatus)) {
+                messages.push(`Alerta: ${monitorStatus}`);
+            }
+            getConsumables(printer).forEach(consumable => {
+                if (consumable.percentage > 0 && consumable.percentage <= 10) {
+                    messages.push(`Alerta: ${consumable.name} em ${consumable.percentage}%`);
+                }
+            });
+            return [...new Set(messages)];
+        }
+
+        function hasPrinterAlert(printer) {
+            return getPrinterAlertMessages(printer).length > 0;
+        }
+
+        function parseMetricNumber(value) {
+            const text = String(value ?? '').replace(/\u00a0/g, ' ');
+            const match = text.match(/-?\d[\d,.]*/);
+            if (!match) return null;
+            const normalized = match[0].replace(/,/g, '');
+            const number = Number(normalized);
+            return Number.isFinite(number) ? number : null;
+        }
+
+        function getItemPercentage(item) {
+            const direct = Number(item?.percentage);
+            if (Number.isFinite(direct) && item?.percentage !== null && item?.percentage !== '') return Math.max(0, Math.min(100, direct));
+            const match = String(item?.value ?? '').match(/(-?\d+(?:[.,]\d+)?)\s*%/);
+            return match ? Math.max(0, Math.min(100, Number(match[1].replace(',', '.')))) : null;
+        }
+
+        function normalizeRemainingLifeItems(items) {
+            return window.PrintersMaintenanceDisplay.normalizeRemainingLifeItems(items, getItemPercentage);
+        }
+
+        function translateMaintenanceText(value) {
+            let text = String(value ?? '').replace(/\u00a0/g, ' ').trim();
+            const exact = {
+                'Node Information': 'Informações do equipamento', 'Remaining Life': 'Vida útil dos consumíveis',
+                'Total Pages Printed': 'Total de páginas impressas', 'Total Pages Scanned': 'Total de páginas digitalizadas',
+                'Replace Count': 'Contagem de substituições', 'Error History': 'Histórico de erros',
+                'Model Name': 'Modelo', 'Serial no.': 'Número de série', 'Main Firmware Version': 'Firmware principal',
+                'Sub1 Firmware Version': 'Firmware secundário', 'Memory Size': 'Memória', 'Page Counter': 'Contador de páginas',
+                'Average Coverage****': 'Cobertura média', 'Drum Unit': 'Unidade de tambor/Cilindro', 'Fuser Unit': 'Unidade do fusor',
+                'Laser Unit': 'Unidade laser', 'Paper Feeding Kit MP': 'Kit de alimentação de papel MF',
+                'Paper Feeding Kit MF': 'Kit de alimentação de papel MF', 'Paper Feeding Kit 1': 'Kit de alimentação de papel 1',
+                'Toner': 'Toner', 'Total Paper Jams': 'Total de encravamentos de papel', 'Jam Tray 1': 'Encravamento na gaveta 1',
+                'Jam Inside': 'Encravamento interno', 'Jam Rear': 'Encravamento traseiro', 'Jam 2-sided': 'Encravamento frente e verso',
+                'Total Paper Jams (ADF)***': 'Total de encravamentos no ADF', 'Total Paper Jams (ADF 1-sided)***': 'Total de encravamentos no ADF (um lado)',
+                'Total Paper Jams (ADF 2-sided)***': 'Total de encravamentos no ADF (frente e verso)', 'Scan Page Count': 'Total de páginas digitalizadas',
+                'ADF': 'Alimentador automático (ADF)', 'ADF***': 'Alimentador automático (ADF)', 'Flatbed': 'Scanner de mesa', 'Total': 'Total', 'Copy': 'Cópias',
+                'Print': 'Impressões', 'Others': 'Outros', '2-sided Print': 'Impressão frente e verso',
+                'Page(s)': 'página(s)', 'Page': 'Página', '(% of Life Remaining)': 'Vida útil restante',
+                'A4/Letter': 'A4/Carta', 'Legal/Folio': 'Ofício/Fólio', 'B5/Executive': 'B5/Executivo',
+                'Plain/Thin/Recycled': 'Comum/Fino/Reciclado', 'Thick/Thicker/Bond': 'Espesso/Mais espesso/Sulfite',
+                'Envelopes/Env. Thick/Env. Thin': 'Envelopes (espessos ou finos)', 'Label': 'Etiqueta',
+                'Black': 'Preto', 'Cyan': 'Ciano', 'Magenta': 'Magenta', 'Yellow': 'Amarelo', 'Hagaki': 'Cartão Hagaki',
+                'Colored Paper': 'Papel colorido', 'Letterhead': 'Papel timbrado', 'Jam MP Tray': 'Encravamento na bandeja multifuncional',
+                'ADF(1-sided)': 'ADF (um lado)', 'ADF(2-sided)': 'ADF (frente e verso)',
+                'Total Paper Jams (ADF 1-sided)': 'Total de encravamentos no ADF (um lado)',
+                'Total Paper Jams (ADF 2-sided)': 'Total de encravamentos no ADF (frente e verso)'
+            };
+            const clean = text.replace(/[＊*]+$/g, '').trim();
+            if (exact[clean]) return exact[clean];
+            let translated = clean;
+            const patterns = [
+                [/^Paper Feeding Kit MP$/i, 'Kit de alimentação de papel MF'],
+                [/^Paper Feeding Kit 1$/i, 'Kit de alimentação de papel 1'],
+                [/^Drum Unit$/i, 'Unidade de tambor/Cilindro'], [/^Fuser Unit$/i, 'Unidade do fusor'], [/^Laser Unit$/i, 'Unidade laser'],
+                [/^Page Counter$/i, 'Contador de páginas'], [/^Average Coverage/i, 'Cobertura média'],
+                [/^Jam Tray (\d+)$/i, 'Encravamento na gaveta $1'],
+                [/^Jam Inside$/i, 'Encravamento interno'], [/^Jam Rear$/i, 'Encravamento traseiro'], [/^Jam 2-sided$/i, 'Encravamento frente e verso'],
+                [/^Page\s*:\s*/i, 'Página: '], [/\bPage\(s\)/gi, 'página(s)'], [/\bMB\b/g, 'MB'],
+                [/^Paper Feeding Kit (MP|MF)$/i, 'Kit de alimentação de papel MF'], [/^Paper Feeding Kit (\d+)$/i, 'Kit de alimentação de papel $1'],
+                [/^Toner\s+Black$/i, 'Toner preto'], [/^Toner\s+Cyan$/i, 'Toner ciano'], [/^Toner\s+Magenta$/i, 'Toner magenta'], [/^Toner\s+Yellow$/i, 'Toner amarelo'],
+                [/^Total Paper Jams \(ADF 1-sided\)/i, 'Total de encravamentos no ADF (um lado)'],
+                [/^Total Paper Jams \(ADF 2-sided\)/i, 'Total de encravamentos no ADF (frente e verso)'],
+                [/^Total Paper Jams \(ADF\)/i, 'Total de encravamentos no ADF'],
+                [/^Total Paper Jams/i, 'Total de encravamentos de papel']
+            ];
+            patterns.forEach(([pattern, replacement]) => { translated = translated.replace(pattern, replacement); });
+            return translated;
+        }
+
+        function getPrinterMetrics(printer) {
+            const metrics = [];
+            (printer.toners || []).forEach(toner => {
+                metrics.push({ key: `Nível de toner — ${translateMaintenanceText(toner.name)} (%)`, value: Number(toner.level) });
+            });
+            const occurrences = {};
+            ((printer.maintenance || {}).sections || []).forEach(section => {
+                const title = translateMaintenanceText(section.title || 'Manutenção');
+                occurrences[title] = (occurrences[title] || 0) + 1;
+                const sectionName = occurrences[title] > 1 ? `${title} (${occurrences[title]})` : title;
+                const items = section.kind === 'consumables' ? normalizeRemainingLifeItems(section.items) : (section.items || []);
+                items.forEach(item => {
+                    const label = translateMaintenanceText(item.label || 'Informação');
+                    const percentage = getItemPercentage(item);
+                    if (percentage !== null) metrics.push({ key: `${sectionName} — ${label} (%)`, value: percentage });
+                    const count = parseMetricNumber(item.value);
+                    if (count !== null && (percentage === null || !String(item.value).includes('%'))) {
+                        const unit = /page|pág|pagina/i.test(String(item.value)) ? ' (páginas)' : '';
+                        metrics.push({ key: `${sectionName} — ${label}${unit}`, value: count });
+                    }
+                });
+            });
+            (((printer.maintenance || {}).errorHistory) || []).forEach((error, index) => {
+                Object.entries(error || {}).forEach(([label, value]) => {
+                    const number = parseMetricNumber(value);
+                    if (number !== null && /page|pág|pagina/i.test(label + ' ' + value)) {
+                        metrics.push({ key: `Histórico de erros — Página do erro ${error['Nº'] || index + 1}`, value: number });
+                    }
+                });
+            });
+            return metrics.filter(metric => Number.isFinite(metric.value));
+        }
+
+        function populateMetricFilter() {
+            const labels = [...new Set(printersData.flatMap(getPrinterMetrics).map(metric => metric.key))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+            document.querySelectorAll('.metric-filter-select').forEach(select => {
+                const selected = select.value;
+                select.replaceChildren(new Option('Escolha um dado numérico', ''));
+                labels.forEach(label => select.add(new Option(label, label)));
+                if (labels.includes(selected)) select.value = selected;
+            });
+        }
+
+        function createMetricFilterRow(metric = '', operator = '', value = '') {
+            const row = document.createElement('div');
+            row.className = 'metric-filter-row';
+            row.innerHTML = `
+                <div class="filter-group"><label>Métrica</label><select class="metric-filter-select"><option value="">Escolha um dado numérico</option></select></div>
+                <div class="filter-group"><label>Condição</label><select class="metric-operator-select">
+                    <option value="">Selecionar</option><option value=">">Maior que</option><option value="<">Menor que</option>
+                    <option value=">=">Maior ou igual a</option><option value="<=">Menor ou igual a</option><option value="=">Igual a</option>
+                </select></div>
+                <div class="filter-group"><label>Valor</label><input type="number" class="metric-value-input" placeholder="Ex.: 10 ou 40000" step="any"></div>
+                <button type="button" class="remove-metric-filter" aria-label="Remover condição" title="Remover condição"><i class="fas fa-times"></i></button>`;
+            row.querySelector('.metric-filter-select').value = metric;
+            row.querySelector('.metric-operator-select').value = operator;
+            row.querySelector('.metric-value-input').value = value;
+            return row;
+        }
+
+        function initializeMetricFilters() {
+            const container = document.getElementById('metricFilterRows');
+            if (!container.children.length) container.appendChild(createMetricFilterRow());
+        }
+
+        document.getElementById('addMetricFilter').addEventListener('click', function() {
+            const container = document.getElementById('metricFilterRows');
+            const row = createMetricFilterRow();
+            container.appendChild(row);
+            populateMetricFilter();
+            row.querySelector('.metric-filter-select').focus();
+        });
+
+        document.getElementById('metricFilterRows').addEventListener('click', function(event) {
+            const removeButton = event.target.closest('.remove-metric-filter');
+            if (!removeButton) return;
+            const row = removeButton.closest('.metric-filter-row');
+            const container = document.getElementById('metricFilterRows');
+            if (container.children.length > 1) row.remove();
+            else {
+                row.querySelector('.metric-filter-select').value = '';
+                row.querySelector('.metric-operator-select').value = '';
+                row.querySelector('.metric-value-input').value = '';
+            }
+        });
+
+        function compareMetric(value, operator, target) {
+            switch (operator) {
+                case '>': return value > target;
+                case '<': return value < target;
+                case '>=': return value >= target;
+                case '<=': return value <= target;
+                case '=': return value === target;
+                default: return true;
+            }
+        }
+
+        // Função para obter cor do status
+        function getStatusColor(printer) {
+            if (printer.status === 'error') return 'error';
+            if (printer.status === 'offline') return 'offline';
+
+            const consumables = getConsumables(printer);
+            if (consumables.some(item => item.percentage <= 0)) return 'error';
+            if (printer.status === 'alerta' || hasPrinterAlert(printer)) return 'alerta';
+            return 'online';
+        }
+
+        
+
+        // Função para criar toast
+        function createToast(type, title, message, duration = 10000) {
+            const toastContainer = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            
+            const iconMap = {
+                'error': '!',
+                'alerta': '⚠',
+                'success': '✓'
+            };
+            
+            toast.innerHTML = `
+                <div class="toast-content">
+                    <div class="toast-icon">${iconMap[type] || '!'}</div>
+                    <div class="toast-message">
+                        <div class="toast-title">${escapeHtml(title)}</div>
+                        <div class="toast-text">${escapeHtml(message)}</div>
+                    </div>
+                </div>
+                <button class="toast-close" onclick="removeToast(this.parentElement)">&times;</button>
+            `;
+            
+            toastContainer.appendChild(toast);
+            
+            // Auto remove after duration
+            setTimeout(() => {
+                removeToast(toast);
+            }, duration);
+        }
+
+        // Função para remover toast
+        function removeToast(toast) {
+            if (toast && toast.parentElement) {
+                toast.style.animation = 'slideOutRight 0.3s ease-out';
+                setTimeout(() => {
+                    if (toast.parentElement) {
+                        toast.parentElement.removeChild(toast);
+                    }
+                }, 300);
+            }
+        }
+
+        // Notifica níveis críticos de qualquer consumível percentual
+        function checkLowConsumables() {
+            printersData.forEach(printer => {
+                getConsumables(printer).forEach(consumable => {
+                    if (consumable.percentage <= 0) {
+                        createToast('error', 'Consumível esgotado',
+                            `${printer.name} - ${consumable.name} está em 0%`);
+                    } else if (consumable.percentage <= 10) {
+                        createToast('alerta', 'Alerta de consumível',
+                            `${printer.name} - ${consumable.name} está em ${consumable.percentage}%`);
+                    }
+                });
+                
+                if (printer.status === 'error') {
+                    createToast('error', 'Impressora desconectada', 
+                        `${printer.name} está com problemas de conexão`);
+                }
+            });
+        }
+
+        // Função para mostrar impressoras por status
+        function showPrintersByStatus(status) {
+            let filteredPrinters = [];
+            let title = '';
+            
+            switch(status) {
+                case 'all':
+                    filteredPrinters = printersData;
+                    title = 'Todas as Impressoras';
+                    break;
+                case 'online':
+                    filteredPrinters = printersData.filter(p => getStatusColor(p) === 'online');
+                    title = 'Impressoras conectadas';
+                    break;
+                case 'error':
+                    filteredPrinters = printersData.filter(p => getStatusColor(p) === 'error');
+                    title = 'Impressoras com Problemas';
+                    break;
+                case 'alert':
+                    filteredPrinters = printersData.filter(p => getStatusColor(p) === 'alerta');
+                    title = 'Impressoras com alertas';
+                    break;
+            }
+            
+            document.getElementById('statusModalTitle').textContent = title;
+            const content = document.getElementById('statusModalContent');
+            
+            if (filteredPrinters.length === 0) {
+                content.innerHTML = '<p style="text-align: center; color: #666; padding: 2rem;">Nenhuma impressora encontrada nesta categoria.</p>';
+            } else {
+                content.innerHTML = `
+                    <div style="display: grid; gap: 1rem;">
+                        ${filteredPrinters.map(printer => `
+                            <div style="background: #f8f9fa; border-radius: 8px; padding: 1rem; border-left: 4px solid ${getStatusColorHex(getStatusColor(printer))};">
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                                    <strong>${escapeHtml(printer.name)}</strong>
+                                    <span class="status-badge status-${escapeHtml(getStatusColor(printer))}">${escapeHtml(getStatusText(getStatusColor(printer)))}</span>
+                                </div>
+                                <div style="color: #666; font-size: 0.9rem;">
+                                    <div>Patrimônio: ${escapeHtml(printer.assetTag || '')} | Número de série: ${escapeHtml(printer.serial || '')}</div>
+                                    <div>IP: ${escapeHtml(printer.ip || '')} | Localização: ${escapeHtml(printer.location || '')}</div>
+                                </div>
+                                ${getPrinterAlertMessages(printer).map(message => `<div class="printer-alert-message">${escapeHtml(message)}</div>`).join('')}
+                                ${getConsumables(printer).length > 0 ? `
+                                    <div style="margin-top: 0.5rem;">
+                                        <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                                            ${getConsumables(printer).map(consumable => `
+                                                <span style="background: white; padding: 0.25rem 0.5rem; border-radius: 4px; font-size: 0.8rem; border: 1px solid #ddd;">
+                                                    <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: ${consumable.color}; margin-right: 0.25rem;"></span>
+                                                    ${escapeHtml(consumable.name)}: ${escapeHtml(consumable.percentage)}
+                                                </span>
+                                            `).join('')}
+                                        </div>
+                                    </div>
+                                ` : ''}
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            }
+            
+            document.getElementById('statusModal').style.display = 'block';
+        }
+
+        function getStatusColorHex(status) {
+            switch(status) {
+                case 'error': return '#e74c3c';
+                case 'alerta': return '#f39c12';
+                case 'online': return '#27ae60';
+                default: return '#3498db';
+            }
+        }
+
+        function getStatusText(status) {
+            switch(status) {
+                case 'online': return 'Conectada';
+                case 'alerta': return 'Alerta';
+                case 'error': return 'Erro';
+                case 'offline': return 'Desconectada';
+                default: return status;
+            }
+        }
+
+        function closeStatusModal() {
+            document.getElementById('statusModal').style.display = 'none';
+        }
+
+        function updateStats() {
+            const total = printersData.length;
+            const online = printersData.filter(p => getStatusColor(p) === 'online').length;
+            const error = printersData.filter(p => getStatusColor(p) === 'error').length;
+            const alertPrinters = printersData.filter(p => getStatusColor(p) === 'alerta');
+
+            document.getElementById('totalPrinters').textContent = total;
+            document.getElementById('onlinePrinters').textContent = online;
+            document.getElementById('errorPrinters').textContent = error;
+            document.getElementById('alertPrinters').textContent = alertPrinters.length;
+        }
+
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
+        }
+
+        function getConsumableColor(name) {
+            const value = String(name || '').toLowerCase();
+            if (/toner|cartucho/.test(value)) return '#202124';
+            if (/drum|tambor|cilindro/.test(value)) return '#2878b5';
+            if (/fuser|fusor/.test(value)) return '#e67e22';
+            if (/laser|l[aá]ser/.test(value)) return '#8e44ad';
+            if (/paper feeding.*(mp|mf)|alimenta.*(mp|mf)/.test(value)) return '#008f87';
+            if (/paper feeding|alimenta/.test(value)) return '#4c9f70';
+            return '#58738b';
+        }
+
+        function getConsumables(printer) {
+            const consumables = [];
+            const seen = new Set();
+            const add = (name, percentage, amount = '') => {
+                const key = String(name).toLowerCase().replace(/[^a-z0-9]/g, '');
+                if (!key || seen.has(key) || percentage === null || !Number.isFinite(Number(percentage))) return;
+                seen.add(key);
+                consumables.push({name, percentage: Math.max(0, Math.min(100, Number(percentage))), amount, color: getConsumableColor(name)});
+            };
+
+            ((printer.maintenance || {}).sections || []).forEach(section => {
+                if (section.kind !== 'consumables') return;
+                normalizeRemainingLifeItems(section.items).forEach(item => {
+                    const percentage = getItemPercentage(item);
+                    if (percentage !== null) add(translateMaintenanceText(item.label || 'Consumível'), percentage, item.value || '');
+                });
+            });
+            if (!consumables.some(item => /toner|cartucho/i.test(item.name))) {
+                (printer.toners || []).forEach(toner => add(translateMaintenanceText(`Toner ${toner.name}`), toner.level));
+            }
+            return consumables;
+        }
+
+        function compactConsumablesHtml(printer) {
+            const consumables = getConsumables(printer);
+            if (!consumables.length) return '<span class="empty-data">Sem dados de consumíveis</span>';
+            return `<div class="consumable-list">${consumables.map(item => `
+                <div class="consumable-meter" title="${escapeHtml(item.name)}${item.amount ? ` · ${escapeHtml(translateMaintenanceText(item.amount))}` : ''}">
+                    <div class="consumable-meter-head"><span class="consumable-meter-name"><i class="consumable-dot" style="background:${item.color}"></i><span>${escapeHtml(item.name)}</span></span><strong>${item.percentage}%</strong></div>
+                    <div class="consumable-track"><div class="consumable-fill" style="width:${item.percentage}%;background:${item.color}"></div></div>
+                </div>`).join('')}</div>`;
+        }
+
+        function appendSectionTitle(section, occurrence) {
+            const title = section.title || 'Dados da impressora';
+            const items = section.items || [];
+            if (section.kind === 'consumables') return 'Vida útil dos consumíveis';
+            if (section.kind === 'counters') return 'Contadores de páginas';
+            return translateMaintenanceText(title);
+        }
+
+        function makeDetailMeter(percentage, name) {
+            const meter = document.createElement('div');
+            meter.className = 'detail-meter';
+            const track = document.createElement('div');
+            track.className = 'detail-meter-track';
+            const fill = document.createElement('div');
+            fill.className = 'detail-meter-fill';
+            fill.style.width = `${Math.max(0, Math.min(100, percentage))}%`;
+            fill.style.backgroundColor = getConsumableColor(name);
+            track.appendChild(fill);
+            const value = document.createElement('span');
+            value.className = 'detail-meter-value';
+            value.textContent = `${percentage}%`;
+            meter.append(track, value);
+            return meter;
+        }
+
+        function buildExpansionSection(title, items, kind) {
+            const section = document.createElement('section');
+            section.className = 'expansion-section';
+            const heading = document.createElement('h4');
+            heading.textContent = title;
+            section.appendChild(heading);
+            if (kind === 'consumables') {
+                const grid = document.createElement('div');
+                grid.className = 'expansion-consumables';
+                normalizeRemainingLifeItems(items).forEach(item => {
+                    const card = document.createElement('div');
+                    card.className = 'expansion-consumable';
+                    const head = document.createElement('div');
+                    head.className = 'expansion-consumable-head';
+                    const name = document.createElement('strong');
+                    name.textContent = translateMaintenanceText(item.label || '');
+                    head.appendChild(name);
+                    const percentage = getItemPercentage(item);
+                    if (percentage !== null) {
+                        const percent = document.createElement('span');
+                        percent.textContent = `${percentage}%`;
+                        head.appendChild(percent);
+                    }
+                    card.appendChild(head);
+                    if (percentage !== null) {
+                        const track = document.createElement('div');
+                        track.className = 'detail-meter-track';
+                        const fill = document.createElement('div');
+                        fill.className = 'detail-meter-fill';
+                        fill.style.width = `${percentage}%`;
+                        fill.style.backgroundColor = getConsumableColor(item.label);
+                        track.appendChild(fill);
+                        card.appendChild(track);
+                    }
+                    const rawValueIsPercent = /%/.test(String(item.value || ''));
+                    if (item.value && !rawValueIsPercent) {
+                        const amount = document.createElement('small');
+                        amount.textContent = translateMaintenanceText(item.value);
+                        card.appendChild(amount);
+                    }
+                    grid.appendChild(card);
+                });
+                section.appendChild(grid);
+                return section;
+            }
+
+            const wrapper = document.createElement('div');
+            wrapper.className = 'expansion-table-wrap';
+            const table = document.createElement('table');
+            table.className = 'expansion-table';
+            const thead = document.createElement('thead');
+            thead.innerHTML = '<tr><th>Informação</th><th>Valor</th><th>Percentual</th></tr>';
+            const tbody = document.createElement('tbody');
+            items.forEach(item => {
+                const row = document.createElement('tr');
+                const label = document.createElement('td');
+                label.textContent = translateMaintenanceText(item.label || 'Informação');
+                const value = document.createElement('td');
+                const percentage = getItemPercentage(item);
+                const rawIsPercent = /%/.test(String(item.value || ''));
+                value.textContent = item.value && !rawIsPercent ? translateMaintenanceText(item.value) : (percentage === null ? '—' : '');
+                const level = document.createElement('td');
+                if (percentage !== null) level.appendChild(makeDetailMeter(percentage, item.label));
+                row.append(label, value, level);
+                tbody.appendChild(row);
+            });
+            table.append(thead, tbody);
+            wrapper.appendChild(table);
+            section.appendChild(wrapper);
+            return section;
+        }
+
+        function buildPrinterExpansion(printer) {
+            const root = document.createElement('div');
+            root.className = 'printer-expansion';
+            const title = document.createElement('div');
+            title.className = 'expansion-heading';
+            const heading = document.createElement('h3');
+            heading.textContent = `${printer.name} — Informações detalhadas`;
+            const updated = document.createElement('span');
+            updated.className = 'expansion-meta';
+            updated.textContent = `Atualizado: ${printer.lastUpdate || '—'}`;
+            title.append(heading, updated);
+            root.appendChild(title);
+
+            const monitorStatus = String(printer.monitorStatus || '').trim();
+            if (isMonitorStatusAlert(monitorStatus)) {
+                const alert = document.createElement('div');
+                alert.className = 'printer-monitor-alert';
+                alert.textContent = `Alerta: ${monitorStatus}`;
+                root.appendChild(alert);
+            }
+
+            const consumables = getConsumables(printer);
+            const consumableSection = document.createElement('section');
+            consumableSection.className = 'expansion-section';
+            const consumableHeading = document.createElement('h4');
+            consumableHeading.textContent = 'Consumíveis e vida útil';
+            consumableSection.appendChild(consumableHeading);
+            if (consumables.length) {
+                const grid = document.createElement('div');
+                grid.className = 'expansion-consumables';
+                consumables.forEach(item => {
+                    const card = document.createElement('div');
+                    card.className = 'expansion-consumable';
+                    const head = document.createElement('div');
+                    head.className = 'expansion-consumable-head';
+                    const name = document.createElement('strong');
+                    name.textContent = item.name;
+                    const percent = document.createElement('span');
+                    percent.textContent = `${item.percentage}%`;
+                    head.append(name, percent);
+                    const track = document.createElement('div');
+                    track.className = 'detail-meter-track';
+                    const fill = document.createElement('div');
+                    fill.className = 'detail-meter-fill';
+                    fill.style.width = `${item.percentage}%`;
+                    fill.style.backgroundColor = item.color;
+                    track.appendChild(fill);
+                    card.append(head, track);
+                    if (item.amount && !/%/.test(item.amount)) {
+                        const amount = document.createElement('small');
+                        amount.textContent = translateMaintenanceText(item.amount);
+                        card.appendChild(amount);
+                    }
+                    grid.appendChild(card);
+                });
+                consumableSection.appendChild(grid);
+            } else {
+                const empty = document.createElement('p');
+                empty.className = 'empty-data';
+                empty.textContent = 'Sem dados percentuais de consumíveis.';
+                consumableSection.appendChild(empty);
+            }
+            root.appendChild(consumableSection);
+
+            const sections = ((printer.maintenance || {}).sections || []);
+            const occurrences = {};
+            sections.filter(section => section.kind !== 'consumables').forEach(section => {
+                const title = section.title || 'Dados da impressora';
+                occurrences[title] = (occurrences[title] || 0) + 1;
+                root.appendChild(buildExpansionSection(appendSectionTitle(section, occurrences[title]), section.items || [], section.kind));
+            });
+
+            const errors = ((printer.maintenance || {}).errorHistory || []);
+            if (errors.length) {
+                const errorSection = document.createElement('section');
+                errorSection.className = 'expansion-section';
+                const errorHeading = document.createElement('h4');
+                errorHeading.textContent = 'Histórico dos últimos 10 erros';
+                errorSection.appendChild(errorHeading);
+                const wrapper = document.createElement('div');
+                wrapper.className = 'expansion-table-wrap';
+                const table = document.createElement('table');
+                table.className = 'expansion-table';
+                const keys = [...new Set(errors.flatMap(row => Object.keys(row)))];
+                const thead = document.createElement('thead');
+                const hr = document.createElement('tr');
+                keys.forEach(key => { const th = document.createElement('th'); th.textContent = translateMaintenanceText(key); hr.appendChild(th); });
+                thead.appendChild(hr);
+                const tbody = document.createElement('tbody');
+                errors.forEach(error => {
+                    const row = document.createElement('tr');
+                    keys.forEach(key => { const cell = document.createElement('td'); cell.textContent = translateMaintenanceText(error[key] || '—'); row.appendChild(cell); });
+                    tbody.appendChild(row);
+                });
+                table.append(thead, tbody);
+                wrapper.appendChild(table);
+                errorSection.appendChild(wrapper);
+                root.appendChild(errorSection);
+            }
+            if (printer.maintenanceError || printer.errorMessage) {
+                const note = document.createElement('p');
+                note.className = 'empty-data';
+                note.textContent = printer.maintenanceError || printer.errorMessage;
+                root.appendChild(note);
+            }
+            if (!sections.length && !errors.length && !printer.maintenanceError && !consumables.length) {
+                const empty = document.createElement('p');
+                empty.className = 'empty-data';
+                empty.textContent = 'Os dados detalhados ainda não foram coletados.';
+                root.appendChild(empty);
+            }
+            return root;
+        }
+
+        function togglePrinterDetails(id) {
+            expandedPrinterId = expandedPrinterId === id ? null : id;
+            renderTable();
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('printersTableBody');
+            const start = (currentPage - 1) * rowsPerPage;
+            const pageData = filteredData.slice(start, start + rowsPerPage);
+            tbody.replaceChildren();
+
+            if (pageData.length === 0) {
+                const row = document.createElement('tr');
+                const cell = document.createElement('td');
+                cell.colSpan = 10;
+                cell.className = 'loading';
+                cell.textContent = 'Nenhuma impressora encontrada com os filtros aplicados.';
+                row.appendChild(cell);
+                tbody.appendChild(row);
+                updatePaginationInfo();
+                renderPaginationControls();
+                return;
+            }
+
+            pageData.forEach(printer => {
+                const statusColor = getStatusColor(printer);
+                const row = document.createElement('tr');
+                const safeId = Number(printer.id);
+                row.innerHTML = `
+                    <td><input type="checkbox" value="${safeId}"></td>
+                    <td><div class="printer-name">${escapeHtml(printer.name)}</div><div class="printer-ip">${escapeHtml(printer.ip)}</div></td>
+                    <td>${escapeHtml(printer.assetTag || '')}</td>
+                    <td>${escapeHtml(printer.serial || '')}</td>
+                    <td>${escapeHtml(printer.model || '')}</td>
+                    <td>${escapeHtml(printer.location || '')}</td>
+                    <td><span class="status-badge status-${statusColor}">${getStatusText(printer.status)}</span></td>
+                    <td class="printer-pool-cell">${escapeHtml(printer.printerPoolName || 'Sem pool')}</td>
+                    <td class="consumables-cell">${compactConsumablesHtml(printer)}</td>
+                    <td><div class="action-buttons"></div></td>`;
+                const actionCell = row.lastElementChild.firstElementChild;
+                const detailButton = document.createElement('button');
+                detailButton.className = 'btn-icon printer-details-toggle';
+                detailButton.title = expandedPrinterId === printer.id ? 'Recolher detalhes' : 'Ver detalhes abaixo';
+                detailButton.setAttribute('aria-expanded', expandedPrinterId === printer.id ? 'true' : 'false');
+                detailButton.innerHTML = `<i class="fas ${expandedPrinterId === printer.id ? 'fa-chevron-up' : 'fa-chevron-down'}"></i>`;
+                detailButton.addEventListener('click', () => togglePrinterDetails(printer.id));
+                const openButton = document.createElement('button');
+                openButton.className = 'btn-icon';
+                openButton.title = 'Abrir página da impressora';
+                openButton.innerHTML = '<i class="fas fa-external-link-alt"></i>';
+                openButton.addEventListener('click', () => openPrinterPage(printer.ip, printer.baseUrl || ''));
+                const editButton = document.createElement('button');
+                editButton.className = 'btn-icon printer-edit';
+                editButton.type = 'button';
+                editButton.title = 'Editar impressora';
+                editButton.setAttribute('aria-label', `Editar ${printer.name}`);
+                editButton.dataset.serial = printer.serial || '';
+                editButton.innerHTML = '<i class="fas fa-pen"></i>';
+                const removeButton = document.createElement('button');
+                removeButton.className = 'btn-icon printer-remove';
+                removeButton.type = 'button';
+                removeButton.title = 'Remover da frota';
+                removeButton.setAttribute('aria-label', `Remover ${printer.name} da frota`);
+                removeButton.dataset.serial = printer.serial || '';
+                removeButton.innerHTML = '<i class="fas fa-trash"></i>';
+                actionCell.append(detailButton, openButton, editButton, removeButton);
+                tbody.appendChild(row);
+
+                if (expandedPrinterId === printer.id) {
+                    const expansionRow = document.createElement('tr');
+                    expansionRow.className = 'printer-expansion-row';
+                    expansionRow.dataset.printerId = String(printer.id);
+                    const cell = document.createElement('td');
+                    cell.colSpan = 10;
+                    cell.appendChild(buildPrinterExpansion(printer));
+                    expansionRow.appendChild(cell);
+                    tbody.appendChild(expansionRow);
+                }
+            });
+            updatePaginationInfo();
+            renderPaginationControls();
+        }
+
+        document.getElementById('applyFilters').addEventListener('click', applyFilters);
+        document.getElementById('clearFilters').addEventListener('click', clearFilters);
+        const printerFiltersModal = document.getElementById('printerFiltersModal');
+        const closePrinterFilters = () => { printerFiltersModal.style.display = 'none'; printerFiltersModal.setAttribute('aria-hidden', 'true'); };
+        document.getElementById('openPrinterFilters').addEventListener('click', () => { printerFiltersModal.style.display = 'block'; printerFiltersModal.setAttribute('aria-hidden', 'false'); document.getElementById('statusFilter').focus(); });
+        document.getElementById('closePrinterFilters').addEventListener('click', closePrinterFilters);
+        printerFiltersModal.addEventListener('click', event => { if (event.target === printerFiltersModal) closePrinterFilters(); });
+        document.addEventListener('keydown', event => { if (event.key === 'Escape' && printerFiltersModal.getAttribute('aria-hidden') === 'false') closePrinterFilters(); });
+        document.getElementById('printerSearch').addEventListener('input', applyFilters);
+        document.getElementById('rowsPerPage').addEventListener('change', function() {
+            rowsPerPage = parseInt(this.value, 10);
+            currentPage = 1;
+            renderTable();
+        });
+        document.getElementById('selectAll').addEventListener('change', function() {
+            document.querySelectorAll('#printersTableBody input[type="checkbox"]').forEach(cb => cb.checked = this.checked);
+        });
+
+        function applyFilters() {
+            const statusFilter = document.getElementById('statusFilter').value;
+            const locationFilter = document.getElementById('locationFilter').value;
+            const search = document.getElementById('printerSearch').value.trim().toLocaleLowerCase('pt-BR');
+            const metricCriteria = [...document.querySelectorAll('.metric-filter-row')].map(row => ({
+                key: row.querySelector('.metric-filter-select').value,
+                operator: row.querySelector('.metric-operator-select').value,
+                targetText: row.querySelector('.metric-value-input').value
+            })).filter(criteria => criteria.key && criteria.operator && criteria.targetText !== '')
+              .map(criteria => ({...criteria, target: Number(criteria.targetText)}));
+            filteredData = printersData.filter(printer => {
+                if (search && !String(printer.name || '').toLocaleLowerCase('pt-BR').includes(search)) return false;
+                if (statusFilter && getStatusColor(printer) !== statusFilter) return false;
+                if (locationFilter && printer.location !== locationFilter) return false;
+                const metrics = getPrinterMetrics(printer);
+                if (metricCriteria.some(criteria => {
+                    const metric = metrics.find(item => item.key === criteria.key);
+                    return !metric || !compareMetric(metric.value, criteria.operator, criteria.target);
+                })) return false;
+                return true;
+            });
+
+            currentPage = 1;
+            updateStats();
+            renderTable();
+            closePrinterFilters();
+        }
+
+        function clearFilters() {
+            document.getElementById('printerSearch').value = '';
+            document.getElementById('statusFilter').value = '';
+            document.getElementById('locationFilter').value = '';
+            document.getElementById('metricFilterRows').replaceChildren(createMetricFilterRow());
+            populateMetricFilter();
+            expandedPrinterId = null;
+            filteredData = [...printersData];
+            currentPage = 1;
+            updateStats();
+            renderTable();
+            closePrinterFilters();
+        }
+
+        function updatePaginationInfo() {
+            const start = (currentPage - 1) * rowsPerPage + 1;
+            const end = Math.min(currentPage * rowsPerPage, filteredData.length);
+            
+            document.getElementById('showingStart').textContent = filteredData.length > 0 ? start : 0;
+            document.getElementById('showingEnd').textContent = end;
+            document.getElementById('totalRows').textContent = filteredData.length;
+        }
+
+        function renderPaginationControls() {
+            const totalPages = Math.ceil(filteredData.length / rowsPerPage);
+            const paginationControls = document.getElementById('paginationControls');
+            
+            paginationControls.innerHTML = '';
+            
+            if (totalPages <= 1) return;
+            
+            // Previous button
+            const prevBtn = document.createElement('button');
+            prevBtn.className = 'page-btn';
+            prevBtn.innerHTML = '<i class="fas fa-chevron-left"></i>';
+            prevBtn.disabled = currentPage === 1;
+            prevBtn.onclick = () => {
+                if (currentPage > 1) {
+                    currentPage--;
+                    renderTable();
+                }
+            };
+            paginationControls.appendChild(prevBtn);
+            
+            // Page numbers
+            const startPage = Math.max(1, currentPage - 2);
+            const endPage = Math.min(totalPages, currentPage + 2);
+            
+            for (let i = startPage; i <= endPage; i++) {
+                const pageBtn = document.createElement('button');
+                pageBtn.className = `page-btn ${i === currentPage ? 'active' : ''}`;
+                pageBtn.textContent = i;
+                pageBtn.onclick = () => {
+                    currentPage = i;
+                    renderTable();
+                };
+                paginationControls.appendChild(pageBtn);
+            }
+            
+            // Next button
+            const nextBtn = document.createElement('button');
+            nextBtn.className = 'page-btn';
+            nextBtn.innerHTML = '<i class="fas fa-chevron-right"></i>';
+            nextBtn.disabled = currentPage === totalPages;
+            nextBtn.onclick = () => {
+                if (currentPage < totalPages) {
+                    currentPage++;
+                    renderTable();
+                }
+            };
+            paginationControls.appendChild(nextBtn);
+        }
+
+        function openPrinterPage(ip, baseUrl) {
+            window.open(baseUrl || `http://${ip}`, '_blank');
+        }
+
+        // Inicia no primeiro carregamento e também na navegação interna sem recarga.
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', loadPrinterData, {once: true});
+        } else {
+            loadPrinterData();
+        }
+
+            function generateCharts() {
+        const ctx = document.getElementById('statusChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'pie',
+            data: {
+            labels: ['Conectadas', 'Erro', 'Alerta'],
+            datasets: [{
+                data: [
+                printersData.filter(p => getStatusColor(p) === 'online').length,
+                printersData.filter(p => getStatusColor(p) === 'error').length,
+                printersData.filter(p => getStatusColor(p) === 'alerta').length
+                ],
+                backgroundColor: ['#27ae60', '#e74c3c', '#f39c12']
+            }]
+            }
+        });
+        }
+
+        // Recolher a expansão ao clicar em qualquer área externa.
+    window.addEventListener('click', function(event) {
+    const statusModal = document.getElementById('statusModal');
+
+    if (expandedPrinterId !== null && !event.target.closest('.printer-details-toggle')) {
+        const expandedRow = document.querySelector(`.printer-expansion-row[data-printer-id="${expandedPrinterId}"]`);
+        if (expandedRow && !expandedRow.contains(event.target)) {
+            expandedPrinterId = null;
+            renderTable();
+        }
+    }
+
+    if (event.target === statusModal) {
+        closeStatusModal();
+    }
+});
+
+    window.showPrintersByStatus = showPrintersByStatus;
+    window.closeStatusModal = closeStatusModal;
+    window.removeToast = removeToast;
+
+    </script>
+  <script src="panel_management.js"></script>
+    <footer>
+        <div style="color: grey; opacity: 0.2; font-size: 12px; text-align: center; margin-bottom: 20px;">
+            <p>Made by Felps</p>
+        </div>
+    </footer>
+  <script src="table_conditions.js"></script>
+  <script src="table_columns.js"></script>
+  
+</body>
+</html>
+
+
+

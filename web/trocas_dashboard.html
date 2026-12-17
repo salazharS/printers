@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trocas · Printers 4.4</title>
+  <link rel="stylesheet" href="app_theme.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <style>
+    body.exchanges-dashboard .page-heading{align-items:center}
+    body.exchanges-dashboard .exchange-card{background:#fff;border:1px solid #e5eaf0;border-radius:12px;box-shadow:0 2px 10px #0000000d;overflow:hidden}
+    body.exchanges-dashboard .exchange-card-heading{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1.1rem 1.25rem;border-bottom:1px solid #e9edf1}
+    body.exchanges-dashboard .exchange-card-heading .table-actions{display:flex;align-items:center;gap:.65rem;flex-wrap:wrap}
+    body.exchanges-dashboard .exchange-card-heading h2{margin:0;color:#24364b;font-size:1.08rem}
+    body.exchanges-dashboard .exchange-table-wrap{overflow-x:auto}
+    body.exchanges-dashboard .exchange-table{width:100%;border-collapse:collapse;min-width:720px}
+    body.exchanges-dashboard .exchange-table th,body.exchanges-dashboard .exchange-table td{padding:.85rem 1rem;border-bottom:1px solid #edf0f2;text-align:left;vertical-align:middle}
+    body.exchanges-dashboard .exchange-table th{background:#f8f9fa;color:#637487;font-size:.8rem;white-space:nowrap}
+    body.exchanges-dashboard .exchange-table tbody tr:last-child td{border-bottom:0}
+    body.exchanges-dashboard .exchange-origin{display:inline-flex;padding:.25rem .55rem;border-radius:20px;background:#d5f4e6;color:#21824f;font-size:.78rem;font-weight:650}
+    body.exchanges-dashboard .exchange-origin.manual{background:#fff3cd;color:#8a6300}
+    body.exchanges-dashboard .exchange-date-unknown{display:inline-flex;padding:.22rem .5rem;border-radius:20px;background:#f8d7da;color:#a32920;font-size:.78rem;font-weight:650}
+    body.exchanges-dashboard .exchange-empty{padding:2rem;text-align:center;color:#718093}
+    body.exchanges-dashboard .exchange-error{margin:1rem 0;padding:.85rem 1rem;border:1px solid #f2c7c4;border-radius:8px;background:#fff1f0;color:#a32920}
+    body.exchanges-dashboard .exchange-modal-content{max-width:700px}
+    body.exchanges-dashboard .exchange-filters-modal .modal-content{max-width:760px}
+    body.exchanges-dashboard .exchange-date-option{display:flex;align-items:center;gap:.55rem;color:#40556b;font-size:.9rem}
+    body.exchanges-dashboard .exchange-date-option input{width:17px;height:17px;accent-color:#0877c9}
+    body.exchanges-dashboard .exchange-actions{display:flex;align-items:center;gap:.45rem;white-space:nowrap}
+    body.exchanges-dashboard .exchange-actions .btn-icon{width:36px;height:36px}
+    body.exchanges-dashboard .exchange-actions .exchange-delete{color:#c63b35}
+    body.exchanges-dashboard .exchange-actions .exchange-delete:hover{border-color:#e8b7b4;background:#fff3f2}
+    @media(max-width:700px){body.exchanges-dashboard .exchange-card-heading{align-items:flex-start;flex-direction:column}body.exchanges-dashboard .exchange-card-heading .table-actions{width:100%}body.exchanges-dashboard .exchange-card-heading .printer-search{min-width:100%}}
+    @media(max-width:620px){body.exchanges-dashboard .page-heading{align-items:flex-start;flex-direction:column;gap:.7rem}}
+  </style>
+</head>
+<body class="printer-dashboard exchanges-dashboard">
+  <header class="header"><div class="header-content">
+    <a class="logo" href="home.html"><i class="fas fa-print" aria-hidden="true"></i> Printers</a>
+    <div class="header-actions">
+      <nav class="header-nav" aria-label="Navegação principal"><a href="home.html">Início</a><a href="printer_dashboard.html">Impressoras</a><a href="consumables_dashboard.html">Relatórios</a><a href="toner_dashboard.html">Consumíveis</a><a href="trocas_dashboard.html" aria-current="page">Trocas</a><a href="eco_dashboard.html">ECO</a><a href="settings.html">Configurações</a></nav>
+    </div>
+  </div></header>
+  <main class="main-content">
+    <nav class="breadcrumb" aria-label="Você está em"><a href="home.html"><i class="fas fa-home" aria-hidden="true"></i> Início</a><i class="fas fa-chevron-right" aria-hidden="true"></i><span>Trocas</span></nav>
+    <header class="page-heading report-page-heading">
+      <div><h1>Trocas de consumíveis</h1><p>Consulte o histórico e registre trocas manuais por impressora.</p></div>
+      <div class="button-row"><a class="btn btn-primary" href="exchange_add.html"><i class="fas fa-plus" aria-hidden="true"></i> Registrar troca</a></div>
+    </header>
+    <section class="stats-grid exchange-stats" aria-label="Resumo das trocas" aria-live="polite">
+      <article class="stat-card"><div class="stat-header"><div class="stat-title">Trocas registradas</div><div class="stat-icon online"><i class="fas fa-arrows-rotate" aria-hidden="true"></i></div></div><div class="stat-value" id="exchangeCount">—</div></article>
+      <article class="stat-card"><div class="stat-header"><div class="stat-title">Registros manuais</div><div class="stat-icon alerta"><i class="fas fa-pen-to-square" aria-hidden="true"></i></div></div><div class="stat-value" id="manualExchangeCount">—</div></article>
+      <article class="stat-card"><div class="stat-header"><div class="stat-title">Sem data conhecida</div><div class="stat-icon error"><i class="fas fa-calendar-xmark" aria-hidden="true"></i></div></div><div class="stat-value" id="undatedExchangeCount">—</div></article>
+    </section>
+    <section class="exchange-card" aria-labelledby="exchangeHistoryTitle">
+      <div class="exchange-card-heading">
+        <h2 id="exchangeHistoryTitle">Trocas</h2>
+        <div class="table-actions">
+          <label class="printer-search"><i class="fas fa-search" aria-hidden="true"></i><input id="exchangeSearch" type="search" placeholder="Buscar troca..." aria-label="Buscar troca"></label>
+          <button class="btn-icon filter-trigger" type="button" id="openExchangeFilters" title="Filtrar trocas" aria-label="Abrir filtros" aria-haspopup="dialog"><i class="fas fa-filter" aria-hidden="true"></i></button>
+          <label class="rows-per-page"><span>Exibir</span><select id="exchangeRowsPerPage" aria-label="Trocas por página"><option value="20">20</option><option value="25">25</option><option value="50">50</option><option value="100">100</option></select></label>
+        </div>
+      </div>
+      <div class="exchange-table-wrap"><table class="exchange-table"><thead><tr><th>Data da troca</th><th>Impressora</th><th>Consumível</th><th>Registro</th><th>Ciclo</th><th>Ações</th></tr></thead><tbody id="exchangeRows"><tr><td colspan="6" class="exchange-empty">Carregando histórico…</td></tr></tbody></table></div>
+      <div class="pagination"><div class="pagination-info" id="exchangePageInfo">Carregando histórico…</div><div class="pagination-controls"><button class="page-btn" id="exchangePrev" type="button" aria-label="Página anterior">‹</button><button class="page-btn" id="exchangeNext" type="button" aria-label="Próxima página">›</button></div></div>
+    </section>
+    <p id="exchangeError" class="exchange-error" role="alert" hidden></p>
+  </main>
+  <div class="modal printer-filters-modal exchange-filters-modal" id="exchangeFiltersModal" aria-hidden="true">
+    <section class="modal-content" role="dialog" aria-modal="true" aria-labelledby="exchangeFiltersTitle">
+      <div class="modal-header"><h2 class="modal-title" id="exchangeFiltersTitle">Filtros de trocas</h2><button class="close" id="closeExchangeFilters" type="button" aria-label="Fechar">&times;</button></div>
+      <div class="modal-body"><div class="filters-section"><div class="filters-grid">
+        <div class="filter-group"><label for="exchangeFrom">Data inicial</label><input id="exchangeFrom" type="date"></div>
+        <div class="filter-group"><label for="exchangeTo">Data final</label><input id="exchangeTo" type="date"></div>
+        <div class="filter-group"><label for="exchangePrinter">Impressora</label><select id="exchangePrinter"><option value="">Todas as impressoras</option></select></div>
+        <div class="filter-group"><label for="exchangeSupply">Consumível</label><select id="exchangeSupply"><option value="">Todos os consumíveis</option></select></div>
+        <div class="filter-group"><label for="exchangeOrigin">Registro</label><select id="exchangeOrigin"><option value="">Todos</option><option value="manual">Manual</option><option value="automatic">Automático</option></select></div>
+        <label class="exchange-date-option"><input id="exchangeUnknownOnly" type="checkbox"> Sem data conhecida</label>
+      </div><p id="exchangeFilterMessage" class="form-message" role="status"></p><div class="filters-actions"><button class="btn btn-outline" id="clearExchangeFilters" type="button">Limpar filtros</button><button class="btn btn-primary" id="applyExchangeFilters" type="button"><i class="fas fa-filter" aria-hidden="true"></i> Aplicar filtros</button></div></div></div>
+    </section>
+  </div>
+  <script src="exchanges_dashboard.js"></script>
+  <footer>
+    <div style="color: grey; opacity: 0.2; font-size: 12px; text-align: center; margin-bottom: 20px;">
+      <p>Made by Felps</p>
+    </div>
+  </footer>
+  <script src="table_conditions.js"></script>
+  <script src="table_columns.js"></script>
+  
+</body>
+</html>
+
+
+

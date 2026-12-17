@@ -1,0 +1,1128 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Relatórios · Printers 4.4</title>
+  <link rel="stylesheet" href="app_theme.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <style>
+    .chart-filter-current-scope{margin:.2rem 0 0;color:#667788;font-size:.87rem}
+    .chart-comparison-grid{display:grid;grid-template-columns:minmax(0,1fr) 0fr;gap:0;transition:grid-template-columns .38s cubic-bezier(.2,.75,.25,1),gap .38s ease}
+    .chart-comparison-grid.is-comparing{grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+    .chart-comparison-grid.is-radar-overlay{grid-template-columns:minmax(0,1fr);gap:0}
+    .chart-comparison-grid.is-radar-overlay #compareChartPanel{display:none!important}
+    .radar-overlay-note{margin:.35rem 0 .75rem;color:#60766a;font-size:.82rem}
+    .chart-panel{min-width:0;transition:opacity .32s ease,transform .38s cubic-bezier(.2,.75,.25,1)}
+    .chart-panel .report-chart-heading{height:var(--compare-heading-height,48px);min-height:var(--compare-heading-height,48px);box-sizing:border-box}
+    .chart-panel .chart-legend{height:var(--compare-legend-height,72px);min-height:var(--compare-legend-height,72px);box-sizing:border-box;align-content:flex-start}
+    .chart-legend-item{cursor:pointer;transition:opacity .16s ease,filter .16s ease,transform .16s ease,box-shadow .16s ease,border-color .16s ease}
+    .chart-legend-item.is-dimmed{opacity:.38;filter:saturate(.4)}
+    .chart-legend-item.is-active{opacity:1;transform:translateY(-1px);border-color:#a9c8df;box-shadow:0 2px 8px #2449681c}
+    .chart-legend-item:focus-visible{outline:2px solid #2876d2;outline-offset:2px}
+    .chart-panel .section-description{display:none}
+    .comparison-entering{opacity:0;transform:translateX(24px)}
+    .chart-filter-footer{display:grid;grid-template-columns:minmax(0,1fr) 0fr;gap:0;transition:grid-template-columns .38s cubic-bezier(.2,.75,.25,1),gap .38s ease}
+    .chart-filter-footer.is-comparing{grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+    .chart-filter-toolbar{grid-column:1/-1}
+    .chart-filter-primary{min-width:0;transition:opacity .32s ease,transform .38s cubic-bezier(.2,.75,.25,1)}
+    .chart-filter-footer.is-comparing .report-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .chart-filter-primary,.compare-controls{box-sizing:border-box;min-width:0;margin:0}
+    .chart-filter-footer.is-comparing .chart-filter-primary,.chart-filter-footer.is-comparing .compare-controls{padding:1rem;border:1px solid #dfe8f0;border-radius:10px;background:#fff}
+    .chart-filter-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:.75rem;min-height:42px;margin-bottom:.8rem}
+    .chart-filter-panel-heading .compare-controls-heading{margin:0}
+    .chart-filter-primary .compare-controls-heading{display:none}
+    .chart-filter-footer.is-comparing .chart-filter-primary .compare-controls-heading{display:block}
+    .chart-filter-primary .period-filter-block,.compare-controls .period-filter-block{height:var(--compare-period-height,94px);min-height:var(--compare-period-height,94px);box-sizing:border-box;margin-bottom:.8rem}
+    .chart-filter-primary .period-filter-block:has(.custom-date-range:not([hidden])),.compare-controls .period-filter-block:has(.custom-date-range:not([hidden])){height:auto;min-height:var(--compare-period-height,94px)}
+    .chart-filter-primary .period-presets,.compare-controls .period-presets{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;padding:0 0 .3rem;overscroll-behavior-inline:contain}
+    .chart-filter-primary .period-presets button,.compare-controls .period-presets button{flex:0 0 auto;white-space:nowrap}
+    .pie-total-value{font-size:24px;font-weight:700;fill:#24364b}
+    .pie-total-caption{font-size:12px;font-weight:600;fill:#667788}
+    .chart-filter-primary .report-filter-grid,.compare-controls .report-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(74px,auto);align-content:start;margin-top:0}
+    .chart-sort-field{margin-top:0}
+    .chart-panel[hidden],.compare-controls[hidden]{display:none!important}
+    .compare-action .btn[aria-pressed="true"]{border-color:#2876d2;background:#eaf4fc;color:#145c98}
+    .compare-controls{transition:opacity .32s ease,transform .38s cubic-bezier(.2,.75,.25,1)}
+    .compare-controls-heading{color:#24364b;font-size:.98rem}
+    .compare-action .btn{height:42px;white-space:nowrap}
+    @media(max-width:900px){.chart-comparison-grid.is-comparing{grid-template-columns:minmax(0,1fr);gap:.75rem}}
+    @media(max-width:700px){.chart-comparison-grid.is-comparing{grid-template-columns:minmax(0,1fr)}.chart-panel .report-chart-heading,.chart-panel .chart-legend{height:auto;min-height:0}.chart-filter-footer.is-comparing{grid-template-columns:minmax(0,1fr)}.chart-filter-primary .report-filter-grid,.compare-controls .report-filter-grid,.chart-filter-footer.is-comparing .report-filter-grid{grid-template-columns:1fr}.chart-filter-primary .period-filter-block,.compare-controls .period-filter-block{height:auto;min-height:0}}
+    @media(prefers-reduced-motion:reduce){.chart-comparison-grid,.chart-panel,.chart-filter-footer,.chart-filter-primary,.compare-controls{transition:none}.comparison-entering{transform:none}}
+    body.reports-dashboard #observationFiltersModal .filters-actions{margin-top:.75rem;padding-top:0;border-top:0}
+  </style>
+</head>
+<body class="reports-dashboard">
+  <header class="header"><div class="header-content">
+    <a class="logo" href="home.html"><i class="fas fa-print" aria-hidden="true"></i> Printers</a>
+    <div class="header-actions">
+      <nav class="header-nav" aria-label="Navegação principal"><a href="home.html">Início</a><a href="printer_dashboard.html">Impressoras</a><a href="consumables_dashboard.html" aria-current="page">Relatórios</a><a href="toner_dashboard.html">Consumíveis</a><a href="trocas_dashboard.html">Trocas</a><a href="eco_dashboard.html">ECO</a><a href="settings.html">Configurações</a></nav>
+    </div>
+  </div></header>
+
+  <main class="main-content">
+    <nav class="breadcrumb" aria-label="Você está em"><a href="home.html"><i class="fas fa-home" aria-hidden="true"></i> Início</a><i class="fas fa-chevron-right" aria-hidden="true"></i><span>Relatórios</span></nav>
+    <header class="page-heading report-page-heading">
+      <div><h1>Consumo e durabilidade</h1><p>Trocas de suprimentos, páginas impressas e gasto estimado.</p></div>
+      <div class="button-row"><button class="btn btn-primary" id="openCsvReport" type="button" disabled><i class="fas fa-file-csv" aria-hidden="true"></i> Gerar Relatório</button></div>
+    </header>
+
+    <div class="notice" id="notice" role="status"></div>
+
+    <section class="stats-grid report-stats" aria-label="Resumo do período aplicado">
+      <button class="stat-card report-summary-card" id="summaryEventsCard" type="button" data-summary="events" aria-label="Detalhar consumíveis trocados" aria-haspopup="dialog"><div class="stat-header"><div class="stat-title">Consumíveis trocados</div><div class="stat-icon report-stat-icon report-icon-blue"><i class="fas fa-sync-alt" aria-hidden="true"></i></div></div><div class="stat-value" id="eventCount">—</div></button>
+      <button class="stat-card report-summary-card" id="summaryCyclesCard" type="button" data-summary="cycles" aria-label="Detalhar média de páginas por ciclo" aria-haspopup="dialog"><div class="stat-header"><div class="stat-title">Média de páginas por ciclo</div><div class="stat-icon report-stat-icon report-icon-green"><i class="fas fa-chart-line" aria-hidden="true"></i></div></div><div class="stat-value" id="avgPages">—</div></button>
+      <button class="stat-card report-summary-card" id="summaryPagesCard" type="button" data-summary="pages" aria-label="Detalhar total de páginas por impressora" aria-haspopup="dialog"><div class="stat-header"><div class="stat-title">Total de páginas</div><div class="stat-icon report-stat-icon report-icon-orange"><i class="fas fa-file-alt" aria-hidden="true"></i></div></div><div class="stat-value" id="printedPages">—</div></button>
+      <button class="stat-card report-summary-card" id="summarySuppliesCard" type="button" data-summary="supplies" aria-label="Listar suprimentos monitorados" aria-haspopup="dialog"><div class="stat-header"><div class="stat-title">Suprimentos monitorados</div><div class="stat-icon report-stat-icon report-icon-purple"><i class="fas fa-boxes" aria-hidden="true"></i></div></div><div class="stat-value" id="trackedCount">—</div></button>
+    </section>
+
+    <div class="eco-modal report-detail-modal" id="reportDetailModal" aria-hidden="true" hidden>
+      <div class="eco-modal-backdrop" data-close-report-detail></div>
+      <section class="eco-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="reportDetailTitle" aria-describedby="reportDetailDescription" tabindex="-1">
+        <header class="eco-modal-header">
+          <div class="eco-title-mark"><i id="reportDetailIcon" class="fas fa-chart-simple" aria-hidden="true"></i></div>
+          <div class="eco-modal-heading"><h2 id="reportDetailTitle">Detalhes do resumo</h2><p id="reportDetailDescription"></p></div>
+          <button class="eco-close" id="closeReportDetail" type="button" aria-label="Fechar detalhes">&times;</button>
+        </header>
+        <div class="eco-modal-body">
+          <div class="eco-modal-toolbar"><span class="eco-period-label" id="reportDetailScope"></span></div>
+          <div class="report-detail-list" id="reportDetailList" role="list"></div>
+        </div>
+      </section>
+    </div>
+
+    <section class="report-chart-card" aria-label="Gráficos do relatório">
+      <div class="chart-comparison-grid" id="chartComparisonGrid">
+        <section class="chart-panel" id="primaryChartPanel" aria-label="Gráfico principal">
+          <div class="report-chart-heading"><div><h2 class="section-title" id="chartTitle">Páginas impressas por mês</h2><p class="section-description" id="chartDescription">Todo o período · todas as impressoras · todos os suprimentos</p></div></div>
+          <p class="radar-overlay-note" id="radarOverlayNote" hidden></p>
+          <div class="chart-legend" id="chartLegend" aria-label="Legenda do gráfico principal"></div>
+          <div class="report-chart-wrap"><canvas id="reportChart" aria-label="Gráfico de páginas ou trocas por mês"></canvas><div class="chart-hover-value" id="chartHoverValue" role="status" hidden></div><div class="chart-empty" id="chartEmpty" hidden>Não há dados para os filtros selecionados.</div></div>
+        </section>
+        <section class="chart-panel" id="compareChartPanel" aria-label="Gráfico comparativo" hidden>
+          <div class="report-chart-heading"><div><h2 class="section-title" id="compareChartTitle">Comparativo</h2><p class="section-description" id="compareChartDescription"></p></div></div>
+          <div class="chart-legend" id="compareChartLegend" aria-label="Legenda do gráfico comparativo"></div>
+          <div class="report-chart-wrap"><canvas id="compareChart" aria-label="Segundo gráfico para comparação"></canvas><div class="chart-hover-value" id="compareChartHoverValue" role="status" hidden></div><div class="chart-empty" id="compareChartEmpty" hidden>Não há dados para os filtros selecionados.</div></div>
+        </section>
+      </div>
+      <div class="chart-filter-footer" id="chartFilterFooter">
+        <div class="chart-filter-toolbar">
+          <div class="chart-filter-title"><div><h3>Filtros do gráfico e do resumo</h3><p class="chart-filter-current-scope" id="appliedScope">Todo o período</p></div></div>
+        </div>
+        <div class="chart-filter-primary" id="primaryChartFilters">
+        <div class="chart-filter-panel-heading"><h3 class="compare-controls-heading">Configuração do primeiro gráfico</h3><button class="btn compare-action" id="compareToggle" type="button" aria-pressed="false"><i class="fas fa-code-compare" aria-hidden="true"></i> Comparar</button></div>
+        <div class="period-filter-block">
+          <span class="filter-label">Período</span>
+          <div class="period-presets" id="periodPresets" role="group" aria-label="Selecionar período">
+            <button type="button" data-period="consolidated" class="active">Todo o período</button><button type="button" data-period="all">Por Mês</button><button type="button" data-period="today">Hoje</button><button type="button" data-period="month">Este mês</button><button type="button" data-period="sixMonths">Últimos 6 meses</button><button type="button" data-period="year">Último ano</button><button type="button" data-period="custom">Personalizado</button>
+          </div>
+          <div class="custom-date-range" id="customDateRange" hidden><div class="field"><label for="globalFrom">Data inicial</label><input type="date" id="globalFrom"></div><div class="field"><label for="globalTo">Data final</label><input type="date" id="globalTo"></div></div>
+        </div>
+          <div class="report-filter-grid">
+          <div class="field"><label for="chartMetric">Dado</label><select id="chartMetric"><option value="pages">Páginas da impressora</option><option value="cyclePages">Páginas por ciclo</option><option value="events">Trocas de suprimentos</option><option value="cost">Gasto estimado</option></select></div>
+          <div class="field"><label for="chartType">Formato do gráfico</label><select id="chartType"><option value="bar">Colunas</option><option value="line">Linha</option><option value="pie">Anel</option><option value="radar">Radar</option></select></div>
+          <div class="field"><label for="chartGrouping">Séries</label><select id="chartGrouping"><option value="printer">Total suprimentos por impressora</option><option value="printerSupply">Por impressora e suprimento</option><option value="total">Total geral</option><option value="totalPages">Total de páginas</option></select></div>
+          <div class="field"><label for="globalPrinterPicker">Impressoras</label><details class="check-picker" id="globalPrinterPicker"><summary>Todas as impressoras</summary><div class="check-picker-menu" id="globalPrinterOptions"></div></details></div>
+          <div class="field"><label for="globalSupplyPicker">Suprimentos</label><details class="check-picker" id="globalSupplyPicker"><summary>Todos os suprimentos</summary><div class="check-picker-menu" id="globalSupplyOptions"></div></details></div>
+          <div class="field chart-sort-field"><label for="chartSortOrder">Ordenar por valor</label><select id="chartSortOrder"><option value="default">Padrão</option><option value="asc">Menor para maior</option><option value="desc">Maior para menor</option></select></div>
+         </div>
+        </div>
+        <section class="compare-controls" id="compareControls" aria-labelledby="compareControlsTitle" hidden>
+           <div class="chart-filter-panel-heading"><h3 class="compare-controls-heading" id="compareControlsTitle">Configuração do segundo gráfico</h3></div>
+          <div class="period-filter-block"><span class="filter-label">Período</span><div class="period-presets" id="comparePeriodPresets" role="group" aria-label="Período do comparativo"><button type="button" data-period="consolidated" class="active">Todo o período</button><button type="button" data-period="all">Por Mês</button><button type="button" data-period="today">Hoje</button><button type="button" data-period="month">Este mês</button><button type="button" data-period="sixMonths">Últimos 6 meses</button><button type="button" data-period="year">Último ano</button><button type="button" data-period="custom">Personalizado</button></div><div class="custom-date-range" id="compareCustomDateRange" hidden><div class="field"><label for="compareFrom">Data inicial</label><input type="date" id="compareFrom"></div><div class="field"><label for="compareTo">Data final</label><input type="date" id="compareTo"></div></div></div>
+          <div class="report-filter-grid compare-filter-grid">
+            <div class="field"><label for="compareMetric">Dado</label><select id="compareMetric"><option value="pages">Páginas da impressora</option><option value="cyclePages">Páginas por ciclo</option><option value="events">Trocas de suprimentos</option><option value="cost">Gasto estimado</option></select></div>
+            <div class="field"><label for="compareType">Formato do gráfico</label><select id="compareType"><option value="bar">Colunas</option><option value="line">Linha</option><option value="pie">Anel</option><option value="radar">Radar</option></select></div>
+            <div class="field"><label for="compareGrouping">Séries</label><select id="compareGrouping"><option value="printer">Total suprimentos por impressora</option><option value="printerSupply">Por impressora e suprimento</option><option value="total">Total geral</option><option value="totalPages">Total de páginas</option></select></div>
+            <div class="field"><label for="comparePrinterPicker">Impressoras</label><details class="check-picker" id="comparePrinterPicker"><summary>Todas as impressoras</summary><div class="check-picker-menu" id="comparePrinterOptions"></div></details></div>
+             <div class="field"><label for="compareSupplyPicker">Suprimentos</label><details class="check-picker" id="compareSupplyPicker"><summary>Todos os suprimentos</summary><div class="check-picker-menu" id="compareSupplyOptions"></div></details></div>
+             <div class="field chart-sort-field"><label for="compareSortOrder">Ordenar por valor</label><select id="compareSortOrder"><option value="default">Padrão</option><option value="asc">Menor para maior</option><option value="desc">Maior para menor</option></select></div>
+          </div>
+        </section>
+      </div>
+    </section>
+
+    <section class="data-card report-table-card">
+      <div class="report-table-heading"><h2 class="section-title">Leituras recentes</h2><div class="table-actions"><label class="printer-search"><i class="fas fa-search" aria-hidden="true"></i><input type="search" id="observationSearch" placeholder="Buscar leitura..." aria-label="Buscar leituras recentes"></label><button class="btn-icon filter-trigger" type="button" id="openObservationFilters" title="Filtrar leituras" aria-label="Abrir filtros"><i class="fas fa-filter" aria-hidden="true"></i></button><label class="rows-per-page"><span>Exibir</span><select id="observationsRowsPerPage" aria-label="Leituras por página"><option value="20">20</option><option value="25">25</option><option value="50">50</option><option value="100">100</option></select></label></div></div>
+      <div class="table-wrap"><table class="data-table"><thead><tr><th>Data</th><th>Equipamento</th><th>Suprimento</th><th>Nível</th><th>Contador de páginas</th></tr></thead><tbody id="observationsBody"></tbody></table><div class="empty" id="observationsEmpty" hidden>Nenhuma leitura encontrada com esses filtros.</div></div>
+      <div class="table-pagination"><span id="observationsPageInfo">—</span><div><button class="page-btn" id="observationsPrev" type="button" aria-label="Página anterior">‹</button><button class="page-btn" id="observationsNext" type="button" aria-label="Próxima página">›</button></div></div>
+    </section>
+    <div class="modal printer-filters-modal" id="observationFiltersModal" aria-hidden="true">
+      <section class="modal-content" role="dialog" aria-modal="true" aria-labelledby="observationFiltersTitle">
+        <div class="modal-header"><h2 class="modal-title" id="observationFiltersTitle">Filtros das leituras</h2><button class="close" id="closeObservationFilters" type="button" aria-label="Fechar">&times;</button></div>
+        <div class="modal-body"><div class="filters-section"><div class="filters-grid">
+          <div class="filter-group"><label for="observationFrom">Data inicial</label><input type="date" id="observationFrom"></div><div class="filter-group"><label for="observationTo">Data final</label><input type="date" id="observationTo"></div>
+          <div class="filter-group"><label for="observationPrinter">Impressora</label><select id="observationPrinter"></select></div><div class="filter-group"><label for="observationSupply">Suprimento</label><select id="observationSupply"></select></div>
+        </div><div class="filters-actions"><button class="btn btn-outline" id="clearObservationFilters" type="button">Limpar filtros</button><button class="btn btn-primary" id="applyObservationFilters" type="button"><i class="fas fa-filter" aria-hidden="true"></i> Aplicar filtros</button></div></div></div>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const $ = id => document.getElementById(id);
+    const numberFormat = new Intl.NumberFormat('pt-BR', {maximumFractionDigits: 0});
+    const currencyFormat = new Intl.NumberFormat('pt-BR', {style:'currency',currency:'BRL'});
+    const monthFormat = new Intl.DateTimeFormat('pt-BR', {month: 'short', year: '2-digit'});
+    // Ordem alfabética do catálogo: ALMOXERIFADO, ALMOXERIFADO 2ºANDAR, FATURAMENTO, FINANCEIRO, PCP, RH, VENDAS.
+    const BASE_CHART_COLORS = ['#f19a28','#8252a4','#587f93','#d55255','#159d8b','#2f78d0','#b76896','#4f9f68'];
+    function chartColorFromHsl(hue,saturation,lightness) {
+      const chroma=(1-Math.abs(2*lightness-1))*saturation;const segment=hue/60;const secondary=chroma*(1-Math.abs(segment%2-1));
+      let red=0,green=0,blue=0;
+      if(segment<1){red=chroma;green=secondary}else if(segment<2){red=secondary;green=chroma}else if(segment<3){green=chroma;blue=secondary}else if(segment<4){green=secondary;blue=chroma}else if(segment<5){red=secondary;blue=chroma}else{red=chroma;blue=secondary}
+      const offset=lightness-chroma/2;return '#'+[red,green,blue].map(value=>Math.round((value+offset)*255).toString(16).padStart(2,'0')).join('');
+    }
+    function buildChartPalette(count=1000) {
+      const colors=BASE_CHART_COLORS.slice(0,count);const used=new Set(colors);const bands=[{saturation:.62,lightness:.48},{saturation:.54,lightness:.55},{saturation:.66,lightness:.40},{saturation:.48,lightness:.62}];
+      for(let index=0;colors.length<count;index++){
+        const band=bands[Math.floor(index/360)%bands.length];const hue=(index*137.50776405003785)%360;const color=chartColorFromHsl(hue,band.saturation,band.lightness);
+        if(!used.has(color)){used.add(color);colors.push(color)}
+      }
+      return colors;
+    }
+    const COLORS = buildChartPalette(1000);
+    let historyData = {observations: [], events: []};
+    let averagePrices = new Map();
+    let printerData = [];
+    let printerCatalog = [];
+    let supplyCatalog = [];
+    let appliedFilters = {period: 'consolidated', from: '', to: '', printers: [], supplies: []};
+    let appliedCompareFilters = null;
+    let chartGroupingPreference = 'printerSupply';
+    let comparisonEnabled = false;
+    let observationPage = 1;
+    let observationPageSize = 20;
+    const chartInteractions = new Map();
+    const chartEntryRuns = new Map();
+    const chartEntryTimers = new Map();
+    const chartEntryFinishes = new Map();
+
+    function localDateKey(value) {
+      if (!value) return '';
+      const date = value instanceof Date ? value : new Date(value);
+      if (Number.isNaN(date.getTime())) return String(value).slice(0, 10);
+      return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+    }
+    function todayKey() { return localDateKey(new Date()); }
+    function periodRange(period, customFrom = '', customTo = '') {
+      const today = new Date();
+      const end = todayKey();
+      if (period === 'all' || period === 'consolidated') return {from: '', to: ''};
+      if (period === 'today') return {from: end, to: end};
+      if (period === 'month') return {from: `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-01`, to: end};
+      if (period === 'sixMonths' || period === 'year') {
+        const start = new Date(today);
+        if (period === 'sixMonths') start.setMonth(start.getMonth()-6); else start.setFullYear(start.getFullYear()-1);
+        return {from: localDateKey(start), to: end};
+      }
+      return {from: customFrom, to: customTo};
+    }
+    function withinPeriod(value, from, to) {
+      const date = localDateKey(value);
+      return (!from || date >= from) && (!to || date <= to);
+    }
+    function parseCounter(value) {
+      const match = String(value ?? '').replace(/\u00a0/g, ' ').match(/\d[\d.,]*/);
+      if (!match) return null;
+      const number = Number(match[0].replace(/\D/g, ''));
+      return Number.isFinite(number) ? number : null;
+    }
+    function extractPageCounter(printer) {
+      if (printer.pageCounter !== null && printer.pageCounter !== undefined && printer.pageCounter !== '') {
+        const direct = parseCounter(printer.pageCounter);
+        if (direct !== null) return direct;
+      }
+      const sections = printer.maintenance?.sections || [];
+      for (const section of sections) {
+        const item = (section.items || []).find(entry => entry.dataType === 'page_counter');
+        const number = item ? parseCounter(item.value) : null;
+        if (number !== null) return number;
+      }
+      return null;
+    }
+    function compactNumber(value) {
+      const number = Number(value) || 0;
+      if (number >= 1000000) return `${new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1}).format(number/1000000)}mi`;
+      if (number >= 1000) return `${new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1}).format(number/1000)}mil`;
+      return numberFormat.format(number);
+    }
+    function compactRoundedNumber(value) {
+      const number=Number(value)||0;
+      if(number>=1000000)return `${numberFormat.format(Math.round(number/1000000))}mi`;
+      if(number>=1000)return `${numberFormat.format(Math.round(number/1000))}mil`;
+      return numberFormat.format(number);
+    }
+    function displaySupply(name) { return /^black$/i.test(String(name || '')) ? 'Toner preto' : (name || 'Suprimento'); }
+    function recordSupplyKey(record) { return record.key || record.consumableKey || ''; }
+    function printerKey(record) { return String(record.serial || ''); }
+    function latestPageCounters() {
+      const result = new Map();
+      const observationDates = new Map();
+      printerData.forEach(printer => {
+        const serial = String(printer.serial || '');
+        const pages = extractPageCounter(printer);
+        if (serial && pages !== null && Number.isFinite(pages)) result.set(serial, pages);
+      });
+      historyData.observations.forEach(observation => {
+        const serial = String(observation.serial || '');
+        if (!serial || observation.pageCounter === null || observation.pageCounter === undefined) return;
+        const collectedAt = String(observation.collectedAt || '');
+        if (result.has(serial) || (observationDates.has(serial) && collectedAt <= observationDates.get(serial))) return;
+        result.set(serial, Number(observation.pageCounter));
+        observationDates.set(serial, collectedAt);
+      });
+      return result;
+    }
+    function uniqueSnapshots(observations) {
+      const snapshots = new Map();
+      observations.forEach(observation => {
+        if (observation.pageCounter === null || observation.pageCounter === undefined) return;
+        const key = `${observation.serial}|${observation.collectedAt}`;
+        if (!snapshots.has(key)) snapshots.set(key, observation);
+      });
+      return [...snapshots.values()];
+    }
+    function monthlyPagesByPrinter(observations, from, to) {
+      const groups = new Map();
+      uniqueSnapshots(observations).forEach(observation => {
+        const serial = String(observation.serial || '');
+        if (!groups.has(serial)) groups.set(serial, []);
+        groups.get(serial).push(observation);
+      });
+      const byPrinter = new Map();
+      groups.forEach((records, serial) => {
+        records.sort((a,b) => String(a.collectedAt).localeCompare(String(b.collectedAt)));
+        const months = new Map();
+        for (let index=1; index<records.length; index++) {
+          const previous = Number(records[index-1].pageCounter);
+          const current = Number(records[index].pageCounter);
+          const date = records[index].collectedAt;
+          const month = String(date || '').slice(0,7);
+          const delta = current-previous;
+          if (delta >= 0 && month && withinPeriod(date, from, to)) months.set(month,(months.get(month)||0)+delta);
+        }
+        if (months.size) byPrinter.set(serial,months);
+      });
+      return byPrinter;
+    }
+    function activePrinterKeys() { return appliedFilters.printers; }
+    function activeSupplyKeys() { return appliedFilters.supplies; }
+    function recordInScope(record, {from=appliedFilters.from,to=appliedFilters.to,printers=activePrinterKeys(),supplies=activeSupplyKeys()}={}) {
+      if (!withinPeriod(record.detectedAt || record.collectedAt, from, to)) return false;
+      if (!printers.includes(printerKey(record))) return false;
+      if (!supplies.includes(String(recordSupplyKey(record)))) return false;
+      return true;
+    }
+    function scopedEvents() { return historyData.events.filter(event => recordInScope(event)).sort((a,b)=>String(b.detectedAt).localeCompare(String(a.detectedAt))); }
+    function scopedObservations() { return historyData.observations.filter(observation => recordInScope(observation)).sort((a,b)=>String(b.collectedAt).localeCompare(String(a.collectedAt))); }
+    function scopedPagesByPrinter() {
+      const selectedPrinters = activePrinterKeys();
+      const totals = new Map(selectedPrinters.map(serial => [serial,0]));
+      if (appliedFilters.period === 'consolidated') {
+        const latest = latestPageCounters();
+        latest.forEach((value,serial) => { if (totals.has(serial)) totals.set(serial,value); });
+        return totals;
+      }
+      const observations = historyData.observations.filter(item => selectedPrinters.includes(String(item.serial || '')));
+      const byPrinter = monthlyPagesByPrinter(observations, appliedFilters.from, appliedFilters.to);
+      byPrinter.forEach((months,serial) => {
+        if (!totals.has(serial)) return;
+        totals.set(serial,[...months.values()].reduce((sum,value)=>sum+value,0));
+      });
+      return totals;
+    }
+    function scopedPageTotal() { return [...scopedPagesByPrinter().values()].reduce((sum,value)=>sum+value,0); }
+    function scopedPrinterPageRows() {
+      const totals=scopedPagesByPrinter();
+      let measured;
+      if(appliedFilters.period==='consolidated') measured=new Set(latestPageCounters().keys());
+      else {
+        const selected=activePrinterKeys();
+        measured=new Set(monthlyPagesByPrinter(historyData.observations.filter(item=>selected.includes(String(item.serial||''))),appliedFilters.from,appliedFilters.to).keys());
+      }
+      return printerCatalog.filter(item=>activePrinterKeys().includes(item.value)).map(item=>({serial:item.value,name:item.label,pages:measured.has(item.value)?Number(totals.get(item.value)||0):null}));
+    }
+    function updateCards() {
+      const events = scopedEvents();
+      const observations = scopedObservations();
+      $('eventCount').textContent = numberFormat.format(events.length);
+      const lastSix = events.slice(0,6);
+      const cycleValues = lastSix.filter(event => event.pagesCycleStatus === 'complete' && Number.isFinite(Number(event.pagesSincePreviousReplacement))).map(event => Number(event.pagesSincePreviousReplacement));
+      $('avgPages').textContent = cycleValues.length ? compactNumber(Math.round(cycleValues.reduce((sum,value)=>sum+value,0)/cycleValues.length)) : '—';
+      $('printedPages').textContent = compactNumber(scopedPageTotal());
+      const tracked = new Set(observations.map(item => `${item.serial}|${recordSupplyKey(item)}`));
+      $('trackedCount').textContent = numberFormat.format(tracked.size);
+    }
+    function detailRowsFor(type) {
+      const selectedPrinters = printerCatalog.filter(item=>activePrinterKeys().includes(item.value));
+      if(type==='events') {
+        const counts=new Map(selectedPrinters.map(item=>[item.value,0]));
+        scopedEvents().forEach(event=>counts.set(printerKey(event),(counts.get(printerKey(event))||0)+1));
+        return selectedPrinters.map(item=>({name:item.label,meta:'Consumíveis trocados',value:`${numberFormat.format(counts.get(item.value)||0)} trocas`,sort:counts.get(item.value)||0})).sort((a,b)=>b.sort-a.sort||a.name.localeCompare(b.name,'pt-BR'));
+      }
+      if(type==='cycles') {
+        const cycles=new Map(selectedPrinters.map(item=>[item.value,[]]));
+        scopedEvents().forEach(event=>{
+          const value=Number(event.pagesSincePreviousReplacement);
+          if(event.pagesCycleStatus==='complete'&&Number.isFinite(value)&&cycles.has(printerKey(event)))cycles.get(printerKey(event)).push(value);
+        });
+        return selectedPrinters.map(item=>{
+          const values=(cycles.get(item.value)||[]).slice(0,6);
+          const average=values.length?Math.round(values.reduce((sum,value)=>sum+value,0)/values.length):null;
+          return {name:item.label,meta:values.length?`${values.length} ciclo(s) completo(s) considerado(s)`:'Sem ciclos completos no filtro atual',value:average===null?'Dados insuficientes':`${compactNumber(average)} páginas`,sort:average??-1};
+        }).sort((a,b)=>b.sort-a.sort||a.name.localeCompare(b.name,'pt-BR'));
+      }
+      if(type==='pages') {
+        return scopedPrinterPageRows().map(item=>({name:item.name,meta:item.pages===null?'Sem medição no período':(appliedFilters.period==='consolidated'?'Contador atual da impressora':'Páginas no período selecionado'),value:item.pages===null?'—':`${numberFormat.format(item.pages)} páginas`,sort:item.pages??-1})).sort((a,b)=>b.sort-a.sort||a.name.localeCompare(b.name,'pt-BR'));
+      }
+      const printerNames=new Map(printerCatalog.map(item=>[item.value,item.label]));
+      const supplyNames=new Map(supplyCatalog.map(item=>[item.value,item.label]));
+      const tracked=new Map();
+      scopedObservations().forEach(item=>{
+        const key=`${printerKey(item)}|${recordSupplyKey(item)}`;
+        if(!tracked.has(key))tracked.set(key,{name:supplyNames.get(String(recordSupplyKey(item)))||displaySupply(item.name||item.consumableName||recordSupplyKey(item)),printer:printerNames.get(printerKey(item))||item.printerName||printerKey(item)});
+      });
+      return [...tracked.values()].map(item=>({name:item.name,meta:item.printer,value:'Monitorado',sort:0})).sort((a,b)=>a.meta.localeCompare(b.meta,'pt-BR')||a.name.localeCompare(b.name,'pt-BR'));
+    }
+    function renderDetailRows(type) {
+      const list=$('reportDetailList');list.replaceChildren();
+      const rows=detailRowsFor(type);
+      if(!rows.length){const empty=document.createElement('div');empty.className='report-detail-empty';empty.textContent=type==='supplies'?'Nenhum suprimento monitorado nos filtros atuais.':'Nenhuma impressora nos filtros atuais.';list.appendChild(empty);return;}
+      const rowIcon={events:'fa-sync-alt',cycles:'fa-chart-line',pages:'fa-file-alt',supplies:'fa-boxes'}[type];
+      const rowTone={events:'blue',cycles:'green',pages:'orange',supplies:'purple'}[type];
+      rows.forEach((item,index)=>{
+        const row=document.createElement('article');row.className='report-detail-row';row.setAttribute('role','listitem');
+        const rank=document.createElement('span');rank.className='report-detail-rank';rank.textContent=String(index+1).padStart(2,'0');
+        const icon=document.createElement('span');icon.className=`report-detail-icon report-icon-${rowTone}`;
+        const iconGlyph=document.createElement('i');iconGlyph.className=`fas ${rowIcon}`;iconGlyph.setAttribute('aria-hidden','true');icon.appendChild(iconGlyph);
+        const info=document.createElement('div');info.className='report-detail-info';
+        const name=document.createElement('strong');name.className='report-detail-name';name.textContent=item.name;
+        const meta=document.createElement('span');meta.className='report-detail-meta';meta.textContent=item.meta;
+        info.append(name,meta);
+        const value=document.createElement('strong');value.className='report-detail-value';value.textContent=item.value;
+        row.append(rank,icon,info,value);list.appendChild(row);
+      });
+    }
+    const reportDetailCopy={
+      events:{title:'Consumíveis trocados por impressora',description:'Quantidade de trocas registradas para cada impressora nos filtros aplicados.',icon:'fa-sync-alt'},
+      cycles:{title:'Média de páginas por ciclo',description:'Média dos até seis ciclos completos mais recentes de cada impressora.',icon:'fa-chart-line'},
+      pages:{title:'Páginas por impressora',description:'Impressões em ordem decrescente, conforme o período e as impressoras selecionadas.',icon:'fa-print'},
+      supplies:{title:'Suprimentos monitorados',description:'Lista de cada combinação de impressora e suprimento identificada pelas leituras.',icon:'fa-list'}
+    };
+    function openReportDetail(type,trigger) {
+      const config=reportDetailCopy[type];if(!config)return;
+      $('reportDetailTitle').textContent=config.title;
+      $('reportDetailDescription').textContent=config.description;
+      $('reportDetailIcon').className=`fas ${config.icon}`;
+      const printerScope=printerCatalog.length&&activePrinterKeys().length===printerCatalog.length?'Todas as impressoras':`${activePrinterKeys().length} impressora(s)`;
+      const supplyScope=supplyCatalog.length&&activeSupplyKeys().length===supplyCatalog.length?'Todos os suprimentos':`${activeSupplyKeys().length} suprimento(s)`;
+      $('reportDetailScope').textContent=`${chartPeriodLabel(appliedFilters)} · ${printerScope} · ${supplyScope}`;
+      renderDetailRows(type);
+      const modal=$('reportDetailModal');modal.hidden=false;modal.setAttribute('aria-hidden','false');modal.dataset.returnFocus=trigger?.id||'';
+      document.body.classList.add('eco-modal-open');modal.querySelector('[role="dialog"]').focus();
+    }
+    function closeReportDetail() {
+      const modal=$('reportDetailModal');if(modal.hidden)return;
+      const returnId=modal.dataset.returnFocus;modal.hidden=true;modal.setAttribute('aria-hidden','true');document.body.classList.remove('eco-modal-open');
+      (returnId?$(returnId):null)?.focus();
+    }
+    function buildCatalogs() {
+      const printers = new Map();
+      const supplies = new Map();
+      printerData.forEach(printer => {
+        if (printer.serial) printers.set(String(printer.serial),printer.name || printer.serial);
+      });
+      [...historyData.observations,...historyData.events].forEach(record => {
+        if (record.serial) printers.set(String(record.serial),record.printerName || record.serial);
+        const key = recordSupplyKey(record);
+        const name = record.name || record.consumableName || key;
+        if (key) supplies.set(String(key),displaySupply(name));
+      });
+      printerCatalog = [...printers].map(([value,label])=>({value,label})).sort((a,b)=>a.label.localeCompare(b.label,'pt-BR'));
+      supplyCatalog = [...supplies].map(([value,label])=>({value,label})).sort((a,b)=>a.label.localeCompare(b.label,'pt-BR'));
+      buildMultiPicker('globalPrinterOptions',printerCatalog,'printer');
+      buildMultiPicker('globalSupplyOptions',supplyCatalog,'supply');
+      buildMultiPicker('comparePrinterOptions',printerCatalog,'printer');
+      buildMultiPicker('compareSupplyOptions',supplyCatalog,'supply');
+      fillSelect('observationPrinter',printerCatalog,'Todas as impressoras');
+      fillSelect('observationSupply',supplyCatalog,'Todos os suprimentos');
+    }
+    function buildMultiPicker(containerId,items,type) {
+      const container=$(containerId); container.replaceChildren();
+      const allLabel=document.createElement('label'); allLabel.className='check-picker-option check-picker-all';
+      const all=document.createElement('input'); all.type='checkbox'; all.checked=true; all.dataset.all='true';
+      const allText=document.createElement('span'); allText.textContent=type==='printer'?'Todas as impressoras':'Todos os suprimentos'; allLabel.append(all,allText); container.appendChild(allLabel);
+      items.forEach(item=>{const label=document.createElement('label');label.className='check-picker-option';const input=document.createElement('input');input.type='checkbox';input.value=item.value;input.checked=true;const text=document.createElement('span');text.textContent=item.label;label.append(input,text);container.appendChild(label)});
+      container.addEventListener('change',(event)=>{const allChecked=container.querySelector('[data-all]');const choices=[...container.querySelectorAll('input:not([data-all])')];if(event.target.dataset.all==='true') choices.forEach(input=>input.checked=allChecked.checked);else allChecked.checked=choices.length>0&&choices.every(input=>input.checked);updatePickerSummary(containerId,type);if(containerId.startsWith('global'))applyReportFilters();else if(containerId.startsWith('compare'))applyCompareFilters()});
+      updatePickerSummary(containerId,type);
+    }
+    function updatePickerSummary(containerId,type) {
+      const details=$(containerId).closest('details');const inputs=[...$(containerId).querySelectorAll('input:not([data-all])')];const selected=inputs.filter(input=>input.checked);
+      const allSelected=selected.length===inputs.length;
+      details.querySelector('summary').textContent=allSelected?(type==='printer'?'Todas as impressoras':'Todos os suprimentos'):`${selected.length} selecionado(s)`;
+    }
+    function pickerValues(containerId) { return [...$(containerId).querySelectorAll('input:not([data-all]):checked')].map(input=>input.value); }
+    function fillSelect(id,items,allLabel) {
+      const select=$(id);select.replaceChildren(new Option(allLabel,''));
+      items.forEach(item=>select.add(new Option(item.label,item.value)));
+    }
+    function getGlobalInputs() {
+      const active=$('periodPresets').querySelector('button.active')?.dataset.period || 'all';
+      const range=periodRange(active,$('globalFrom').value,$('globalTo').value);
+      return {period:active,from:range.from,to:range.to,printers:pickerValues('globalPrinterOptions'),supplies:pickerValues('globalSupplyOptions')};
+    }
+    function periodLabel(filters) {
+      const names={all:'Todo o período',consolidated:'Todo o período',today:'Hoje',month:'Este mês',sixMonths:'Últimos 6 meses',year:'Último ano',custom:'Período personalizado'};
+      if(filters.period==='custom') return `${filters.from || 'início'} a ${filters.to || 'hoje'}`;
+      if(filters.period==='all') return names.all;
+      return `${names[filters.period]} · ${filters.from} a ${filters.to}`;
+    }
+    function chartPeriodLabel(filters) {
+      if(filters.period==='all') return 'Por Mês';
+      if(filters.period==='consolidated') return 'Todo o período';
+      return periodLabel(filters);
+    }
+    function applyReportFilters() {
+      const next=getGlobalInputs();
+      if(next.period==='custom'&&(!next.from||!next.to)){$('notice').textContent='Informe as datas inicial e final para aplicar o período personalizado.';$('notice').classList.add('show');return;}
+      if(next.period==='custom' && next.from && next.to && next.from>next.to){$('notice').textContent='A data inicial precisa ser anterior à data final.';$('notice').classList.add('show');return;}
+      appliedFilters=next;observationPage=1;$('notice').classList.remove('show');
+      $('appliedScope').textContent=chartPeriodLabel(appliedFilters);
+      updateCards();renderChart();
+    }
+    function setPeriod(period) {
+      $('periodPresets').querySelectorAll('button').forEach(button=>button.classList.toggle('active',button.dataset.period===period));
+      $('customDateRange').hidden=period!=='custom';
+      alignComparisonCharts();
+    }
+    function setComparePeriod(period) {
+      $('comparePeriodPresets').querySelectorAll('button').forEach(button=>button.classList.toggle('active',button.dataset.period===period));
+      $('compareCustomDateRange').hidden=period!=='custom';
+      alignComparisonCharts();
+    }
+    function compareInputs() {
+      const period=$('comparePeriodPresets').querySelector('button.active')?.dataset.period||'consolidated';
+      const range=periodRange(period,$('compareFrom').value,$('compareTo').value);
+      return {period,from:range.from,to:range.to,printers:pickerValues('comparePrinterOptions'),supplies:pickerValues('compareSupplyOptions')};
+    }
+    function openComparison() {
+      if(!appliedCompareFilters){
+        appliedCompareFilters={...appliedFilters,printers:[...appliedFilters.printers],supplies:[...appliedFilters.supplies]};
+        setComparePeriod(appliedCompareFilters.period);$('compareFrom').value=appliedCompareFilters.period==='custom'?appliedCompareFilters.from:'';$('compareTo').value=appliedCompareFilters.period==='custom'?appliedCompareFilters.to:'';
+        setPickerValues('comparePrinterOptions',appliedCompareFilters.printers);setPickerValues('compareSupplyOptions',appliedCompareFilters.supplies);
+        $('compareMetric').value=$('chartMetric').value;$('compareType').value=$('chartType').value;$('compareGrouping').value=$('chartGrouping').value;$('compareSortOrder').value=$('chartSortOrder').value;
+      }
+      comparisonEnabled=true;const entering=[$('compareControls'),$('compareChartPanel')];entering.forEach(panel=>{panel.hidden=false;panel.classList.add('comparison-entering')});$('chartComparisonGrid').classList.add('is-comparing');$('chartFilterFooter').classList.add('is-comparing');$('compareToggle').setAttribute('aria-pressed','true');$('compareToggle').innerHTML='<i class="fas fa-xmark" aria-hidden="true"></i> Fechar comparação';requestAnimationFrame(()=>requestAnimationFrame(()=>entering.forEach(panel=>panel.classList.remove('comparison-entering'))));renderChart();
+    }
+    function closeComparison() {
+      comparisonEnabled=false;const leaving=[$('compareControls'),$('compareChartPanel')];leaving.forEach(panel=>{panel.hidden=true;panel.classList.remove('comparison-entering')});$('chartComparisonGrid').classList.remove('is-comparing');$('chartFilterFooter').classList.remove('is-comparing');$('compareToggle').setAttribute('aria-pressed','false');$('compareToggle').innerHTML='<i class="fas fa-code-compare" aria-hidden="true"></i> Comparar';renderChart();
+    }
+    function applyCompareFilters() {
+      const next=compareInputs();
+      if(next.period==='custom'&&(!next.from||!next.to)){$('notice').textContent='Informe as datas inicial e final do gráfico comparativo.';$('notice').classList.add('show');return;}
+      if(next.period==='custom'&&next.from>next.to){$('notice').textContent='No comparativo, a data inicial precisa ser anterior à data final.';$('notice').classList.add('show');return;}
+      appliedCompareFilters=next;$('notice').classList.remove('show');renderCompareChart();
+    }
+    function chartPrinterNames() { return new Map(printerCatalog.map(item=>[item.value,item.label])); }
+    function chartSeriesColor(item,grouping='printer',fallbackIndex=0) {
+      if(grouping==='total'||item?.key==='__total__')return COLORS[0];
+      const key=String(item?.key||'');const [serial,supplyKey]=key.split('|');
+      const printerIndex=printerCatalog.findIndex(printer=>printer.value===serial);
+      if(printerIndex>=0)return COLORS[printerIndex%COLORS.length];
+      return COLORS[fallbackIndex%COLORS.length];
+    }
+    function chartData(filters,metric,requestedGrouping,sortOrder='default',chartType='bar') {
+      const printerNames=chartPrinterNames();
+      const printers=filters.printers;
+      const supplies=filters.supplies;
+      const totalPagesGrouping=metric==='pages'&&requestedGrouping==='totalPages';
+      const consolidatedGrouping=filters.period==='consolidated';
+      const grouping=requestedGrouping==='printerSupply'&&(metric==='pages'||supplies.length<2)?'printer':requestedGrouping;
+      const grouped=new Map();
+      const seriesNames=new Map();
+      const eventSupplyBreakdown=new Map();
+      if(metric==='pages') {
+        // O contador é da impressora inteira; não depende do suprimento selecionado.
+        if(totalPagesGrouping||consolidatedGrouping) {
+          const counters=latestPageCounters();
+          printers.forEach(serial=>{
+            if(!counters.has(serial))return;
+            grouped.set(serial,new Map([['Total do período',counters.get(serial)]]));
+            seriesNames.set(serial,printerNames.get(serial)||serial);
+          });
+        } else {
+          const readings=historyData.observations.filter(item=>printers.includes(String(item.serial||'')));
+          const byPrinter=monthlyPagesByPrinter(readings,filters.from,filters.to);
+          byPrinter.forEach((months,serial)=>{grouped.set(serial,months);seriesNames.set(serial,printerNames.get(serial)||serial)});
+        }
+      } else {
+        historyData.events.filter(event=>recordInScope(event,filters)).forEach(event=>{
+          const month=consolidatedGrouping?'Total do período':event.dateStatus==='unknown'?'Sem data conhecida':(String(event.detectedAt||'').slice(0,7)||'Sem data conhecida');
+          let value=1;
+          const serial=String(event.serial||'');
+          const supplyKey=String(recordSupplyKey(event)||'');
+          if(metric==='cost') {
+            const unitPrice=averagePrices.get(`${serial}|${supplyKey}`);
+            if(!Number.isFinite(unitPrice)||unitPrice<=0)return;
+            value=unitPrice;
+          }
+          if(metric==='cyclePages') {
+            if(event.pagesCycleStatus !== 'complete')return;
+            value=Number(event.pagesSincePreviousReplacement);
+            if(!Number.isFinite(value)||value<0)return;
+          }
+          const seriesKey=grouping==='printerSupply'?`${serial}|${supplyKey}`:serial;
+          const printerName=printerNames.get(serial)||event.printerName||serial;
+          const supplyName=displaySupply(event.consumableName||event.consumableKey||'Suprimento');
+          if(!grouped.has(seriesKey))grouped.set(seriesKey,new Map());
+       seriesNames.set(seriesKey,grouping==='printerSupply'?`${printerName} · ${supplyName}`:printerName);
+          const map=grouped.get(seriesKey);map.set(month,(map.get(month)||0)+value);
+          if(metric==='events') {
+            const breakdownKey=`${grouping==='total'?'__total__':seriesKey}|${month}`;
+            if(!eventSupplyBreakdown.has(breakdownKey))eventSupplyBreakdown.set(breakdownKey,new Map());
+            const suppliesInBar=eventSupplyBreakdown.get(breakdownKey);
+            suppliesInBar.set(supplyName,(suppliesInBar.get(supplyName)||0)+1);
+          }
+        });
+      }
+      let series=[];
+      if(grouping==='total') {
+        const total=new Map();grouped.forEach(months=>months.forEach((value,month)=>total.set(month,(total.get(month)||0)+value)));
+        series=[{key:'__total__',name:metric==='pages'?'Todas as impressoras':'Todas as impressoras e suprimentos',values:total}];
+      } else {
+        series=[...grouped].map(([key,values])=>({key,name:seriesNames.get(key)||key,values}));
+      }
+      const months=(totalPagesGrouping||consolidatedGrouping)?['Total do período']:[...new Set(series.flatMap(item=>[...item.values.keys()]))].sort();
+      const sortBarsByMonth=chartType==='bar'&&!totalPagesGrouping&&!consolidatedGrouping;
+      if(!sortBarsByMonth&&(sortOrder==='asc'||sortOrder==='desc'))series=series.map((item,index)=>({item,index,total:months.reduce((sum,month)=>sum+(Number(item.values.get(month))||0),0)})).sort((a,b)=>(sortOrder==='asc'?a.total-b.total:b.total-a.total)||a.index-b.index).map(entry=>entry.item);
+      return {series,months,grouped,seriesNames,eventSupplyBreakdown,metric,grouping};
+    }
+    function chartMonthLabel(month) {
+      if(!month||month==='Total do período')return '';
+      const date=new Date(`${month}-01T12:00:00`);
+      return Number.isNaN(date.getTime())?month:monthFormat.format(date).replace('.','');
+    }
+    function chartFocusFilter(focused,strength){return focused?'none':`brightness(${1-.42*strength})`}
+    function chartSeriesMatchesHighlight(itemKey,highlightKey){return !highlightKey||String(itemKey)===String(highlightKey)||String(itemKey).split('|')[0]===String(highlightKey)}
+    function traceChartPolyline(ctx,points,progress){
+      const cumulative=[0];for(let index=1;index<points.length;index++)cumulative[index]=cumulative[index-1]+Math.hypot(points[index].x-points[index-1].x,points[index].y-points[index-1].y);
+      const totalLength=cumulative.at(-1)||0;ctx.beginPath();if(!points.length||progress<=0)return{cumulative,totalLength};
+      ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);let remaining=totalLength*progress;
+      for(let index=1;index<points.length;index++){
+        const from=points[index-1],to=points[index],length=cumulative[index]-cumulative[index-1];
+        if(remaining>=length){ctx.lineTo(to.x,to.y);remaining-=length;continue}
+        if(length>0){const ratio=remaining/length;ctx.lineTo(from.x+(to.x-from.x)*ratio,from.y+(to.y-from.y)*ratio)}
+        break;
+      }
+      return{cumulative,totalLength};
+    }
+    function ringSegmentProgress(progress,index,count){const stride=count>1?.72/count:0,duration=1-stride*Math.max(0,count-1);return Math.max(0,Math.min(1,(progress-stride*index)/duration))}
+    function drawBarsOrLines(canvas,months,series,type,eventSupplyBreakdown,metric,grouping,legendId,supplyCount,sortOrder='default',highlightId=null,highlightStrength=1,highlightSeriesKey=null,entryProgress=1) {
+      canvas.style.height='430px';
+      const scale=window.devicePixelRatio||1;const rect=canvas.getBoundingClientRect();const width=Math.max(600,rect.width);const height=430;
+      const chartHits=[];const chartLogicalSize={width,height};
+      canvas.width=width*scale;canvas.height=height*scale;const ctx=canvas.getContext('2d');ctx.setTransform(scale,0,0,scale,0,0);ctx.clearRect(0,0,width,height);
+      const pad={left:64,right:24,top:24,bottom:58};const plotW=width-pad.left-pad.right;const plotH=height-pad.top-pad.bottom;
+      const values=series.flatMap(item=>months.map(month=>Number(item.values.get(month))||0));const maxValue=Math.max(0,...values);const max=maxValue>0?maxValue:1;const slots=Math.max(1,months.length);ctx.font='12px Segoe UI,Arial';
+      for(let i=0;i<=4;i++){const y=pad.top+plotH*i/4;ctx.strokeStyle='#e7edf3';ctx.beginPath();ctx.moveTo(pad.left,y);ctx.lineTo(width-pad.right,y);ctx.stroke();ctx.fillStyle='#75869a';ctx.textAlign='right';ctx.textBaseline='middle';ctx.fillText(metric==='cost'?currencyFormat.format(max*(1-i/4)):compactNumber(max*(1-i/4)),pad.left-10,y)}
+      const slot=plotW/slots;
+      if(type==='bar') {
+        const barW=Math.min(60,slot*.72/Math.max(1,series.length));
+        months.forEach((month,index)=>{
+          let entries=series.map((item,seriesIndex)=>({item,seriesIndex,value:Number(item.values.get(month))||0}));
+          if(sortOrder==='asc'||sortOrder==='desc')entries=entries.filter(entry=>entry.value!==0).sort((a,b)=>(sortOrder==='asc'?a.value-b.value:b.value-a.value)||a.seriesIndex-b.seriesIndex);
+          const groupSize=sortOrder==='asc'||sortOrder==='desc'?entries.length:series.length;
+          entries.forEach(({item,seriesIndex,value},position)=>{
+            if(!value)return;
+            const fullBarH=Math.max(2,plotH*value/max),barH=fullBarH*entryProgress;const x=pad.left+index*slot+(slot-barW*groupSize)/2+(sortOrder==='asc'||sortOrder==='desc'?position:seriesIndex)*barW;const y=pad.top+plotH-barH;const drawnBarWidth=barW*.86;
+            const key=`${item.key}|${month}`;const supplies=eventSupplyBreakdown.get(key);
+            const supplyDetail=metric==='events'&&grouping!=='printerSupply'&&supplies?.size?` · ${[...supplies].map(([name,count])=>count>1?`${name} (${count})`:name).join(', ')}`:'';
+            const id=`bar:${key}`;const active=id===highlightId;const focused=highlightId?active:chartSeriesMatchesHighlight(item.key,highlightSeriesKey);const lift=active?4*highlightStrength:0;const color=chartSeriesColor(item,grouping,seriesIndex);
+            chartHits.push({id,kind:'bar',seriesKey:String(item.key),left:x-2,right:x+drawnBarWidth+2,top:y-lift-3,bottom:pad.top+plotH,centerX:x+drawnBarWidth/2,centerY:y-lift,value,name:`${item.name}${supplyDetail}`,monthLabel:chartMonthLabel(month)});
+            ctx.save();ctx.filter=chartFocusFilter(focused,highlightStrength);if(active){ctx.shadowColor='rgba(31,59,87,.26)';ctx.shadowBlur=10*highlightStrength;ctx.shadowOffsetY=2*highlightStrength}
+            ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y-lift,drawnBarWidth,barH,4);ctx.fill();ctx.restore();
+            const denseSingleSeries=series.length===1&&months.length>10;
+            const valueLabel=metric==='cost'?compactNumber(value):denseSingleSeries?compactRoundedNumber(value):compactNumber(value);
+            const labelSpace=series.length===1?slot:barW;
+            ctx.font=denseSingleSeries||metric==='cost'||series.length>4?'9px Segoe UI,Arial':'12px Segoe UI,Arial';
+            const showValueLabel=series.length===1||(months.length<=10&&ctx.measureText(valueLabel).width<=labelSpace-2);
+            if(showValueLabel){ctx.save();ctx.globalAlpha=entryProgress;ctx.filter=chartFocusFilter(focused,highlightStrength);ctx.fillStyle='#44566b';ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillText(valueLabel,x+drawnBarWidth/2,y-lift-5);ctx.restore()}
+          });
+        });
+      } else {
+        series.forEach((item,seriesIndex)=>{
+          const color=chartSeriesColor(item,grouping,seriesIndex),focused=chartSeriesMatchesHighlight(item.key,highlightSeriesKey);const linePoints=months.map((month,index)=>({month,index,x:pad.left+index*slot+slot/2,y:pad.top+plotH-plotH*(Number(item.values.get(month))||0)/max}));
+          ctx.save();ctx.filter=chartFocusFilter(focused,highlightStrength);ctx.strokeStyle=color;ctx.lineWidth=3;const path=traceChartPolyline(ctx,linePoints,entryProgress);ctx.stroke();ctx.restore();
+          months.forEach((month,index)=>{
+            if(!item.values.has(month))return;
+            const value=Number(item.values.get(month))||0;const{x,y}=linePoints[index];const id=`point:${item.key}|${month}`;const active=id===highlightId;const supplies=eventSupplyBreakdown.get(`${item.key}|${month}`);const reached=entryProgress>0&&(path.totalLength===0||path.cumulative[index]<=path.totalLength*entryProgress+.5);
+            const supplyDetail=metric==='events'&&grouping!=='printerSupply'&&supplies?.size?` · ${[...supplies].map(([name,count])=>count>1?`${name} (${count})`:name).join(', ')}`:'';
+            chartHits.push({id,kind:'point',seriesKey:String(item.key),x,y,centerX:x,centerY:y,top:y-9,bottom:y+9,value,name:`${item.name}${supplyDetail}`,monthLabel:chartMonthLabel(month),color});
+            if(reached){const focusedPoint=highlightId?active:chartSeriesMatchesHighlight(item.key,highlightSeriesKey);ctx.save();ctx.filter=chartFocusFilter(focusedPoint,highlightStrength);ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,active?4+3*highlightStrength:4,0,Math.PI*2);ctx.fill();
+              if(active&&highlightStrength>0){ctx.beginPath();ctx.arc(x,y,8+3*highlightStrength,0,Math.PI*2);ctx.strokeStyle=color;ctx.globalAlpha=.28*highlightStrength;ctx.lineWidth=3;ctx.stroke()}ctx.restore()}
+          });
+        });
+      }
+      const monthLabelStep=Math.max(1,Math.ceil(80/slot));months.forEach((month,index)=>{if(index%monthLabelStep!==0)return;const date=new Date(`${month}-01T12:00:00`);ctx.fillStyle='#69788b';ctx.textAlign='center';ctx.textBaseline='top';ctx.fillText(Number.isNaN(date.getTime())?month:monthFormat.format(date),pad.left+index*slot+slot/2,height-pad.bottom+15)});
+      const previous=chartInteractions.get(canvas.id);const redraw=(nextId,strength=1,seriesKey=null)=>drawBarsOrLines(canvas,months,series,type,eventSupplyBreakdown,metric,grouping,legendId,supplyCount,sortOrder,nextId,strength,seriesKey);
+      chartInteractions.set(canvas.id,{hits:chartHits,size:chartLogicalSize,metric,activeHitId:highlightId,activeSeriesKey:highlightSeriesKey,highlightStrength,redraw,frame:previous?.frame||null,entryFrame:previous?.entryFrame||null});renderLegend(series,legendId,supplyCount,grouping);
+    }
+    function radarDataScale(series,axes,normalized=false){
+      const hasData=series.some(item=>axes.some(axis=>item.displayValues?item.displayValues.has(axis):item.values?.has(axis)));
+      const maxValue=Math.max(0,...series.flatMap(item=>axes.map(axis=>Number(item.values.get(axis))||0)));
+      if(normalized)return{hasData,maxValue,max:100};
+      const scaleValue=maxValue>0?maxValue:1,niceMax=Math.pow(10,Math.floor(Math.log10(scaleValue)));
+      return{hasData,maxValue,max:Math.max(1,Math.ceil(scaleValue/niceMax*4)/4*niceMax)};
+    }
+    function radarComparisonKeys(firstTotals,secondTotals,matchSupplyPairs=false){
+      return matchSupplyPairs?[...firstTotals.keys()].filter(key=>secondTotals.has(key)):[...new Set([...firstTotals.keys(),...secondTotals.keys()])];
+    }
+    function radarComparisonMaximum(firstMetric,secondMetric,firstTotals,secondTotals){
+      if(firstMetric!==secondMetric)return null;
+      return Math.max(0,...[...firstTotals.values(),...secondTotals.values()].map(item=>item.value));
+    }
+    function radarPrinterAxisData(grouped){
+      const values=new Map([...grouped].map(([serial,periodValues])=>[serial,[...periodValues.values()].reduce((sum,value)=>sum+(Number(value)||0),0)]));
+      return{values,axes:[...values.keys()]};
+    }
+    function normalizeRadarValues(keys,rawValues,sharedMaximum=null){
+      const max=sharedMaximum??Math.max(0,...rawValues.values());
+      return new Map(keys.map(key=>[key,max>0?(rawValues.get(key)||0)/max*100:0]));
+    }
+    function drawRadar(canvas,months,series,metric,legendId,supplyCount,grouping,period,highlightId=null,highlightStrength=1,overlayConfig=null,highlightSeriesKey=null,entryProgress=1) {
+      let axes=overlayConfig?.axes?.slice()||months.slice();let radarSeries=overlayConfig?.series||series;let axisNames=overlayConfig?.axisNames||null;
+      if(!overlayConfig&&period==='consolidated'&&axes.length===1&&grouping!=='total'&&series.length>=3){
+        axes=series.map(item=>item.name);axisNames=axes.slice();
+        radarSeries=[{key:'__total__',name:'Total por impressora',values:new Map(series.map(item=>[item.name,[...item.values.values()].reduce((sum,value)=>sum+(Number(value)||0),0)]))}];
+      }
+      if(axes.length<3||!radarSeries.length){renderLegend([],legendId,supplyCount,grouping);chartInteractions.delete(canvas.id);return false;}
+      canvas.style.height='430px';const height=430;const scale=window.devicePixelRatio||1;const rect=canvas.getBoundingClientRect();const width=Math.max(600,rect.width);
+      canvas.width=width*scale;canvas.height=height*scale;const ctx=canvas.getContext('2d');ctx.setTransform(scale,0,0,scale,0,0);ctx.clearRect(0,0,width,height);
+      const cx=width/2,cy=height/2+4,radius=Math.min(150,(width-210)/2,(height-118)/2);const{hasData:hasRadarData,maxValue,max}=radarDataScale(radarSeries,axes,overlayConfig?.normalized);
+      if(!hasRadarData){renderLegend([],legendId,supplyCount,grouping);chartInteractions.delete(canvas.id);return false;}
+      const angleFor=index=>-Math.PI/2+Math.PI*2*index/axes.length;const pointFor=(index,value)=>{const angle=angleFor(index),distance=radius*Math.max(0,Number(value)||0)/max*entryProgress;return{x:cx+Math.cos(angle)*distance,y:cy+Math.sin(angle)*distance}};
+      ctx.font='10px Segoe UI,Arial';ctx.textBaseline='middle';
+      for(let level=1;level<=4;level++){
+        const ratio=level/4;ctx.beginPath();axes.forEach((_,index)=>{const point=pointFor(index,max*ratio);if(index===0)ctx.moveTo(point.x,point.y);else ctx.lineTo(point.x,point.y)});ctx.closePath();ctx.strokeStyle=level===4?'#cbd8d2':'#e5ece8';ctx.lineWidth=1;ctx.stroke();
+        const label=overlayConfig?.normalized?`${Math.round(max*ratio)}%`:metric==='cost'?currencyFormat.format(max*ratio):compactNumber(max*ratio);ctx.fillStyle='#788a80';ctx.textAlign='left';ctx.fillText(label,cx+5,cy-radius*ratio-8);
+      }
+      const labelStep=Math.max(1,Math.ceil(axes.length/14));
+      axes.forEach((axis,index)=>{
+        const angle=angleFor(index),edge=pointFor(index,max);ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(edge.x,edge.y);ctx.strokeStyle='#dfe8e2';ctx.lineWidth=1;ctx.stroke();if(index%labelStep!==0)return;
+        const labelPoint={x:cx+Math.cos(angle)*(radius+23),y:cy+Math.sin(angle)*(radius+23)};ctx.fillStyle='#52675e';ctx.textAlign=Math.cos(angle)>.28?'left':Math.cos(angle)<-.28?'right':'center';
+        let label=axisNames?String(axisNames[index]??axis):chartMonthLabel(axis);if(label.length>20)label=`${label.slice(0,18)}…`;ctx.fillText(label,labelPoint.x,labelPoint.y);
+      });
+      const hits=[];
+      radarSeries.forEach((item,seriesIndex)=>{
+        const points=axes.map((axis,index)=>({axis,index,value:Number(item.values.get(axis))||0,...pointFor(index,item.values.get(axis))}));const seriesHasData=axes.some(axis=>item.displayValues?item.displayValues.has(axis):item.values?.has(axis));if(!points.some(point=>point.value>0)&&!seriesHasData)return;
+        const activeSeries=highlightSeriesKey?chartSeriesMatchesHighlight(item.key,highlightSeriesKey):!highlightId||highlightId.startsWith(`radar:${seriesIndex}:`);const color=item.radarColor||chartSeriesColor(item,grouping,seriesIndex);ctx.save();ctx.filter=chartFocusFilter(activeSeries,highlightStrength);ctx.beginPath();points.forEach((point,index)=>{if(index===0)ctx.moveTo(point.x,point.y);else ctx.lineTo(point.x,point.y)});ctx.closePath();ctx.fillStyle=color;ctx.globalAlpha=activeSeries ? .16 : .105;ctx.fill();ctx.globalAlpha=activeSeries ? .95 : .82;ctx.strokeStyle=color;ctx.lineWidth=activeSeries?3.6:2.2;ctx.setLineDash(seriesIndex===1?[7,4]:[]);ctx.stroke();ctx.restore();
+        points.forEach(point=>{
+          const hasPointData=item.displayValues?item.displayValues.has(point.axis):item.values?.has(point.axis);if(!hasPointData)return;
+          const markerPoint=point.value===0?{x:cx+Math.cos(angleFor(point.index))*6,y:cy+Math.sin(angleFor(point.index))*6}:point;
+          const id=`radar:${seriesIndex}:${point.index}`,active=id===highlightId;hits.push({id,kind:'point',seriesKey:String(item.key),x:markerPoint.x,y:markerPoint.y,centerX:markerPoint.x,centerY:markerPoint.y,top:markerPoint.y-14,bottom:markerPoint.y+14,value:item.displayValues?.get(point.axis)??point.value,metric:item.metric||metric,seriesLabel:item.overlayLabel||'',name:axisNames?String(axisNames[point.index]??point.axis):item.name,monthLabel:axisNames?'':chartMonthLabel(point.axis),color});
+          ctx.save();ctx.filter=chartFocusFilter(activeSeries,highlightStrength);ctx.beginPath();ctx.arc(markerPoint.x,markerPoint.y,active?5+2*highlightStrength:3.2,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();if(active){ctx.beginPath();ctx.arc(markerPoint.x,markerPoint.y,9+2*highlightStrength,0,Math.PI*2);ctx.strokeStyle=color;ctx.globalAlpha=.3*highlightStrength;ctx.lineWidth=2.5;ctx.stroke();ctx.globalAlpha=1;}ctx.restore()
+        });
+      });
+      const previous=chartInteractions.get(canvas.id);const redraw=(nextId,strength=1,seriesKey=null)=>drawRadar(canvas,months,series,metric,legendId,supplyCount,grouping,period,nextId,strength,overlayConfig,seriesKey);
+      chartInteractions.set(canvas.id,{hits,size:{width,height},metric,activeHitId:highlightId,activeSeriesKey:highlightSeriesKey,highlightStrength,redraw,frame:previous?.frame||null,entryFrame:previous?.entryFrame||null});renderLegend(radarSeries,legendId,supplyCount,grouping);return hits.length>0;
+    }
+    function animateChartHighlight(canvasId,hitId,seriesKey=null) {
+      const initial=chartInteractions.get(canvasId);if(!initial||(initial.activeHitId===hitId&&initial.activeSeriesKey===seriesKey))return;
+      if(initial.frame)cancelAnimationFrame(initial.frame);
+      const from=initial.highlightStrength||0,to=hitId||seriesKey?1:0,start=performance.now();
+      const tick=now=>{
+        const progress=Math.min(1,(now-start)/130);const strength=from+(to-from)*progress;const state=chartInteractions.get(canvasId);
+        if(!state)return;
+        state.redraw(hitId,strength,seriesKey);
+        const updated=chartInteractions.get(canvasId);updated.frame=progress<1?requestAnimationFrame(tick):null;
+      };
+      initial.redraw(hitId,from,seriesKey);
+      const updated=chartInteractions.get(canvasId);updated.frame=requestAnimationFrame(tick);
+    }
+    function hideChartHoverValue(id='chartHoverValue',canvasId=id==='compareChartHoverValue'?'compareChart':'reportChart') {
+      const label=$(id);if(label){label.hidden=true;label.classList.remove('chart-hover-value-ring')}
+      const state=chartInteractions.get(canvasId);if(state?.activeHitId||state?.activeSeriesKey)animateChartHighlight(canvasId,null,null);
+    }
+    function showChartHoverValue(event,canvasId='reportChart',hoverId='chartHoverValue') {
+      const label=$(hoverId),canvas=$(canvasId),state=chartInteractions.get(canvasId);
+      if(!state?.hits.length||!state.size.width){hideChartHoverValue(hoverId,canvasId);return;}
+      const rect=canvas.getBoundingClientRect();const x=(event.clientX-rect.left)*state.size.width/rect.width;const y=(event.clientY-rect.top)*state.size.height/rect.height;
+      let hit=null;
+      for(const candidate of state.hits.filter(item=>item.kind==='ring')){
+        const dx=x-candidate.cx,dy=y-candidate.cy,distance=Math.hypot(dx,dy);if(distance<candidate.innerRadius-5||distance>candidate.radius+8)continue;
+        const angle=(Math.atan2(dy,dx)+Math.PI*2)%(Math.PI*2);const delta=(angle-candidate.startAngle+Math.PI*2)%(Math.PI*2);
+        if(delta<=candidate.angleSpan){hit=candidate;break;}
+      }
+      if(!hit){
+        const points=state.hits.filter(item=>item.kind==='point').map(item=>({...item,distance:Math.hypot(x-item.x,y-item.y)})).filter(item=>item.distance<=11).sort((a,b)=>a.distance-b.distance);
+        hit=points[0]||state.hits.find(item=>item.kind==='bar'&&x>=item.left&&x<=item.right&&y>=item.top&&y<=item.bottom)||null;
+      }
+      animateChartHighlight(canvasId,hit?.id||null,hit?.seriesKey||null);
+      if(!hit){label.hidden=true;label.classList.remove('chart-hover-value-ring');return;}
+      const wrap=canvas.parentElement.getBoundingClientRect();const ring=hit.kind==='ring';label.classList.toggle('chart-hover-value-ring',ring);
+      const collocated=hit.seriesLabel?state.hits.filter(candidate=>candidate.kind==='point'&&candidate.seriesLabel&&candidate.name===hit.name&&Math.hypot(x-candidate.x,y-candidate.y)<=5):[];
+      const detail=collocated.length>1?collocated.map(candidate=>`${candidate.seriesLabel}: ${metricLabel(candidate.value,candidate.metric||state.metric)}`).join(' | '):[hit.seriesLabel,metricLabel(hit.value,hit.metric||state.metric)].filter(Boolean).join(' · ');
+      label.textContent=[hit.monthLabel,hit.seriesLabel?hit.name:'',detail].filter(Boolean).join(' · ');
+      if(ring){
+        const left=rect.left-wrap.left+hit.anchorX*rect.width/state.size.width;const top=rect.top-wrap.top+hit.anchorY*rect.height/state.size.height;
+        label.style.left=`${Math.max(16,Math.min(wrap.width-16,left))}px`;label.style.top=`${Math.max(18,Math.min(wrap.height-18,top))}px`;
+      } else {
+        label.style.left=`${rect.left-wrap.left+hit.centerX*rect.width/state.size.width}px`;label.style.top=`${rect.top-wrap.top+Math.max(28,hit.top)*rect.height/state.size.height}px`;
+      }
+      label.hidden=false;
+    }
+    function drawPie(canvas,series,metric,legendId,supplyCount,grouping='printer',period='consolidated',months=[],highlightId=null,highlightStrength=1,highlightSeriesKey=null,entryProgress=1) {
+      const scale=window.devicePixelRatio||1;const rect=canvas.getBoundingClientRect();const width=Math.max(600,rect.width);
+      const monthly=period==='all';let chartHeight=430;
+      const valuesForMonth=month=>series.map((item,index)=>({item,index,value:Number(item.values.get(month))||0})).filter(entry=>entry.value>0);
+      const hits=[];let legendSeries=series;
+      if(monthly) {
+        const monthEntries=months.map(month=>({month,values:valuesForMonth(month)})).filter(entry=>entry.values.length);
+        if(!monthEntries.length){canvas.style.height='430px';renderLegend([],legendId,supplyCount);chartInteractions.delete(canvas.id);return false;}
+        const columns=Math.max(1,Math.floor(width/250));const rows=Math.ceil(monthEntries.length/columns);const height=Math.max(430,rows*220);chartHeight=height;
+        canvas.style.height=`${height}px`;canvas.width=width*scale;canvas.height=height*scale;
+        const ctx=canvas.getContext('2d');ctx.setTransform(scale,0,0,scale,0,0);ctx.clearRect(0,0,width,height);
+          const cellWidth=width/columns,cellHeight=height/rows;const radius=Math.min(78,cellWidth*.31,cellHeight*.36),innerRadius=radius*.58;
+        monthEntries.forEach(({month,values},position)=>{
+          const column=position%columns,row=Math.floor(position/columns);const baseX=column*cellWidth+cellWidth/2,baseY=row*cellHeight+cellHeight/2;
+          const total=values.reduce((sum,entry)=>sum+entry.value,0);let angle=-Math.PI/2;
+            ctx.beginPath();ctx.arc(baseX,baseY,(radius+innerRadius)/2,0,Math.PI*2);ctx.strokeStyle='#e5ebf0';ctx.lineWidth=radius-innerRadius;ctx.stroke();
+            values.forEach(({item,index,value},segmentIndex)=>{
+            const span=Math.PI*2*value/total,sliceProgress=ringSegmentProgress(entryProgress,segmentIndex,values.length),mid=angle+span/2;const id=`ring:${month}:${item.key}`;const active=id===highlightId;const focused=highlightId?active:chartSeriesMatchesHighlight(item.key,highlightSeriesKey);const offset=active?5*highlightStrength:0;const cx=baseX+Math.cos(mid)*offset,cy=baseY+Math.sin(mid)*offset;const color=chartSeriesColor(item,grouping,index);
+            ctx.save();ctx.filter=chartFocusFilter(focused,highlightStrength);if(active){ctx.shadowColor='rgba(31,59,87,.25)';ctx.shadowBlur=11*highlightStrength;ctx.shadowOffsetY=2*highlightStrength}
+            ctx.beginPath();ctx.moveTo(cx,cy);ctx.arc(cx,cy,radius,angle,angle+span*sliceProgress);ctx.closePath();ctx.fillStyle=color;ctx.fill();ctx.restore();
+            const date=new Date(`${month}-01T12:00:00`);const monthLabel=Number.isNaN(date.getTime())?month:monthFormat.format(date).replace('.','').toLocaleUpperCase('pt-BR');
+            hits.push({id,kind:'ring',seriesKey:String(item.key),name:item.name,value,monthLabel,cx:baseX,cy:baseY,radius,innerRadius:radius*.58,startAngle:(angle+Math.PI*2)%(Math.PI*2),angleSpan:span,anchorX:baseX+Math.cos(mid)*(radius+26),anchorY:baseY+Math.sin(mid)*(radius+26)});
+            angle+=span;
+          });
+          ctx.beginPath();ctx.arc(baseX,baseY,innerRadius,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();
+          const date=new Date(`${month}-01T12:00:00`);const monthLabel=Number.isNaN(date.getTime())?month:monthFormat.format(date).replace('.','').toLocaleUpperCase('pt-BR');
+          ctx.save();ctx.globalAlpha=entryProgress;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#667788';ctx.font='600 11px Segoe UI,Arial';ctx.fillText(monthLabel,baseX,baseY-12);
+          ctx.fillStyle='#24364b';ctx.font='700 17px Segoe UI,Arial';ctx.fillText(metric==='cost'?compactNumber(total):numberFormat.format(total),baseX,baseY+12);ctx.restore();
+        });
+      } else {
+        canvas.style.height='430px';const height=430;canvas.width=width*scale;canvas.height=height*scale;
+        const ctx=canvas.getContext('2d');ctx.setTransform(scale,0,0,scale,0,0);ctx.clearRect(0,0,width,height);
+        const totals=series.map(item=>({key:item.key,name:item.name,value:[...item.values.values()].reduce((a,b)=>a+b,0)})).filter(item=>item.value>0);
+        const sum=totals.reduce((total,item)=>total+item.value,0);if(!sum){renderLegend([],legendId,supplyCount);chartInteractions.delete(canvas.id);return false;}
+        const radius=Math.min(160,height*.39),innerRadius=radius*.57,cx=width*.43,cy=height*.5;let angle=-Math.PI/2;
+        ctx.beginPath();ctx.arc(cx,cy,(radius+innerRadius)/2,0,Math.PI*2);ctx.strokeStyle='#e5ebf0';ctx.lineWidth=radius-innerRadius;ctx.stroke();
+        totals.forEach((item,index)=>{
+          const span=Math.PI*2*item.value/sum,sliceProgress=ringSegmentProgress(entryProgress,index,totals.length),mid=angle+span/2;const id=`ring:total:${item.key}`;const active=id===highlightId;const focused=highlightId?active:chartSeriesMatchesHighlight(item.key,highlightSeriesKey);const offset=active?6*highlightStrength:0;const sliceX=cx+Math.cos(mid)*offset,sliceY=cy+Math.sin(mid)*offset;const color=chartSeriesColor(item,grouping,index);
+          ctx.save();ctx.filter=chartFocusFilter(focused,highlightStrength);if(active){ctx.shadowColor='rgba(31,59,87,.27)';ctx.shadowBlur=12*highlightStrength;ctx.shadowOffsetY=2*highlightStrength}
+          ctx.beginPath();ctx.moveTo(sliceX,sliceY);ctx.arc(sliceX,sliceY,radius,angle,angle+span*sliceProgress);ctx.closePath();ctx.fillStyle=color;ctx.fill();ctx.restore();
+          hits.push({id,kind:'ring',seriesKey:String(item.key),name:item.name,value:item.value,cx,cy,radius,innerRadius:radius*.57,startAngle:(angle+Math.PI*2)%(Math.PI*2),angleSpan:span,anchorX:cx+Math.cos(mid)*(radius+28),anchorY:cy+Math.sin(mid)*(radius+28)});
+          angle+=span;
+        });
+        ctx.beginPath();ctx.arc(cx,cy,innerRadius,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();
+        const totalPages=metric==='pages'&&(period==='consolidated'||grouping==='totalPages');
+        ctx.save();ctx.globalAlpha=entryProgress;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#667788';ctx.font='600 12px Segoe UI,Arial';ctx.fillText(metric==='pages'?(totalPages?'CONTADOR ACUMULADO':'PÁGINAS NO PERÍODO'):metric==='cost'?'TOTAL ESTIMADO':'TOTAL DE TROCAS',cx,cy-17);
+        ctx.fillStyle='#24364b';ctx.font='700 23px Segoe UI,Arial';ctx.fillText(metric==='cost'?currencyFormat.format(sum):numberFormat.format(sum),cx,cy+13);ctx.restore();
+        ctx.textAlign='left';ctx.textBaseline='middle';ctx.font='14px Segoe UI,Arial';totals.forEach((item,index)=>{const y=cy-(totals.length-1)*16+index*32;const focused=highlightId?`ring:total:${item.key}`===highlightId:chartSeriesMatchesHighlight(item.key,highlightSeriesKey);ctx.save();ctx.filter=chartFocusFilter(focused,highlightStrength);ctx.fillStyle=chartSeriesColor(item,grouping,index);ctx.fillRect(width*.68,y-6,12,12);ctx.fillStyle='#31465b';ctx.fillText(`${item.name} · ${metricLabel(item.value,metric)}`,width*.68+22,y);ctx.restore()});
+        legendSeries=totals.map(({key,name})=>({key,name}));
+      }
+      const previous=chartInteractions.get(canvas.id);const redraw=(nextId,strength=1,seriesKey=null)=>drawPie(canvas,series,metric,legendId,supplyCount,grouping,period,months,nextId,strength,seriesKey);
+      chartInteractions.set(canvas.id,{hits,size:{width,height:chartHeight},metric,activeHitId:highlightId,activeSeriesKey:highlightSeriesKey,highlightStrength,redraw,frame:previous?.frame||null,entryFrame:previous?.entryFrame||null});renderLegend(legendSeries,legendId,supplyCount,grouping);return true;
+    }
+    function renderLegend(series,legendId='chartLegend',supplyCount=activeSupplyKeys().length,grouping='printer') {
+      const legend=$(legendId),canvasId=legendId==='compareChartLegend'?'compareChart':'reportChart';
+      const signature=JSON.stringify(series.map((item,index)=>[String(item.key),item.name,item.radarColor||chartSeriesColor(item,grouping,index)]));
+      if(legend.dataset.chartSignature!==signature){
+        legend.replaceChildren(...series.map((item,index)=>{
+          const node=document.createElement('span'),seriesKey=String(item.key);node.className='chart-legend-item';node.dataset.seriesKey=seriesKey;node.tabIndex=0;node.setAttribute('role','button');node.setAttribute('aria-label',`Destacar ${item.name}`);
+          const swatch=document.createElement('span');swatch.className='chart-legend-swatch';swatch.style.background=item.radarColor||chartSeriesColor(item,grouping,index);node.append(swatch);
+          const split=item.name.lastIndexOf(' · ');if(split>=0&&supplyCount>=2){const printer=document.createElement('span');printer.className='chart-legend-printer';printer.textContent=item.name.slice(0,split);printer.addEventListener('pointerenter',()=>animateChartHighlight(canvasId,null,seriesKey.split('|')[0]));const supply=document.createElement('span');supply.className='chart-legend-supply';supply.textContent=item.name.slice(split+3);node.append(printer,supply)}else{const label=document.createElement('span');label.className='chart-legend-printer';label.textContent=item.name;node.append(label)}
+          const activate=()=>animateChartHighlight(canvasId,null,seriesKey);const deactivate=()=>{if(node.matches(':hover')||document.activeElement===node)return;const state=chartInteractions.get(canvasId);if(state?.activeSeriesKey===seriesKey||state?.activeSeriesKey===seriesKey.split('|')[0])animateChartHighlight(canvasId,null,null)};
+          node.addEventListener('pointerenter',activate);node.addEventListener('pointerleave',deactivate);node.addEventListener('focus',activate);node.addEventListener('blur',deactivate);return node;
+        }));legend.dataset.chartSignature=signature;
+      }
+      const state=chartInteractions.get(canvasId),hasSelection=Boolean(state?.activeHitId||state?.activeSeriesKey);
+      legend.querySelectorAll('.chart-legend-item').forEach(node=>{const active=Boolean(state?.activeSeriesKey)&&chartSeriesMatchesHighlight(node.dataset.seriesKey,state?.activeSeriesKey);node.classList.toggle('is-active',active);node.classList.toggle('is-dimmed',hasSelection&&!active)});
+    }
+    function cancelChartEntry(canvas){
+      const id=canvas.id;chartEntryRuns.set(id,(chartEntryRuns.get(id)||0)+1);
+      const timer=chartEntryTimers.get(id);if(timer)clearTimeout(timer);chartEntryTimers.delete(id);chartEntryFinishes.delete(id);
+      const state=chartInteractions.get(id);if(state?.entryFrame)cancelAnimationFrame(state.entryFrame);if(state)state.entryFrame=null;
+    }
+    function animateChartEntry(canvas,drawFrame,duration=850){
+      const id=canvas.id;cancelChartEntry(canvas);const run=chartEntryRuns.get(id);
+      if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){drawFrame(1);return}
+      const start=performance.now();
+      const finish=()=>{
+        if(chartEntryRuns.get(id)!==run)return;
+        const current=chartInteractions.get(id);if(current?.entryFrame)cancelAnimationFrame(current.entryFrame);
+        drawFrame(1);const state=chartInteractions.get(id);if(state)state.entryFrame=null;
+        const timer=chartEntryTimers.get(id);if(timer)clearTimeout(timer);chartEntryTimers.delete(id);chartEntryFinishes.delete(id);
+      };
+      chartEntryFinishes.set(id,finish);
+      const tick=now=>{
+        if(chartEntryRuns.get(id)!==run)return;
+        const linear=Math.min(1,(now-start)/duration),progress=1-Math.pow(1-linear,3);drawFrame(progress);
+        const state=chartInteractions.get(id);if(state)state.entryFrame=linear<1?requestAnimationFrame(tick):null;
+        if(linear>=1){const timer=chartEntryTimers.get(id);if(timer)clearTimeout(timer);chartEntryTimers.delete(id);chartEntryFinishes.delete(id)}
+      };
+      const state=chartInteractions.get(id);if(state)state.entryFrame=requestAnimationFrame(tick);
+      chartEntryTimers.set(id,setTimeout(finish,duration+180));
+    }
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)[...chartEntryFinishes.values()].forEach(finish=>finish())});
+    function renderChartView(config,target) {
+      const chart=chartData(config.filters,config.metric,config.grouping,config.sortOrder,config.type);
+      const isTotalPages=config.metric==='pages'&&chart.grouping==='totalPages';
+      const isConsolidated=config.filters.period==='consolidated';
+      const monthly=config.filters.period==='all';
+      const title=config.metric==='cyclePages'?isConsolidated?'Páginas por ciclo no período':'Páginas por ciclo do consumível':config.metric==='pages'?isTotalPages?'Total de páginas por impressora':isConsolidated?'Contador acumulado por impressora':monthly?'Páginas da impressora por mês':'Páginas da impressora no período':config.metric==='cost'?isConsolidated?'Gasto estimado total por impressora':monthly?'Gasto estimado com consumíveis por mês':'Gasto estimado com consumíveis no período':isConsolidated?'Trocas de suprimentos no período':monthly?'Trocas de suprimentos por mês':'Trocas de suprimentos no período';
+      const basis=config.metric==='cyclePages'?'Contagem registrada ou calculada pela diferença entre contadores exatos; ciclos sem páginas registradas ficam fora do gráfico.':config.metric==='pages'?(isTotalPages||isConsolidated)?'Contador atual acumulado por impressora, independente do início da coleta.':'Diferença dos contadores observados no período, sem atribuição a um suprimento específico.':config.metric==='cost'?'Trocas no período × preço médio cadastrado para o suprimento; eventos sem preço registrado ficam fora do cálculo.':'Cada troca conta como uma unidade.';
+      const printerText=config.filters.printers.length===printerCatalog.length?'todas as impressoras':`${config.filters.printers.length} impressora(s)`;
+      const supplyText=config.filters.supplies.length===supplyCatalog.length?'todos os suprimentos':`${config.filters.supplies.length} suprimento(s)`;
+      $(target.title).textContent=title;$(target.description).textContent=[isTotalPages?'Todo o período':chartPeriodLabel(config.filters),printerText,isTotalPages?'independente dos suprimentos':supplyText,isConsolidated?'Soma do período em uma única categoria, sem separar por mês.':'',basis].filter(Boolean).join(' · ');
+      const canvas=$(target.canvas);canvas.setAttribute('aria-label',`${title} em gráfico de ${config.type==='bar'?'colunas':config.type==='line'?'linha':config.type==='radar'?'radar':'anel'}`);
+      $(target.empty).textContent='Não há dados para os filtros selecionados.';
+      let hasData=false,drawFrame=null;const entryDuration=config.type==='pie'?1350:config.type==='line'?1150:850;
+      if(config.type==='pie'){drawFrame=progress=>drawPie(canvas,chart.series,config.metric,target.legend,config.filters.supplies.length,chart.grouping,config.filters.period,chart.months,null,1,null,progress);hasData=drawFrame(0)}
+      else if(config.type==='radar'){
+        const consolidatedRadar=config.filters.period==='consolidated';
+        const printerAxisRadar=config.metric==='pages'&&config.filters.period!=='all'&&chart.months.length<3;
+        const radarPrinterGroups=config.filters.period==='today'?monthlyPagesByPrinter(historyData.observations.filter(item=>config.filters.printers.includes(String(item.serial||''))),config.filters.from,config.filters.to):chart.grouped;
+        const{values:printerValues,axes:printerAxes}=radarPrinterAxisData(radarPrinterGroups);
+        const printerAxisNames=printerAxes.map(serial=>printerCatalog.find(item=>item.value===serial)?.label||serial);
+        const printerRadarName=config.filters.period==='today'?'Páginas impressas hoje':chart.grouping==='totalPages'||consolidatedRadar?'Contador acumulado por impressora':'Páginas por impressora';
+        const printerRadarOverlay={axes:printerAxes,axisNames:printerAxisNames,series:[{key:'__total__',name:printerRadarName,values:printerValues}]};
+        const radarCanRender=printerAxisRadar?printerAxes.length>=3:consolidatedRadar?chart.grouping!=='total'&&chart.series.length>=3:chart.months.length>=3;
+        $(target.empty).textContent=radarCanRender?'Não há dados para os filtros selecionados.':printerAxisRadar?'O radar de páginas precisa de pelo menos três impressoras com medições no período.':consolidatedRadar?'Para usar o radar em Todo o período, selecione pelo menos três séries e um agrupamento diferente de Total.':'O radar precisa de pelo menos três meses no período. Selecione Por Mês ou um intervalo maior.';
+        if(radarCanRender){drawFrame=progress=>printerAxisRadar?drawRadar(canvas,[],printerRadarOverlay.series,config.metric,target.legend,config.filters.supplies.length,'printer',config.filters.period,null,1,printerRadarOverlay,null,progress):drawRadar(canvas,chart.months,chart.series,config.metric,target.legend,config.filters.supplies.length,chart.grouping,config.filters.period,null,1,null,null,progress);hasData=drawFrame(0)}
+      }
+      else if(chart.months.length&&chart.series.length){drawFrame=progress=>drawBarsOrLines(canvas,chart.months,chart.series,config.type,chart.eventSupplyBreakdown,config.metric,chart.grouping,target.legend,config.filters.supplies.length,config.sortOrder,null,1,null,progress);drawFrame(0);hasData=true;}
+      else {renderLegend([],target.legend,config.filters.supplies.length);chartInteractions.set(canvas.id,{hits:[],size:{width:0,height:0},metric:config.metric})}
+      canvas.hidden=!hasData;$(target.empty).hidden=hasData;if(hasData)animateChartEntry(canvas,drawFrame,entryDuration);else cancelChartEntry(canvas);hideChartHoverValue(target.hover);
+    }
+    function alignComparisonCharts() {
+      const grid=$('chartComparisonGrid');
+      if(radarComparisonActive()){grid.style.removeProperty('--compare-heading-height');grid.style.removeProperty('--compare-legend-height');$('chartFilterFooter').style.removeProperty('--compare-period-height');return;}
+      if(!comparisonEnabled){grid.style.removeProperty('--compare-heading-height');grid.style.removeProperty('--compare-legend-height');$('chartFilterFooter').style.removeProperty('--compare-period-height');return;}
+      grid.style.removeProperty('--compare-heading-height');grid.style.removeProperty('--compare-legend-height');$('chartFilterFooter').style.removeProperty('--compare-period-height');
+      const headingHeight=Math.max($('chartTitle').closest('.report-chart-heading').scrollHeight,$('compareChartTitle').closest('.report-chart-heading').scrollHeight,48);
+      const legendHeight=Math.max($('chartLegend').scrollHeight,$('compareChartLegend').scrollHeight,72);
+      grid.style.setProperty('--compare-heading-height',`${headingHeight}px`);grid.style.setProperty('--compare-legend-height',`${legendHeight}px`);
+      const periodHeight=Math.max($('periodPresets').parentElement.scrollHeight,$('comparePeriodPresets').parentElement.scrollHeight,94);
+      $('chartFilterFooter').style.setProperty('--compare-period-height',`${periodHeight}px`);
+    }
+    let comparisonAlignFrame=0;
+    window.addEventListener('resize',()=>{if(comparisonAlignFrame)return;comparisonAlignFrame=requestAnimationFrame(()=>{comparisonAlignFrame=0;alignComparisonCharts()})});
+    const primaryChartTarget={title:'chartTitle',description:'chartDescription',canvas:'reportChart',legend:'chartLegend',empty:'chartEmpty',hover:'chartHoverValue'};
+    const compareChartTarget={title:'compareChartTitle',description:'compareChartDescription',canvas:'compareChart',legend:'compareChartLegend',empty:'compareChartEmpty',hover:'compareChartHoverValue'};
+    function radarComparisonActive() { return comparisonEnabled&&$('chartType').value==='radar'&&$('compareType').value==='radar'; }
+    function syncRadarComparisonLayout() {
+      const active=radarComparisonActive();$('chartComparisonGrid').classList.toggle('is-radar-overlay',active);$('compareChartPanel').hidden=!comparisonEnabled||active;$('radarOverlayNote').hidden=!active;return active;
+    }
+    function chartMetricName(metric) { return metric==='pages'?'Páginas impressas':metric==='cyclePages'?'Páginas por ciclo':metric==='cost'?'Gasto estimado':'Trocas de suprimentos'; }
+    function seriesTotalsByKey(chart) {
+      return new Map(chart.series.map(item=>[String(item.key),{name:item.name,value:[...item.values.values()].reduce((sum,value)=>sum+(Number(value)||0),0)}]));
+    }
+    function renderRadarComparison() {
+      const firstMetric=$('chartMetric').value,secondMetric=$('compareMetric').value;
+      const supplyAxes=firstMetric!=='pages'&&secondMetric!=='pages'&&$('chartGrouping').value==='printerSupply'&&$('compareGrouping').value==='printerSupply';
+      const firstGrouping=supplyAxes?'printerSupply':'printer',secondGrouping=supplyAxes?'printerSupply':'printer';
+      const first=chartData(appliedFilters,firstMetric,firstGrouping,$('chartSortOrder').value,'radar');
+      const second=chartData(appliedCompareFilters,secondMetric,secondGrouping,$('compareSortOrder').value,'radar');
+      const firstTotals=seriesTotalsByKey(first),secondTotals=seriesTotalsByKey(second);
+      const keys=radarComparisonKeys(firstTotals,secondTotals,supplyAxes);
+      const labels=keys.map(key=>firstTotals.get(key)?.name||secondTotals.get(key)?.name||key);
+      const primaryValues=new Map([...firstTotals].map(([key,item])=>[key,item.value]));
+      const compareValues=new Map([...secondTotals].map(([key,item])=>[key,item.value]));
+      const sharedMaximum=radarComparisonMaximum(firstMetric,secondMetric,firstTotals,secondTotals);
+      const makeOverlay=(key,name,metric,rawValues,color,commonMaximum=null)=>{
+        const values=normalizeRadarValues(keys,rawValues,commonMaximum);
+        return {key,name,overlayLabel:name,metric,radarColor:color,values,displayValues:rawValues};
+      };
+      const overlays=[makeOverlay('__primary__',`Principal — ${chartMetricName(firstMetric)}`,firstMetric,primaryValues,'#2876d2',sharedMaximum),makeOverlay('__compare__',`Comparação — ${chartMetricName(secondMetric)}`,secondMetric,compareValues,'#159d8b',sharedMaximum)];
+      const metricPages=firstMetric==='pages'||secondMetric==='pages';
+      $('chartTitle').textContent=`Radar comparativo · ${chartMetricName(firstMetric)} × ${chartMetricName(secondMetric)}`;
+      $('chartDescription').textContent='Métricas normalizadas em escala relativa para comparação visual.';
+      const otherMetric=firstMetric==='pages'?secondMetric:firstMetric;
+      $('radarOverlayNote').textContent=metricPages?`Sobreposição normalizada de 0 a 100%, alinhada por impressora. Páginas são um contador do equipamento; ${otherMetric==='cost'?'o custo agrega os suprimentos selecionados.':'a outra métrica é agregada no nível da impressora.'}`:`Sobreposição normalizada de 0 a 100%, alinhada somente pelas entidades presentes nos dois recortes${supplyAxes?' (impressora e consumível).':' (impressora).'}`;
+      const canvas=$('reportChart');canvas.setAttribute('aria-label','Comparação de métricas em gráfico radar');
+      const canRender=keys.length>=3&&overlays.some(item=>Math.max(...item.values.values())>0);
+      $('chartEmpty').textContent=keys.length<3?(supplyAxes?'O radar comparativo precisa de pelo menos três pares de impressora e consumível em comum nos dois recortes.':'O radar comparativo precisa de pelo menos três impressoras somadas entre os dois recortes.'):'Não há valores comparáveis nos filtros selecionados.';
+      const overlayConfig={axes:keys,axisNames:labels,normalized:true,series:overlays};const drawFrame=progress=>drawRadar(canvas,[],overlays,firstMetric,'chartLegend',supplyCatalog.length,'printer','consolidated',null,1,overlayConfig,null,progress);
+      const hasData=canRender&&drawFrame(0);
+      canvas.hidden=!hasData;$('chartEmpty').hidden=hasData;$('compareChart').hidden=true;if(hasData)animateChartEntry(canvas,drawFrame);else cancelChartEntry(canvas);hideChartHoverValue('chartHoverValue','reportChart');
+    }
+    function renderChart() {
+      const metric=$('chartMetric').value,type=$('chartType').value;
+      const groupingOption=$('chartGrouping').querySelector('option[value="printerSupply"]');groupingOption.disabled=metric==='pages'||appliedFilters.supplies.length<2;
+      const totalPagesOption=$('chartGrouping').querySelector('option[value="totalPages"]');totalPagesOption.disabled=metric!=='pages'||appliedFilters.period==='all';
+      $('chartGrouping').value=(groupingOption.disabled&&chartGroupingPreference==='printerSupply')||(totalPagesOption.disabled&&chartGroupingPreference==='totalPages')?'printer':chartGroupingPreference;
+      if(syncRadarComparisonLayout()){renderRadarComparison();return;}
+      renderChartView({filters:appliedFilters,metric,type,grouping:$('chartGrouping').value,sortOrder:$('chartSortOrder').value},primaryChartTarget);
+      if(comparisonEnabled)renderCompareChart();
+      else alignComparisonCharts();
+    }
+    function renderCompareChart() {
+      if(!comparisonEnabled||!appliedCompareFilters)return;
+      const metric=$('compareMetric').value,type=$('compareType').value,groupingSelect=$('compareGrouping');
+      const groupingOption=groupingSelect.querySelector('option[value="printerSupply"]');groupingOption.disabled=metric==='pages'||appliedCompareFilters.supplies.length<2;
+      if(groupingOption.disabled&&groupingSelect.value==='printerSupply')groupingSelect.value='printer';
+      const totalPagesOption=groupingSelect.querySelector('option[value="totalPages"]');totalPagesOption.disabled=metric!=='pages'||appliedCompareFilters.period==='all';
+      if(totalPagesOption.disabled&&groupingSelect.value==='totalPages')groupingSelect.value='printer';
+      if(syncRadarComparisonLayout()){renderRadarComparison();return;}
+      renderChartView({filters:appliedCompareFilters,metric,type,grouping:groupingSelect.value,sortOrder:$('compareSortOrder').value},compareChartTarget);alignComparisonCharts();
+    }
+    function metricLabel(value,metric) { return metric==='cost'?currencyFormat.format(value):`${numberFormat.format(value)} ${metric==='events'?'trocas':'páginas'}`; }
+    function tableRows() {
+      const source=historyData.observations;
+      const from=$('observationFrom').value;const to=$('observationTo').value;const printer=$('observationPrinter').value;const supply=$('observationSupply').value;const search=$('observationSearch').value.trim().toLocaleLowerCase('pt-BR');
+      const result=source.filter(record=>{
+        if(!withinPeriod(record.collectedAt,from,to))return false;
+        if(printer&&String(record.serial||'')!==printer)return false;
+        if(supply&&String(recordSupplyKey(record))!==supply)return false;
+        if(search&&!JSON.stringify(record).toLocaleLowerCase('pt-BR').includes(search))return false;
+        const conditions={"Data":formatDate(record.collectedAt),"Equipamento":record.printerName||record.serial||'—',"Suprimento":displaySupply(record.name||record.key),"Nível":`${numberFormat.format(Number(record.level)||0)}%`,"Contador de páginas":record.pageCounter==null?'—':numberFormat.format(Number(record.pageCounter))};
+        if(window.PrintersTableConditions&&!window.PrintersTableConditions.matches('data-table',conditions))return false;
+        return true;
+      });
+      return result.sort((a,b)=>String(b.collectedAt).localeCompare(String(a.collectedAt)));
+    }
+    function appendTableRow(tbody,values) { const tr=document.createElement('tr');values.forEach(value=>{const td=document.createElement('td');td.textContent=value;tr.appendChild(td)});tbody.appendChild(tr); }
+    function formatDate(value) { const date=new Date(value);return Number.isNaN(date.getTime())?String(value||'—'):date.toLocaleString('pt-BR'); }
+    function referenceLabel(event) {
+      if(event.pagesCycleStatus==='counter_reset'||event.counterResetSuspected)return 'Contador reiniciado';
+      if(event.pagesCycleStatus==='complete'&&event.pagesCalculationSource==='legacy_recorded_cycle')return 'Ciclo importado';
+      if(event.pagesCycleStatus==='complete')return 'Troca anterior';
+      return 'Sem contador exato';
+    }
+    function renderObservations() {
+      const rows=tableRows();const pages=Math.max(1,Math.ceil(rows.length/observationPageSize));observationPage=Math.min(observationPage,pages);const start=(observationPage-1)*observationPageSize;const body=$('observationsBody');body.replaceChildren();
+      rows.slice(start,start+observationPageSize).forEach(observation=>appendTableRow(body,[formatDate(observation.collectedAt),observation.printerName||observation.serial||'—',displaySupply(observation.name||observation.key),`${numberFormat.format(Number(observation.level)||0)}%`,observation.pageCounter==null?'—':numberFormat.format(Number(observation.pageCounter))]));
+      $('observationsEmpty').hidden=rows.length>0;$('observationsPageInfo').textContent=rows.length?`Mostrando ${start+1}–${Math.min(start+observationPageSize,rows.length)} de ${rows.length}`:'0 resultados';$('observationsPrev').disabled=observationPage<=1;$('observationsNext').disabled=observationPage>=pages;
+    }
+    function renderTables() { renderObservations(); }
+    function setPickerValues(containerId,selectedValues,type=containerId.toLowerCase().includes('printer')?'printer':'supply'){
+      const selected=new Set(selectedValues.map(String));
+      const container=$(containerId);
+      const choices=[...container.querySelectorAll('input:not([data-all])')];
+      choices.forEach(input=>input.checked=selected.has(input.value));
+      const all=container.querySelector('[data-all]');
+      all.checked=choices.length===0||choices.every(input=>input.checked);
+      updatePickerSummary(containerId,type);
+    }
+    function openCsvReportPage(){
+      const query=new URLSearchParams();
+      const period=appliedFilters.period==='consolidated'?'all':(appliedFilters.period||'all');
+      query.set('period',period);query.set('from',appliedFilters.from||'');query.set('to',appliedFilters.to||'');query.set('metric',$('chartMetric').value);
+      appliedFilters.printers.forEach(value=>query.append('printer',value));
+      appliedFilters.supplies.forEach(value=>query.append('supply',value));
+      window.location.assign(`consumables_report.html?${query.toString()}`);
+    }
+    $('openCsvReport').addEventListener('click',openCsvReportPage);
+    document.querySelectorAll('[data-summary]').forEach(button=>button.addEventListener('click',()=>openReportDetail(button.dataset.summary,button)));
+    $('closeReportDetail').addEventListener('click',closeReportDetail);
+    $('reportDetailModal').addEventListener('click',event=>{if(event.target.matches('[data-close-report-detail]'))closeReportDetail()});
+    document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('reportDetailModal').hidden)closeReportDetail()});
+    $('periodPresets').addEventListener('click',event=>{const button=event.target.closest('button[data-period]');if(!button)return;setPeriod(button.dataset.period);if(button.dataset.period!=='custom')applyReportFilters();else if($('globalFrom').value&&$('globalTo').value)applyReportFilters()});
+    ['globalFrom','globalTo'].forEach(id=>$(id).addEventListener('change',()=>{if($('periodPresets').querySelector('button.active')?.dataset.period==='custom'&&$('globalFrom').value&&$('globalTo').value)applyReportFilters()}));
+    $('chartMetric').addEventListener('change',renderChart);
+    $('chartGrouping').addEventListener('change',()=>{chartGroupingPreference=$('chartGrouping').value;renderChart()});
+    $('chartSortOrder').addEventListener('change',renderChart);
+    $('chartType').addEventListener('change',renderChart);
+    $('compareToggle').addEventListener('click',()=>comparisonEnabled?closeComparison():openComparison());
+    $('comparePeriodPresets').addEventListener('click',event=>{const button=event.target.closest('button[data-period]');if(!button)return;setComparePeriod(button.dataset.period);if(button.dataset.period!=='custom')applyCompareFilters();else if($('compareFrom').value&&$('compareTo').value)applyCompareFilters()});
+    ['compareFrom','compareTo'].forEach(id=>$(id).addEventListener('change',()=>{if($('comparePeriodPresets').querySelector('button.active')?.dataset.period==='custom'&&$('compareFrom').value&&$('compareTo').value)applyCompareFilters()}));
+    ['compareMetric','compareGrouping','compareType','compareSortOrder'].forEach(id=>$(id).addEventListener('change',renderCompareChart));
+    document.addEventListener('pointerdown',event=>{document.querySelectorAll('details.check-picker[open]').forEach(picker=>{if(!picker.contains(event.target))picker.open=false})});
+    const observationFiltersModal=$('observationFiltersModal');
+    const closeObservationFilters=()=>{observationFiltersModal.style.display='none';observationFiltersModal.setAttribute('aria-hidden','true')};
+    $('openObservationFilters').addEventListener('click',()=>{observationFiltersModal.style.display='block';observationFiltersModal.setAttribute('aria-hidden','false');$('observationFrom').focus()});
+    $('closeObservationFilters').addEventListener('click',closeObservationFilters);
+    observationFiltersModal.addEventListener('click',event=>{if(event.target===observationFiltersModal)closeObservationFilters()});
+    $('applyObservationFilters').addEventListener('click',()=>{observationPage=1;renderObservations();closeObservationFilters()});
+    $('clearObservationFilters').addEventListener('click',()=>{['observationFrom','observationTo','observationSearch'].forEach(id=>$(id).value='');$('observationPrinter').value='';$('observationSupply').value='';observationPage=1;renderObservations();closeObservationFilters()});
+    $('observationSearch').addEventListener('input',()=>{observationPage=1;renderObservations()});
+    $('observationsRowsPerPage').addEventListener('change',event=>{observationPageSize=Number(event.target.value)||20;observationPage=1;renderObservations()});
+    document.addEventListener('keydown',event=>{if(event.key==='Escape')closeObservationFilters()});
+    $('observationsPrev').addEventListener('click',()=>{observationPage=Math.max(1,observationPage-1);renderObservations()});$('observationsNext').addEventListener('click',()=>{observationPage++;renderObservations()});
+
+    window.addEventListener('resize',renderChart);
+    $('chartComparisonGrid').addEventListener('transitionend',event=>{if(event.target===event.currentTarget&&event.propertyName==='grid-template-columns'&&comparisonEnabled)renderChart()});
+    $('reportChart').addEventListener('pointermove',event=>showChartHoverValue(event,'reportChart','chartHoverValue'));
+    $('reportChart').addEventListener('pointerleave',()=>hideChartHoverValue('chartHoverValue','reportChart'));
+    $('compareChart').addEventListener('pointermove',event=>showChartHoverValue(event,'compareChart','compareChartHoverValue'));
+    $('compareChart').addEventListener('pointerleave',()=>hideChartHoverValue('compareChartHoverValue','compareChart'));
+
+    async function loadPartitionedHistory(index) {
+      const base = new URL('data/history/', window.location.href);
+      const jsonAt = async relativePath => {
+        const safePath = String(relativePath || '').split('/').map(encodeURIComponent).join('/');
+        const response = await fetch(new URL(safePath, base), {cache:'no-store'});
+        if(!response.ok) throw new Error(`Histórico HTTP ${response.status}: ${relativePath}`);
+        return response.json();
+      };
+      const printers = index.printers || [];
+      const partitions = await Promise.all(printers.map(async printer => {
+        const readings = await Promise.all((printer.consumables || []).map(item => jsonAt(item.file)));
+        const replacements = await jsonAt(printer.replacementsFile);
+        const analysisFile=printer.replacementsFile.replace(/replacements\.json$/,'consumables_analysis.json');
+        const analysis=await jsonAt(analysisFile).catch(()=>null);
+        return {readings,replacements,analysis};
+      }));
+      averagePrices=new Map();
+      partitions.forEach(partition=>{
+        const serial=String(partition.analysis?.serial||'');
+        (partition.analysis?.consumables||[]).forEach(item=>{
+          const price=Number(item.averagePrice);
+          if(serial&&Number.isFinite(price)&&price>0)averagePrices.set(`${serial}|${item.key}`,price);
+        });
+      });
+      return {
+        schemaVersion:index.schemaVersion || 2,
+        observations:partitions.flatMap(partition=>partition.readings.flatMap(reading=>reading.observations || [])),
+        events:partitions.flatMap(partition=>partition.replacements.events || [])
+      };
+    }
+
+    async function loadLatestSnapshots(index) {
+      const snapshots = await Promise.all((index.printers || []).map(async printer => {
+        const snapshotFile = printer.snapshotFile || (printer.replacementsFile || '').replace('replacements.json', 'latest.json');
+        if (!snapshotFile) return null;
+        const response = await fetch(`data/history/${snapshotFile}?t=${Date.now()}`, {cache:'no-store'});
+        return response.ok ? response.json() : null;
+      }));
+      const available = snapshots.filter(Boolean);
+      if (available.length) return available;
+      const legacy = await fetch(`collected_data.json?t=${Date.now()}`, {cache:'no-store'});
+      return legacy.ok ? legacy.json() : [];
+    }
+
+    async function init() {
+      try {
+        const indexResponse=await fetch(`data/history/index.json?t=${Date.now()}`,{cache:'no-store'});
+        if(!indexResponse.ok)throw new Error(`Índice do histórico HTTP ${indexResponse.status}`);
+        const index=await indexResponse.json();
+        const [loadedHistory,loadedSnapshots]=await Promise.all([loadPartitionedHistory(index),loadLatestSnapshots(index)]);
+        historyData=loadedHistory;
+        printerData=loadedSnapshots;
+        buildCatalogs();
+        $('openCsvReport').disabled=false;
+        appliedFilters={period:'consolidated',from:'',to:'',printers:printerCatalog.map(item=>item.value),supplies:supplyCatalog.map(item=>item.value)};
+        updateCards();renderChart();renderTables();
+        $('appliedScope').textContent=chartPeriodLabel(appliedFilters);
+        if(!historyData.observations.length){$('notice').textContent='O histórico ainda está vazio. Execute consumables_collector.py para registrar os suprimentos.';$('notice').classList.add('show')}
+      } catch(error) {
+        $('notice').textContent='Não foi possível carregar os dados. Abra pelo servidor local; se o índice do histórico ainda não existir, execute initialize_history.py.';$('notice').classList.add('show');
+        console.error(error);
+      }
+    }
+    init();
+  </script>
+  <footer>
+  <div style="color: grey; opacity: 0.2; font-size: 12px; text-align: center; margin-bottom: 20px;">
+    <p>Made by Felps</p>
+  </div>
+</footer>
+  <script src="table_conditions.js"></script>
+  <script src="table_columns.js"></script>
+  
+</body>
+</html>
+
+
+
+

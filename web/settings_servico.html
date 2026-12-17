@@ -1,0 +1,77 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Serviço e coleta · Configurações · Printers</title><link rel="stylesheet" href="app_theme.css"><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css"><style>
+    .settings-toolbar{display:flex;gap:.75rem;align-items:center;justify-content:space-between;margin-bottom:1rem}
+    .settings-search{position:relative;flex:1;max-width:520px}
+    .settings-search i{position:absolute;left:.9rem;top:50%;transform:translateY(-50%);color:#74869a}
+    .settings-search input{width:100%;height:44px;padding:.55rem .8rem .55rem 2.4rem;border:1px solid #d4dfeb;border-radius:8px;background:#fff;color:#24364b;font:inherit}
+    .settings-category-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}
+    .settings-toolbar[hidden],.settings-category-grid[hidden]{display:none}
+    .settings-category{display:flex;align-items:flex-start;gap:1rem;min-height:126px;padding:1.25rem;border:1px solid #dfe7ef;border-radius:12px;background:#fff;color:#24364b;text-align:left;box-shadow:0 3px 12px rgba(31,59,87,.05);cursor:pointer;transition:border-color .18s ease,box-shadow .18s ease,transform .18s ease}
+    .settings-category:hover,.settings-category:focus-visible{border-color:#78b9e5;box-shadow:0 8px 22px rgba(23,103,168,.12);transform:translateY(-2px);outline:none}
+    .settings-category[hidden]{display:none}
+    .settings-category-icon{display:grid;place-items:center;flex:0 0 48px;height:48px;border-radius:12px;background:#eaf3fb;color:#1767a8;font-size:1.15rem}
+    .settings-category-copy{display:grid;gap:.35rem}
+    .settings-category-copy strong{font-size:1rem}
+    .settings-category-copy span{color:#667788;font-size:.88rem;line-height:1.45}
+    .settings-category-arrow{margin-left:auto;color:#7b8da0;padding:.35rem}
+    .settings-detail-toolbar{display:flex;align-items:center;gap:.8rem;margin-bottom:1rem}
+    .settings-detail-toolbar h2{margin:0;color:#24364b;font-size:1.08rem}
+    .settings-content{display:grid;gap:1rem;min-width:0}
+    .settings-content[hidden],.settings-empty[hidden]{display:none}
+    .settings-card{border:1px solid #e0e7ef;border-radius:12px;background:#fff;box-shadow:0 3px 12px rgba(31,59,87,.05)}
+    .settings-card{padding:1.25rem;scroll-margin-top:100px}
+    .settings-card[hidden]{display:none}
+    .settings-card-heading{display:flex;align-items:flex-start;gap:.8rem;margin-bottom:1rem}
+    .settings-card-icon{display:grid;place-items:center;flex:0 0 42px;height:42px;border-radius:10px;background:#eaf3fb;color:#1767a8}
+    .settings-card h2{margin:0;color:#24364b;font-size:1.08rem}
+    .settings-card-heading p{margin:.25rem 0 0;color:#667788;font-size:.88rem}
+    .settings-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.9rem 1rem}
+    .settings-fields .field{min-width:0}
+    .settings-fields .field input,.settings-fields .field select{width:100%;height:44px;padding:.55rem .75rem;border:1px solid #d4dfeb;border-radius:7px;background:#fff;color:#24364b;font:inherit}
+    .settings-fields .field textarea{width:100%;min-height:125px;padding:.65rem .75rem;border:1px solid #d4dfeb;border-radius:7px;background:#fff;color:#24364b;font:inherit;resize:vertical}
+    .settings-fields .field input:focus,.settings-search input:focus{outline:0;border-color:#3398dc;box-shadow:0 0 0 3px #d9edfb}
+    .settings-help{margin:.75rem 0 0;color:#667788;font-size:.84rem;line-height:1.5}
+    .settings-inline{display:flex;align-items:center;gap:.65rem;min-height:44px;color:#45596f}
+    .settings-inline input{width:18px;height:18px;accent-color:#2876d2}
+    .settings-status{display:flex;align-items:center;gap:.5rem;margin-left:auto;color:#52667b;font-size:.86rem}
+    .settings-status-dot{width:9px;height:9px;border-radius:50%;background:#c8d2dc}
+    .settings-status-dot.is-ok{background:#1aa26c;box-shadow:0 0 0 3px #d9f4e8}
+    .settings-status-dot.is-warn{background:#e5a12a;box-shadow:0 0 0 3px #fff0cd}
+    .settings-actions{display:flex;justify-content:flex-end;align-items:center;gap:.8rem;margin-top:1rem;padding-top:1rem;border-top:1px solid #e9eef3}
+    .settings-feedback{margin:0 auto 0 0;color:#52667b;font-size:.88rem}
+    .settings-feedback.is-error{color:#b42318}
+    .settings-feedback.is-success{color:#087443}
+    .settings-tool{margin-top:1rem;padding:1rem;border:1px solid #e6edf3;border-radius:9px;background:#f9fbfd}
+    .settings-tool h3{margin:0 0 .35rem;color:#24364b;font-size:.96rem}
+    .settings-tool-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.7rem;margin-top:.8rem}
+    .settings-tool-output{width:100%;min-height:110px;margin-top:.75rem;padding:.7rem;border:1px solid #d4dfeb;border-radius:7px;background:#fff;color:#344b61;font: .8rem/1.45 ui-monospace,Consolas,monospace;resize:vertical}
+    .settings-feedback-block{display:block;margin:.65rem 0 0;font-size:.86rem}
+    .ldap-section{margin-top:1.1rem;padding-top:.9rem;border-top:1px solid #e5ebf1}
+    .ldap-section-title{margin:0 0 .75rem;padding:.7rem .85rem;border-left:4px solid #d1d7de;background:#f2f4f6;color:#34485c;font-size:.9rem;font-weight:700}
+    .ldap-rows{display:grid;gap:.35rem}
+    .ldap-row{display:grid;grid-template-columns:minmax(190px,25%) minmax(0,1fr);align-items:start;gap:1.1rem;padding:.45rem .25rem}
+    .ldap-row>label{padding-top:.62rem;color:#45596f;font-weight:600;text-align:right}
+    .ldap-row .field{min-width:0}
+    .ldap-row .field input{width:100%;height:42px;padding:.5rem .75rem;border:1px solid #d4dfeb;border-radius:6px;background:#fff;color:#24364b;font:inherit}
+    .ldap-row .field select{width:100%;height:42px;padding:.5rem .75rem;border:1px solid #d4dfeb;border-radius:6px;background:#fff;color:#24364b;font:inherit}
+    .ldap-row .field input:focus{outline:0;border-color:#3398dc;box-shadow:0 0 0 3px #d9edfb}
+    .ldap-row .ldap-format-control input{flex:1;min-width:0;width:auto}
+    .ldap-row .field small{display:block;margin-top:.3rem;color:#728195;font-size:.8rem;line-height:1.45}
+    .ldap-format-control{display:flex;align-items:center;gap:.55rem}
+    .ldap-format-control input{min-width:0;flex:1}
+    .ldap-row-check{display:flex;align-items:center;gap:.55rem;min-height:42px;color:#45596f}
+    .ldap-row-check input{width:18px;height:18px;accent-color:#2876d2}
+    .ldap-test{margin-top:.85rem}
+    @media(max-width:700px){.settings-category-grid{grid-template-columns:minmax(0,1fr)}}
+    @media(max-width:600px){.settings-toolbar{align-items:stretch;flex-direction:column}.settings-search{max-width:none}.settings-fields{grid-template-columns:minmax(0,1fr)}.settings-card{padding:1rem}.settings-actions{align-items:stretch;flex-direction:column}.settings-actions .btn{width:100%}.settings-feedback{margin:0}.settings-detail-toolbar{align-items:flex-start;flex-direction:column}.settings-category{min-height:104px;padding:1rem}.ldap-row{grid-template-columns:minmax(0,1fr);gap:.25rem}.ldap-row>label{text-align:left;padding-top:0}.ldap-row-check{min-height:34px}.ldap-format-control{align-items:stretch;flex-direction:column}.ldap-format-control .btn{width:100%}}
+  </style></head><body class="settings-dashboard" data-settings-page="service"><header class="header"><div class="header-content">
+<a class="logo" href="home.html"><i aria-hidden="true" class="fas fa-print"></i> Printers</a>
+<div class="header-actions"><nav aria-label="Navegação principal" class="header-nav"><a href="home.html">Início</a><a href="printer_dashboard.html">Impressoras</a><a href="consumables_dashboard.html">Relatórios</a><a href="toner_dashboard.html">Consumíveis</a><a href="trocas_dashboard.html">Trocas</a><a href="eco_dashboard.html">ECO</a><a aria-current="page" href="settings.html">Configurações</a></nav></div>
+</div></header><main class="main-content"><nav class="breadcrumb" aria-label="Você está em"><a href="home.html"><i class="fas fa-home" aria-hidden="true"></i> Início</a><i class="fas fa-chevron-right" aria-hidden="true"></i><a href="settings.html">Configurações</a><i class="fas fa-chevron-right" aria-hidden="true"></i><span>Serviço e coleta</span></nav><header class="page-heading"><div><h1>Serviço e coleta</h1><p>Configurações do serviço Printers.</p></div></header><div class="settings-detail-toolbar"><a class="btn" href="settings.html"><i class="fas fa-arrow-left" aria-hidden="true"></i> Todas as configurações</a><div class="settings-status" role="status"><span class="settings-status-dot" id="settingsStatusDot"></span><span id="settingsStatusText">Carregando</span></div></div><form class="settings-content" id="settingsForm"><section class="settings-card" id="serviceSettings">
+<div class="settings-card-heading"><span class="settings-card-icon"><i aria-hidden="true" class="fas fa-server"></i></span><div><h2>Configuração do serviço</h2><p>Endereço de rede, porta e frequência da coleta das impressoras.</p></div></div>
+<div class="settings-fields">
+<div class="field"><label for="webHost">Interface de rede</label><input autocomplete="off" id="webHost" maxlength="253" name="webHost" required=""/></div>
+<div class="field"><label for="webPort">Porta do painel</label><input id="webPort" max="65535" min="1024" name="webPort" required="" type="number"/></div>
+<div class="field"><label for="collectionIntervalMinutes">Intervalo de coleta (minutos)</label><input id="collectionIntervalMinutes" max="1440" min="5" name="collectionIntervalMinutes" required="" type="number"/></div>
+</div>
+<p class="settings-help">A alteração da interface ou da porta só entra em vigor depois de reiniciar o serviço Windows “printers”.</p>
+</section><div class="settings-actions"><p aria-live="polite" class="settings-feedback" id="settingsFeedback" role="status"></p><button class="btn btn-primary" disabled="" id="saveSettings" type="submit"><i aria-hidden="true" class="fas fa-floppy-disk"></i> Salvar configurações</button></div></form></main><footer><div style="color:grey;opacity:.2;font-size:12px;text-align:center;margin:2rem 0 1.2rem"><p>Made by Felps</p></div></footer><script src="settings_page.js" defer></script></body></html>
