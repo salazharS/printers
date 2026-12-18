@@ -208,23 +208,38 @@
 
     // Função para carregar os dados das impressoras (ajuste conforme sua lógica atual)
 
+    async function fetchJsonWithRetry(url, options = {}) {
+        let lastError;
+        for (let attempt = 0; attempt < 2; attempt++) {
+            try {
+                const response = await fetch(url, options);
+                if (!response.ok) throw new Error(`Falha HTTP ${response.status} ao carregar dados da frota`);
+                return await response.json();
+            } catch (error) {
+                lastError = error;
+                if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 300));
+            }
+        }
+        throw lastError;
+    }
+
     async function loadPrinterData() {
         try {
             const timestamp = new Date().getTime();
-            const indexResponse = await fetch(`data/history/index.json?t=${timestamp}`, {
+            const index = await fetchJsonWithRetry(`data/history/index.json?t=${timestamp}`, {
                 cache: 'no-cache',
                 headers: { 'Cache-Control': 'no-cache', 'Pragma': 'no-cache' }
             });
 
-            if (!indexResponse.ok) throw new Error("Erro ao carregar o índice das impressoras");
-            const index = await indexResponse.json();
+
+
             if (!Array.isArray(index.printers)) throw new Error('Índice inválido');
             const printers = (await Promise.all(index.printers.map(async printer => {
                 const snapshotFile = printer.snapshotFile || (printer.replacementsFile || '').replace('replacements.json', 'latest.json');
                 if (!snapshotFile) throw new Error('Snapshot não informado');
-                const response = await fetch(`data/history/${snapshotFile}?t=${timestamp}`, {cache:'no-cache'});
-                if (!response.ok) throw new Error('Snapshot indisponível');
-                const snapshot = await response.json();
+                const snapshot = await fetchJsonWithRetry(`data/history/${snapshotFile}?t=${timestamp}`, {cache:'no-cache'});
+
+
                 if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot) || typeof snapshot.status !== 'string') throw new Error('Snapshot inválido');
                 return snapshot;
             })));

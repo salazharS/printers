@@ -8,6 +8,10 @@ Os módulos Python foram agrupados em `printers44/`, as páginas e o tema em `we
 
 `tools/update_service.ps1` agora passa `.build/deployment` explicitamente como origem ao instalador e verifica o código de saída antes de exibir sucesso. `tools/install_service.ps1` ignora a cópia de arquivos quando a origem já é a raiz da instalação, evitando copiar `printers44.exe` para si mesmo e recursar sobre as próprias pastas. A compilação continua sendo feita em staging; nenhuma configuração ou dado operacional é substituído pelo build.
 
+## Carregamento inicial resiliente da frota — Printers 4.4 (2026-12-18)
+
+O painel da frota repete uma vez, após uma pausa curta, as leituras do índice e dos snapshots quando uma resposta ou leitura JSON falha. Falhas persistentes continuam apresentando indisponibilidade explícita; não há carregamento parcial, estimativa de dados nem coleta iniciada pela interface.
+
 ## Fase 1 — Estados de carregamento, trocas sem data e status (Printers 4.4; commit `347bd33`; 2026-12-18)
 
 As páginas da home, frota, consumíveis, formulários e CSV agora distinguem carregamento, erro e ausência de dados de resultados vazios/zero. A frota rejeita retratos inválidos, a interface mantém rótulos coerentes com os estados operacionais, e trocas sem data conhecida são ordenadas pelo horário de registro sem apresentá-lo como data da troca.
