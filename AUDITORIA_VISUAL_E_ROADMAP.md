@@ -170,6 +170,27 @@ A ordem de correção deve priorizar interpretação correta dos dados e operaç
 - `sidebar.html` não teve achados específicos reportados; a auditoria registrou rótulos acessíveis e estrutura compartilhada. A apresentação final depende de conferir o shell renderizado.
 - **Validação visual pendente:** sidebar recolhida/expandida, rolagem em viewport baixo, rota atual e erro 5xx.
 
+## Estado da execução e continuidade
+
+Atualizado em 18/12/2026 após a publicação da Fase 2.
+
+### Fase 2 concluída
+
+A Fase 2 foi portada e publicada na branch [`printers44-fase2-acessibilidade`](https://github.com/salazharS/printers/tree/printers44-fase2-acessibilidade). O commit de código é `7cf5725ab19d6536b1c9e272cb2df6c96c183d2c`, baseado na `main` `cbd88138ac1f094da6d7e99220c7f12b195bf7b7`. A `main` não foi alterada.
+
+Foram aplicados os itens da Fase 2: gestão de foco nos diálogos, semântica e nomes acessíveis para controles, alternativas consultáveis para dados dos gráficos, estados de seleção dos períodos e mensagens acessíveis de carregamento/processamento. O diff publicado altera 14 arquivos. `web/consumable_add.html` e `web/exchange_add.html` já continham na `main` os estados de formulário previstos e não precisaram de alterações adicionais.
+
+`node --check` passou nos seis scripts JavaScript alterados. `git show --check` passou com a configuração de whitespace compatível com CRLF do checkout Windows. Não houve validação visual em navegador nem execução de suíte completa ou build; nenhuma coleta foi executada e o serviço não foi alterado. A revisão visual e os testes renderizados continuam no escopo da Fase 4.
+
+### Próximos passos para outro agente
+
+1. Leia `AGENTS.md` e este roadmap antes de editar. Consulte a branch remota `printers44-fase2-acessibilidade` e use o HEAD atual dela como base se a Fase 2 ainda não tiver sido incorporada à `main`; se já tiver sido incorporada, use a `main` atualizada. Crie uma branch separada para a Fase 3.
+2. Faça somente os seis itens da Fase 3 abaixo. Confirme no código a intenção de navegação interna para `settings_selectors.html` antes de incluí-la na SPA.
+3. Não inicie a Fase 4 até concluir a Fase 3. Preserve alterações locais que não pertençam à fase autorizada e publique apenas os arquivos da fase em questão.
+4. Não execute coleta real nem pare/reinstale o serviço. Use servidor HTTP para testes; não use `file://`.
+
+A cópia local de trabalho foi devolvida a `master` no commit `2006a3b45fb6736967c5e894e5fd1df3f6070719`. Ela mantém alterações preexistentes em `DIARIO.md`, `tools/install_service.ps1`, `tools/update_service.ps1`, `web/auth_ui.js`, `web/home.html`, `web/printer_dashboard.html` e `web/toner_dashboard.html`, além de `.manus/` e deste roadmap. Essas alterações não pertencem ao commit da Fase 2; preserve-as ao trocar de branch.
+
 ## Roadmap de correção
 
 ### Fase 1 — Integridade dos estados e das falhas
@@ -182,7 +203,7 @@ A ordem de correção deve priorizar interpretação correta dos dados e operaç
 
 **Aceite:** carregando, erro, vazio real e sem resultados de filtro são distinguíveis; ausência/falha não vira zero; as trocas mantêm data desconhecida; texto e cor do status concordam.
 
-### Fase 2 — Acessibilidade de teclado e dados visuais
+### Fase 2 — Acessibilidade de teclado e dados visuais (concluída)
 
 1. Implementar ciclo de foco comum para modais: foco inicial, contenção em Tab/Shift+Tab, Escape e retorno ao acionador.
 2. Corrigir semântica/nome/foco de indicadores, checkboxes, modal de status e seletor de pool apontados neste relatório.
@@ -192,7 +213,7 @@ A ordem de correção deve priorizar interpretação correta dos dados e operaç
 
 **Aceite:** todos os diálogos podem ser operados sem mouse sem perder o foco; controles comunicam nome/função/estado; dados essenciais dos gráficos são consultáveis por tecnologia assistiva.
 
-### Fase 3 — Shell, conteúdo e tokens compartilhados
+### Fase 3 — Shell, conteúdo e tokens compartilhados (pendente; não iniciada)
 
 1. Tratar erro não-401 de `/api/auth/me` e incluir a rota `settings_selectors.html` na navegação SPA, se confirmada a intenção de navegação interna.
 2. Mapear a página de relatório CSV ao item “Relatórios” para `aria-current`; conferir também as rotas de cadastro e configurações no shell final.
@@ -203,7 +224,7 @@ A ordem de correção deve priorizar interpretação correta dos dados e operaç
 
 **Aceite:** shell autenticado marca a página/seção correta sem duplicação; mensagens de permissão refletem autorização do servidor; componentes equivalentes usam as mesmas escalas ou exceções documentadas; gráficos preservam estrutura comum mesmo com formatos distintos.
 
-### Fase 4 — Verificação renderizada e regressões
+### Fase 4 — Verificação renderizada e regressões (pendente)
 
 1. Abrir todas as rotas com sessão autorizada e validar cabeçalho, sidebar, identidade, Sair, `aria-current` e recuos com sidebar expandida/recolhida.
 2. Conferir desktop, larguras intermediárias e 320–600px; testar viewport baixo e rolagem de diálogos.
