@@ -35,6 +35,7 @@ $Root = [System.IO.Path]::GetFullPath($Root).TrimEnd('\')
 if (-not $ServiceAccount) { $ServiceAccount = "NT SERVICE\$ServiceName" }
 if (-not $Source) { $Source = Split-Path -Parent $PSScriptRoot }
 $Source = [System.IO.Path]::GetFullPath($Source).TrimEnd('\')
+$sourceIsRoot = [string]::Equals($Source, $Root, [StringComparison]::OrdinalIgnoreCase)
 $exe = Join-Path $Root 'printers44.exe'
 $svcSid = ([Security.Principal.NTAccount]::new($ServiceAccount)).Translate([Security.Principal.SecurityIdentifier]).Value
 
@@ -75,13 +76,18 @@ try {
             }
         }
     }
-    Copy-WithRetry (Join-Path $Source 'printers44.exe') $Root
-    foreach ($dir in 'web', 'printers44', 'tools') {
-        if (Test-Path -LiteralPath (Join-Path $Source $dir)) { Copy-Item -LiteralPath (Join-Path $Source $dir) -Destination $Root -Recurse -Force }
+    if ($sourceIsRoot) {
+        Step 'Origem e destino são a mesma instalação; cópia dos arquivos ignorada.'
     }
-    Remove-Item -LiteralPath (Join-Path $Root 'printers44\__pycache__') -Recurse -Force -ErrorAction SilentlyContinue
-    foreach ($doc in 'README.md', 'AGENTS.md', 'DIARIO.md') {
-        if (Test-Path -LiteralPath (Join-Path $Source $doc)) { Copy-Item -LiteralPath (Join-Path $Source $doc) -Destination $Root -Force }
+    else {
+        Copy-WithRetry (Join-Path $Source 'printers44.exe') $Root
+        foreach ($dir in 'web', 'printers44', 'tools') {
+            if (Test-Path -LiteralPath (Join-Path $Source $dir)) { Copy-Item -LiteralPath (Join-Path $Source $dir) -Destination $Root -Recurse -Force }
+        }
+        Remove-Item -LiteralPath (Join-Path $Root 'printers44\__pycache__') -Recurse -Force -ErrorAction SilentlyContinue
+        foreach ($doc in 'README.md', 'AGENTS.md', 'DIARIO.md') {
+            if (Test-Path -LiteralPath (Join-Path $Source $doc)) { Copy-Item -LiteralPath (Join-Path $Source $doc) -Destination $Root -Force }
+        }
     }
     New-Item -ItemType Directory -Path (Join-Path $Root 'config'), (Join-Path $Root 'data') -Force | Out-Null
     Step 'Arquivos copiados.'

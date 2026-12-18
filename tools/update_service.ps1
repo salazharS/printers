@@ -59,7 +59,10 @@ try {
     }
     Copy-Item -LiteralPath $stagedExe -Destination $exe -Force
 
-    & $installScript
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installScript -Root $root -Source $staging -ServiceName $serviceName
+    if ($LASTEXITCODE -ne 0) {
+        throw "O instalador retornou código de saída $LASTEXITCODE."
+    }
     Write-Host 'Atualização concluída; serviço printers ativo.'
 }
 catch {
