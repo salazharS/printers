@@ -29,42 +29,42 @@
 
         <!-- Stats Cards -->
         <div class="stats-grid">
-            <div class="stat-card" onclick="showPrintersByStatus('all')">
+            <button class="stat-card" type="button" onclick="showPrintersByStatus('all')" aria-haspopup="dialog" aria-controls="statusModal">
                 <div class="stat-header">
                     <div class="stat-title">Total de Impressoras</div>
                     <div class="stat-icon online">
-                        <i class="fas fa-print"></i>
+                        <i class="fas fa-print" aria-hidden="true"></i>
                     </div>
                 </div>
                 <div class="stat-value" id="totalPrinters">—</div>
-            </div>
-            <div class="stat-card" onclick="showPrintersByStatus('online')">
+            </button>
+            <button class="stat-card" type="button" onclick="showPrintersByStatus('online')" aria-haspopup="dialog" aria-controls="statusModal">
                 <div class="stat-header">
                     <div class="stat-title">Saudáveis</div>
                     <div class="stat-icon online">
-                        <i class="fas fa-check-circle"></i>
+                        <i class="fas fa-check-circle" aria-hidden="true"></i>
                     </div>
                 </div>
                 <div class="stat-value" id="onlinePrinters">—</div>
-            </div>
-            <div class="stat-card" onclick="showPrintersByStatus('alert')">
+            </button>
+            <button class="stat-card" type="button" onclick="showPrintersByStatus('alert')" aria-haspopup="dialog" aria-controls="statusModal">
                 <div class="stat-header">
                     <div class="stat-title">Alerta</div>
                     <div class="stat-icon alerta">
-                        <i class="fas fa-exclamation-triangle"></i>
+                        <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
                     </div>
                 </div>
                 <div class="stat-value" id="alertPrinters">—</div>
-            </div>
-            <div class="stat-card" onclick="showPrintersByStatus('error')">
+            </button>
+            <button class="stat-card" type="button" onclick="showPrintersByStatus('error')" aria-haspopup="dialog" aria-controls="statusModal">
                 <div class="stat-header">
                     <div class="stat-title">Com Problemas</div>
                     <div class="stat-icon error">
-                        <i class="fas fa-times-circle"></i>
+                        <i class="fas fa-times-circle" aria-hidden="true"></i>
                     </div>
                 </div>
                 <div class="stat-value" id="errorPrinters">—</div>
-            </div>
+            </button>
         </div>
 
         <!-- Filters Section -->
@@ -133,7 +133,7 @@
                 <table class="printers-table" id="printersTable" style="display: none;">
                     <thead>
                         <tr>
-                            <th><input type="checkbox" id="selectAll"></th>
+                            <th><input type="checkbox" id="selectAll" aria-label="Selecionar todas as impressoras desta página"></th>
                             <th>Nome da Impressora</th>
                             <th>Patrimônio</th>
                             <th>Número de série</th>
@@ -160,11 +160,11 @@
             </div>
         </div>
     <!-- Modal de status acompanha o conteúdo principal na navegação interna. -->
-    <div id="statusModal" class="modal">
-        <div class="modal-content">
+    <div id="statusModal" class="modal" aria-hidden="true">
+        <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="statusModalTitle" tabindex="-1">
             <div class="modal-header">
                 <h2 class="modal-title" id="statusModalTitle">Impressoras por Status</h2>
-                <button class="close" onclick="closeStatusModal()">&times;</button>
+                <button class="close" type="button" onclick="closeStatusModal()" aria-label="Fechar lista de impressoras">&times;</button>
             </div>
             <div class="modal-body">
                 <div id="statusModalContent">
@@ -644,6 +644,7 @@
             }
             
             document.getElementById('statusModal').style.display = 'block';
+            document.getElementById('statusModal').setAttribute('aria-hidden', 'false');
         }
 
         function getStatusColorHex(status) {
@@ -667,6 +668,7 @@
 
         function closeStatusModal() {
             document.getElementById('statusModal').style.display = 'none';
+            document.getElementById('statusModal').setAttribute('aria-hidden', 'true');
         }
 
         function updateStats() {
@@ -983,6 +985,7 @@
                     <td class="printer-pool-cell">${escapeHtml(printer.printerPoolName || 'Sem pool')}</td>
                     <td class="consumables-cell">${compactConsumablesHtml(printer)}</td>
                     <td><div class="action-buttons"></div></td>`;
+                row.querySelector('input[type="checkbox"]').setAttribute('aria-label', `Selecionar impressora ${printer.name || printer.serial || safeId}`);
                 const actionCell = row.lastElementChild.firstElementChild;
                 const detailButton = document.createElement('button');
                 detailButton.className = 'btn-icon printer-details-toggle';

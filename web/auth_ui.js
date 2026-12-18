@@ -30,6 +30,7 @@
   let pageController = new AbortController();
   let navigationSequence = 0;
   const loadedExternalScripts = new Set([...document.scripts].filter(script => script.src).map(script => script.src));
+  const addUnscopedEventListener = EventTarget.prototype.addEventListener;
 
   const installPageListenerScope = () => {
     const original = EventTarget.prototype.addEventListener;
@@ -46,6 +47,96 @@
   };
   installPageListenerScope();
   window.__printersPageController = pageController;
+
+  const modalStates = new Map();
+  let lastFocusOutsideModal = null;
+  const focusableSelector = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+  const dialogRoot = dialog => dialog.closest('.modal,.eco-modal,.columns-modal') || dialog;
+  const isDialogOpen = dialog => {
+    const root = dialogRoot(dialog);
+    if (!dialog.isConnected || root.hidden || root.getAttribute('aria-hidden') === 'true') return false;
+    const style = getComputedStyle(root);
+    return style.display !== 'none' && style.visibility !== 'hidden';
+  };
+  const visibleDialogs = () => [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].filter(isDialogOpen);
+  const tabbableIn = dialog => [...dialog.querySelectorAll(focusableSelector)].filter(node => {
+    const style = getComputedStyle(node);
+    return style.display !== 'none' && style.visibility !== 'hidden' && node.getClientRects().length > 0;
+  });
+  const focusDialog = dialog => {
+    const target = dialog.querySelector('[autofocus]') || tabbableIn(dialog)[0] || dialog;
+    if (target === dialog && !dialog.hasAttribute('tabindex')) dialog.tabIndex = -1;
+    target.focus({preventScroll: true});
+  };
+  const syncDialogs = () => {
+    const openDialogs = visibleDialogs();
+    const topDialog = openDialogs.at(-1);
+    openDialogs.forEach(dialog => {
+      if (modalStates.has(dialog)) return;
+      const active = document.activeElement;
+      const opener = active && active !== document.body && !dialog.contains(active) ? active : lastFocusOutsideModal;
+      modalStates.set(dialog, {opener: opener?.isConnected ? opener : null});
+      if (!dialog.contains(active)) focusDialog(dialog);
+    });
+    for (const [dialog, state] of modalStates) {
+      if (openDialogs.includes(dialog)) continue;
+      modalStates.delete(dialog);
+      if (state.opener?.isConnected && (dialog.contains(document.activeElement) || document.activeElement === document.body)) {
+        if (!topDialog || topDialog.contains(state.opener)) state.opener.focus({preventScroll: true});
+        else focusDialog(topDialog);
+      }
+    }
+    if (topDialog && !topDialog.contains(document.activeElement)) focusDialog(topDialog);
+  };
+  addUnscopedEventListener.call(document, 'pointerdown', event => {
+    if (visibleDialogs().length) return;
+    const trigger = event.target.closest?.(focusableSelector);
+    if (trigger) lastFocusOutsideModal = trigger;
+  }, true);
+  addUnscopedEventListener.call(document, 'focusin', event => {
+    const openDialogs = visibleDialogs();
+    const topDialog = openDialogs.at(-1);
+    if (topDialog && !topDialog.contains(event.target)) {
+      focusDialog(topDialog);
+      return;
+    }
+    if (!topDialog) lastFocusOutsideModal = event.target;
+  }, true);
+  addUnscopedEventListener.call(document, 'keydown', event => {
+    const dialog = visibleDialogs().at(-1);
+    if (!dialog) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      const close = dialog.querySelector('button.close,button.eco-close,button[aria-label*="Fechar"], [data-close-home-summary], [data-close-report-detail]');
+      if (close) close.click();
+      else {
+        const root = dialogRoot(dialog);
+        root.setAttribute('aria-hidden', 'true');
+        if ('hidden' in root) root.hidden = true;
+        else root.style.display = 'none';
+        syncDialogs();
+      }
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const focusable = tabbableIn(dialog);
+    if (!focusable.length) {
+      event.preventDefault();
+      focusDialog(dialog);
+      return;
+    }
+    const first = focusable[0], last = focusable[focusable.length - 1];
+    if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+      event.preventDefault(); last.focus();
+    } else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+      event.preventDefault(); first.focus();
+    }
+  }, true);
+  new MutationObserver(syncDialogs).observe(document.documentElement, {
+    subtree: true, childList: true, attributes: true,
+    attributeFilter: ['aria-hidden', 'aria-modal', 'class', 'hidden', 'style'],
+  });
 
   const updateActiveLink = () => {
     const current = location.pathname.split('/').pop() || 'home.html';

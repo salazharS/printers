@@ -668,3 +668,9 @@ Ao alterar o consumível monitorado, `updateOptions()` reconstruía o próprio s
 - A copia do executavel tenta de novo por ate 30 s porque o SCM pode liberar o arquivo alguns instantes depois de `Stopped`. O rollback sempre reinicia o servico se ele estava rodando antes.
 - `portal_proxy.py` le o IP de escuta de `PRINTERS_PROXY_HOST` (padrao 127.0.0.1) em vez de IP fixo. README sem referencia a organizacao especifica.
 - Validacao final: 66/66 testes, instalador executado de ponta a ponta (health ok), login do painel, settings.html, teste de conexao LDAP (bound) e servico RUNNING como NT SERVICE\printers.
+
+## Fase 2 — Acessibilidade de teclado e dados visuais (Printers 4.4; 2026-12-18)
+
+Implementados contenção, foco inicial, Escape e retorno do foco em diálogos, incluindo o editor de colunas; controles de status e seleção receberam semântica e nomes acessíveis. Relatórios oferecem tabelas com os valores filtrados, inclusive valores reais do radar comparativo; períodos ECO/Relatórios sincronizam `aria-pressed`, indicadores rotativos deixaram de anunciar repetições automáticas e os formulários expõem carregamento/processamento.
+
+Validação: `git diff --check` sem erros de whitespace. A suíte Python não iniciou por “Acesso negado”; o build foi bloqueado pela política local de execução do PowerShell; não foi possível iniciar o servidor HTTP local nem inspecionar visualmente por falta de navegador conectado. Nenhuma coleta foi executada e o serviço/executável ativo não foi alterado.

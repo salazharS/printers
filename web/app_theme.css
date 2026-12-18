@@ -297,6 +297,13 @@ body.printer-dashboard > :not(.app-sidebar) *{
             border: 1px solid #e9ecef;
             transition: all 0.2s ease;
             cursor: pointer;
+            font: inherit;
+            text-align: left;
+        }
+
+        body.printer-dashboard .stat-card:focus-visible{
+            outline: 3px solid #3498db;
+            outline-offset: 3px;
         }
 
         body.printer-dashboard .stat-card:hover{

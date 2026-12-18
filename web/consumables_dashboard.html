@@ -98,11 +98,13 @@
           <p class="radar-overlay-note" id="radarOverlayNote" hidden></p>
           <div class="chart-legend" id="chartLegend" aria-label="Legenda do gráfico principal"></div>
           <div class="report-chart-wrap"><canvas id="reportChart" aria-label="Gráfico de páginas ou trocas por mês"></canvas><div class="chart-hover-value" id="chartHoverValue" role="status" hidden></div><div class="chart-empty" id="chartEmpty" hidden>Não há dados para os filtros selecionados.</div></div>
+          <details class="chart-accessible-data"><summary>Consultar dados deste gráfico em tabela</summary><div class="table-wrap"><table class="data-table"><caption id="chartDataTableCaption">Dados do gráfico principal</caption><thead><tr><th scope="col">Série</th><th scope="col">Período</th><th scope="col">Valor</th></tr></thead><tbody id="chartDataTableBody"><tr><td colspan="3">Carregando dados…</td></tr></tbody></table></div></details>
         </section>
         <section class="chart-panel" id="compareChartPanel" aria-label="Gráfico comparativo" hidden>
           <div class="report-chart-heading"><div><h2 class="section-title" id="compareChartTitle">Comparativo</h2><p class="section-description" id="compareChartDescription"></p></div></div>
           <div class="chart-legend" id="compareChartLegend" aria-label="Legenda do gráfico comparativo"></div>
           <div class="report-chart-wrap"><canvas id="compareChart" aria-label="Segundo gráfico para comparação"></canvas><div class="chart-hover-value" id="compareChartHoverValue" role="status" hidden></div><div class="chart-empty" id="compareChartEmpty" hidden>Não há dados para os filtros selecionados.</div></div>
+          <details class="chart-accessible-data"><summary>Consultar dados comparativos em tabela</summary><div class="table-wrap"><table class="data-table"><caption id="compareDataTableCaption">Dados do gráfico comparativo</caption><thead><tr><th scope="col">Série</th><th scope="col">Período</th><th scope="col">Valor</th></tr></thead><tbody id="compareDataTableBody"><tr><td colspan="3">Carregando dados…</td></tr></tbody></table></div></details>
         </section>
       </div>
       <div class="chart-filter-footer" id="chartFilterFooter">
@@ -114,7 +116,7 @@
         <div class="period-filter-block">
           <span class="filter-label">Período</span>
           <div class="period-presets" id="periodPresets" role="group" aria-label="Selecionar período">
-            <button type="button" data-period="consolidated" class="active">Todo o período</button><button type="button" data-period="all">Por Mês</button><button type="button" data-period="today">Hoje</button><button type="button" data-period="month">Este mês</button><button type="button" data-period="sixMonths">Últimos 6 meses</button><button type="button" data-period="year">Último ano</button><button type="button" data-period="custom">Personalizado</button>
+            <button type="button" data-period="consolidated" class="active" aria-pressed="true">Todo o período</button><button type="button" data-period="all" aria-pressed="false">Por Mês</button><button type="button" data-period="today" aria-pressed="false">Hoje</button><button type="button" data-period="month" aria-pressed="false">Este mês</button><button type="button" data-period="sixMonths" aria-pressed="false">Últimos 6 meses</button><button type="button" data-period="year" aria-pressed="false">Último ano</button><button type="button" data-period="custom" aria-pressed="false">Personalizado</button>
           </div>
           <div class="custom-date-range" id="customDateRange" hidden><div class="field"><label for="globalFrom">Data inicial</label><input type="date" id="globalFrom"></div><div class="field"><label for="globalTo">Data final</label><input type="date" id="globalTo"></div></div>
         </div>
@@ -129,7 +131,7 @@
         </div>
         <section class="compare-controls" id="compareControls" aria-labelledby="compareControlsTitle" hidden>
            <div class="chart-filter-panel-heading"><h3 class="compare-controls-heading" id="compareControlsTitle">Configuração do segundo gráfico</h3></div>
-          <div class="period-filter-block"><span class="filter-label">Período</span><div class="period-presets" id="comparePeriodPresets" role="group" aria-label="Período do comparativo"><button type="button" data-period="consolidated" class="active">Todo o período</button><button type="button" data-period="all">Por Mês</button><button type="button" data-period="today">Hoje</button><button type="button" data-period="month">Este mês</button><button type="button" data-period="sixMonths">Últimos 6 meses</button><button type="button" data-period="year">Último ano</button><button type="button" data-period="custom">Personalizado</button></div><div class="custom-date-range" id="compareCustomDateRange" hidden><div class="field"><label for="compareFrom">Data inicial</label><input type="date" id="compareFrom"></div><div class="field"><label for="compareTo">Data final</label><input type="date" id="compareTo"></div></div></div>
+          <div class="period-filter-block"><span class="filter-label">Período</span><div class="period-presets" id="comparePeriodPresets" role="group" aria-label="Período do comparativo"><button type="button" data-period="consolidated" class="active" aria-pressed="true">Todo o período</button><button type="button" data-period="all" aria-pressed="false">Por Mês</button><button type="button" data-period="today" aria-pressed="false">Hoje</button><button type="button" data-period="month" aria-pressed="false">Este mês</button><button type="button" data-period="sixMonths" aria-pressed="false">Últimos 6 meses</button><button type="button" data-period="year" aria-pressed="false">Último ano</button><button type="button" data-period="custom" aria-pressed="false">Personalizado</button></div><div class="custom-date-range" id="compareCustomDateRange" hidden><div class="field"><label for="compareFrom">Data inicial</label><input type="date" id="compareFrom"></div><div class="field"><label for="compareTo">Data final</label><input type="date" id="compareTo"></div></div></div>
           <div class="report-filter-grid compare-filter-grid">
             <div class="field"><label for="compareMetric">Dado</label><select id="compareMetric"><option value="pages">Páginas da impressora</option><option value="cyclePages">Páginas por ciclo</option><option value="events">Trocas de suprimentos</option><option value="cost">Gasto estimado</option></select></div>
             <div class="field"><label for="compareType">Formato do gráfico</label><select id="compareType"><option value="bar">Colunas</option><option value="line">Linha</option><option value="pie">Anel</option><option value="radar">Radar</option></select></div>
@@ -490,12 +492,12 @@
       updateCards();renderChart();
     }
     function setPeriod(period) {
-      $('periodPresets').querySelectorAll('button').forEach(button=>button.classList.toggle('active',button.dataset.period===period));
+      $('periodPresets').querySelectorAll('button').forEach(button=>{const active=button.dataset.period===period;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active))});
       $('customDateRange').hidden=period!=='custom';
       alignComparisonCharts();
     }
     function setComparePeriod(period) {
-      $('comparePeriodPresets').querySelectorAll('button').forEach(button=>button.classList.toggle('active',button.dataset.period===period));
+      $('comparePeriodPresets').querySelectorAll('button').forEach(button=>{const active=button.dataset.period===period;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active))});
       $('compareCustomDateRange').hidden=period!=='custom';
       alignComparisonCharts();
     }
@@ -864,6 +866,18 @@
       chartEntryTimers.set(id,setTimeout(finish,duration+180));
     }
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)[...chartEntryFinishes.values()].forEach(finish=>finish())});
+    function renderAccessibleTable(bodyId,captionId,headers,rows,captionText){
+      const body=$(bodyId),table=body.closest('table'),caption=$(captionId),head=table.querySelector('thead');
+      caption.textContent=captionText;
+      const headerRow=document.createElement('tr');headers.forEach(label=>{const th=document.createElement('th');th.scope='col';th.textContent=label;headerRow.append(th)});head.replaceChildren(headerRow);body.replaceChildren();
+      if(!rows.length){const row=document.createElement('tr'),cell=document.createElement('td');cell.colSpan=headers.length;cell.textContent='Não há dados disponíveis para os filtros selecionados.';row.append(cell);body.append(row);return}
+      rows.forEach(values=>{const row=document.createElement('tr');values.forEach(value=>{const cell=document.createElement('td');cell.textContent=String(value);row.append(cell)});body.append(row)});
+    }
+    function renderAccessibleChartTable(target,chart,title,metric){
+      const rows=[];
+      chart.series.forEach(item=>chart.months.forEach(month=>rows.push([item.name,month==='Total do período'?'Todo o período':chartMonthLabel(month),item.values.has(month)?metricLabel(Number(item.values.get(month))||0,metric):'Sem valor registrado'])));
+      renderAccessibleTable(target.tableBody,target.tableCaption,['Série','Período','Valor'],rows,`${title}. Valores conforme os filtros aplicados.`);
+    }
     function renderChartView(config,target) {
       const chart=chartData(config.filters,config.metric,config.grouping,config.sortOrder,config.type);
       const isTotalPages=config.metric==='pages'&&chart.grouping==='totalPages';
@@ -874,6 +888,7 @@
       const printerText=config.filters.printers.length===printerCatalog.length?'todas as impressoras':`${config.filters.printers.length} impressora(s)`;
       const supplyText=config.filters.supplies.length===supplyCatalog.length?'todos os suprimentos':`${config.filters.supplies.length} suprimento(s)`;
       $(target.title).textContent=title;$(target.description).textContent=[isTotalPages?'Todo o período':chartPeriodLabel(config.filters),printerText,isTotalPages?'independente dos suprimentos':supplyText,isConsolidated?'Soma do período em uma única categoria, sem separar por mês.':'',basis].filter(Boolean).join(' · ');
+      renderAccessibleChartTable(target,chart,title,config.metric);
       const canvas=$(target.canvas);canvas.setAttribute('aria-label',`${title} em gráfico de ${config.type==='bar'?'colunas':config.type==='line'?'linha':config.type==='radar'?'radar':'anel'}`);
       $(target.empty).textContent='Não há dados para os filtros selecionados.';
       let hasData=false,drawFrame=null;const entryDuration=config.type==='pie'?1350:config.type==='line'?1150:850;
@@ -907,8 +922,8 @@
     }
     let comparisonAlignFrame=0;
     window.addEventListener('resize',()=>{if(comparisonAlignFrame)return;comparisonAlignFrame=requestAnimationFrame(()=>{comparisonAlignFrame=0;alignComparisonCharts()})});
-    const primaryChartTarget={title:'chartTitle',description:'chartDescription',canvas:'reportChart',legend:'chartLegend',empty:'chartEmpty',hover:'chartHoverValue'};
-    const compareChartTarget={title:'compareChartTitle',description:'compareChartDescription',canvas:'compareChart',legend:'compareChartLegend',empty:'compareChartEmpty',hover:'compareChartHoverValue'};
+    const primaryChartTarget={title:'chartTitle',description:'chartDescription',canvas:'reportChart',legend:'chartLegend',empty:'chartEmpty',hover:'chartHoverValue',tableBody:'chartDataTableBody',tableCaption:'chartDataTableCaption'};
+    const compareChartTarget={title:'compareChartTitle',description:'compareChartDescription',canvas:'compareChart',legend:'compareChartLegend',empty:'compareChartEmpty',hover:'compareChartHoverValue',tableBody:'compareDataTableBody',tableCaption:'compareDataTableCaption'};
     function radarComparisonActive() { return comparisonEnabled&&$('chartType').value==='radar'&&$('compareType').value==='radar'; }
     function syncRadarComparisonLayout() {
       const active=radarComparisonActive();$('chartComparisonGrid').classList.toggle('is-radar-overlay',active);$('compareChartPanel').hidden=!comparisonEnabled||active;$('radarOverlayNote').hidden=!active;return active;
@@ -934,6 +949,7 @@
         return {key,name,overlayLabel:name,metric,radarColor:color,values,displayValues:rawValues};
       };
       const overlays=[makeOverlay('__primary__',`Principal — ${chartMetricName(firstMetric)}`,firstMetric,primaryValues,'#2876d2',sharedMaximum),makeOverlay('__compare__',`Comparação — ${chartMetricName(secondMetric)}`,secondMetric,compareValues,'#159d8b',sharedMaximum)];
+      renderAccessibleTable('chartDataTableBody','chartDataTableCaption',['Impressora ou suprimento','Principal · '+chartMetricName(firstMetric),'Comparação · '+chartMetricName(secondMetric)],keys.map((key,index)=>[labels[index],primaryValues.has(key)?metricLabel(primaryValues.get(key),firstMetric):'Sem valor no recorte principal',compareValues.has(key)?metricLabel(compareValues.get(key),secondMetric):'Sem valor no recorte comparativo']),`Valores reais do radar comparativo, sem normalização.`);
       const metricPages=firstMetric==='pages'||secondMetric==='pages';
       $('chartTitle').textContent=`Radar comparativo · ${chartMetricName(firstMetric)} × ${chartMetricName(secondMetric)}`;
       $('chartDescription').textContent='Métricas normalizadas em escala relativa para comparação visual.';
