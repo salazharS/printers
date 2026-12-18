@@ -12,6 +12,10 @@ Os módulos Python foram agrupados em `printers44/`, as páginas e o tema em `we
 
 O painel da frota repete uma vez, após uma pausa curta, as leituras do índice e dos snapshots quando uma resposta ou leitura JSON falha. Falhas persistentes continuam apresentando indisponibilidade explícita; não há carregamento parcial, estimativa de dados nem coleta iniciada pela interface.
 
+## Navegação estável do painel de impressoras — Printers 4.4 (2026-12-18)
+
+O destino “Impressoras” agora usa navegação completa, em vez de substituir o conteúdo pela SPA. Assim, o painel inicia suas leituras no ciclo normal de carregamento do documento, mantendo a navegação SPA nas demais páginas.
+
 ## Fase 1 — Estados de carregamento, trocas sem data e status (Printers 4.4; commit `347bd33`; 2026-12-18)
 
 As páginas da home, frota, consumíveis, formulários e CSV agora distinguem carregamento, erro e ausência de dados de resultados vazios/zero. A frota rejeita retratos inválidos, a interface mantém rótulos coerentes com os estados operacionais, e trocas sem data conhecida são ordenadas pelo horário de registro sem apresentá-lo como data da troca.

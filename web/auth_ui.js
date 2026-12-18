@@ -156,6 +156,11 @@
   const navigate = async (destination, {push = true} = {}) => {
     const pageUrl = new URL(destination, location.href);
     const pageName = pageUrl.pathname.split('/').pop();
+    // O painel da frota inicia várias leituras de snapshots; carregue-o no ciclo normal do documento.
+    if (pageName === 'printer_dashboard.html') {
+      location.assign(pageUrl.href);
+      return;
+    }
     if (pageUrl.origin !== location.origin || !routeNames.has(pageName)) {
       location.assign(pageUrl.href);
       return;
