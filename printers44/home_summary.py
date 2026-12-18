@@ -59,6 +59,47 @@ def daily_page_total(observations, today=None):
     return counters[-1] - counters[0]
 
 
+def page_delta_since_previous_reading(observations, today=None):
+    """Return today's latest counter delta against the immediately previous valid reading."""
+    today = today or datetime.now().astimezone().date()
+    points_by_time = {}
+    today_timestamps = set()
+    for observation in observations:
+        collected_at = _parse_datetime(observation.get("collectedAt"))
+        counter = observation.get("pageCounter")
+        if collected_at is None or counter is None:
+            continue
+        try:
+            number = int(counter)
+        except (TypeError, ValueError):
+            continue
+        timestamp = collected_at.timestamp()
+        points_by_time.setdefault(timestamp, set()).add(number)
+        if collected_at.astimezone().date() == today:
+            today_timestamps.add(timestamp)
+
+    if not today_timestamps:
+        return None
+    measured_at = max(today_timestamps)
+    measured_values = points_by_time[measured_at]
+    previous_timestamps = [timestamp for timestamp in points_by_time if timestamp < measured_at]
+    if len(measured_values) != 1 or not previous_timestamps:
+        return None
+    baseline_at = max(previous_timestamps)
+    baseline_values = points_by_time[baseline_at]
+    if len(baseline_values) != 1:
+        return None
+    current_counter = next(iter(measured_values))
+    baseline_counter = next(iter(baseline_values))
+    if current_counter < baseline_counter:
+        return None
+    return {
+        "pages": current_counter - baseline_counter,
+        "baselineAt": datetime.fromtimestamp(baseline_at).astimezone().isoformat(timespec="seconds"),
+        "measuredAt": datetime.fromtimestamp(measured_at).astimezone().isoformat(timespec="seconds"),
+    }
+
+
 def _read_printer_history(root: Path, printer):
     history_root = root / "data" / "history"
     observations = []
@@ -197,6 +238,7 @@ def build_summary(root=None, today=None):
     index = _read_json(root / "data" / "history" / "index.json", {})
     printers = index.get("printers", []) if isinstance(index, dict) else []
     daily_rows = []
+    production_rows = []
     lifetime_total = 0
     lifetime_known = 0
     all_known = True
@@ -214,6 +256,7 @@ def build_summary(root=None, today=None):
         try: lifetime_total += int(counter); lifetime_known += 1
         except (TypeError, ValueError): pass
         pages = daily_page_total(observations, today)
+        production = page_delta_since_previous_reading(observations, today)
         if pages is None:
             all_known = False
         else:
@@ -222,6 +265,13 @@ def build_summary(root=None, today=None):
             "printer": printer.get("name") or "Impressora",
             "serial": printer.get("serial"),
             "pages": pages,
+        })
+        production_rows.append({
+            "printer": printer.get("name") or "Impressora",
+            "serial": printer.get("serial"),
+            "pages": production["pages"] if production else None,
+            "baselineAt": production["baselineAt"] if production else None,
+            "measuredAt": production["measuredAt"] if production else None,
         })
         for observation in observations:
             all_records.append({
@@ -280,6 +330,7 @@ def build_summary(root=None, today=None):
         "lifetimePages": lifetime_total if lifetime_known else None,
         "pagesTodayKnownSubtotal": subtotal,
         "pagesTodayCoverage": sum(row["pages"] is not None for row in daily_rows),
+        "productionByPrinter": production_rows,
         "printerCount": len(printers),
         "snapshotCount": snapshots_available,
         "trackedConsumableCount": sum(len(printer.get("consumables", [])) for printer in printers),

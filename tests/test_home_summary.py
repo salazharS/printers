@@ -1,7 +1,7 @@
 import unittest
 from datetime import date
 
-from printers44.home_summary import daily_page_total, _printer_dashboard_state, _recent_replacements
+from printers44.home_summary import daily_page_total, page_delta_since_previous_reading, _printer_dashboard_state, _recent_replacements
 
 
 class DailyPageTotalTests(unittest.TestCase):
@@ -67,6 +67,88 @@ class RecentReplacementTests(unittest.TestCase):
         self.assertEqual([item["eventId"] for item in latest], ["manual-unknown", "manual-known", "auto-new", "auto-middle", "auto-older"])
         self.assertEqual(latest[0]["date"], "2026-12-17T10:25:00-03:00")
         self.assertEqual(len(latest), 5)
+
+TODAY = date(2026, 12, 18)
+
+
+def observation(collected_at, page_counter):
+    return {"collectedAt": collected_at, "pageCounter": page_counter}
+
+
+class PageDeltaSincePreviousReadingTests(unittest.TestCase):
+    def test_single_reading_today_uses_previous_day_baseline(self):
+        result = page_delta_since_previous_reading(
+            [
+                observation("2026-12-17T08:00:00-03:00", 1200),
+                observation("2026-12-18T08:00:00-03:00", 1275),
+            ],
+            TODAY,
+        )
+
+        self.assertEqual(result["pages"], 75)
+        self.assertEqual(result["baselineAt"], "2026-12-17T08:00:00-03:00")
+        self.assertEqual(result["measuredAt"], "2026-12-18T08:00:00-03:00")
+
+    def test_uses_immediately_previous_reading_when_multiple_exist_today(self):
+        result = page_delta_since_previous_reading(
+            [
+                observation("2026-12-17T08:00:00-03:00", 1200),
+                observation("2026-12-18T08:00:00-03:00", 1275),
+                observation("2026-12-18T10:00:00-03:00", 1300),
+            ],
+            TODAY,
+        )
+
+        self.assertEqual(result["pages"], 25)
+        self.assertEqual(result["baselineAt"], "2026-12-18T08:00:00-03:00")
+
+    def test_duplicate_partition_rows_at_same_time_are_deduplicated(self):
+        result = page_delta_since_previous_reading(
+            [
+                observation("2026-12-17T08:00:00-03:00", 1200),
+                observation("2026-12-17T08:00:00-03:00", 1200),
+                observation("2026-12-18T08:00:00-03:00", 1275),
+                observation("2026-12-18T08:00:00-03:00", 1275),
+            ],
+            TODAY,
+        )
+
+        self.assertEqual(result["pages"], 75)
+
+    def test_conflicting_current_or_baseline_counter_is_unknown(self):
+        conflicting_current = [
+            observation("2026-12-17T08:00:00-03:00", 1200),
+            observation("2026-12-18T08:00:00-03:00", 1275),
+            observation("2026-12-18T08:00:00-03:00", 1276),
+        ]
+        conflicting_baseline = [
+            observation("2026-12-17T08:00:00-03:00", 1200),
+            observation("2026-12-17T08:00:00-03:00", 1201),
+            observation("2026-12-18T08:00:00-03:00", 1275),
+        ]
+
+        self.assertIsNone(page_delta_since_previous_reading(conflicting_current, TODAY))
+        self.assertIsNone(page_delta_since_previous_reading(conflicting_baseline, TODAY))
+
+    def test_missing_baseline_or_counter_reset_is_unknown(self):
+        no_baseline = [observation("2026-12-18T08:00:00-03:00", 1275)]
+        counter_reset = [
+            observation("2026-12-17T08:00:00-03:00", 1300),
+            observation("2026-12-18T08:00:00-03:00", 1275),
+        ]
+
+        self.assertIsNone(page_delta_since_previous_reading(no_baseline, TODAY))
+        self.assertIsNone(page_delta_since_previous_reading(counter_reset, TODAY))
+
+    def test_same_day_total_remains_strictly_confirmed_by_two_readings(self):
+        one_reading = [observation("2026-12-18T08:00:00-03:00", 1275)]
+        two_readings = [
+            observation("2026-12-18T08:00:00-03:00", 1275),
+            observation("2026-12-18T10:00:00-03:00", 1300),
+        ]
+
+        self.assertIsNone(daily_page_total(one_reading, TODAY))
+        self.assertEqual(daily_page_total(two_readings, TODAY), 25)
 
 if __name__ == "__main__":
     unittest.main()

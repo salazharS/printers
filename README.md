@@ -69,7 +69,7 @@ Sessões ficam em memória, expiram após 2 horas sem atividade ou 24 horas e us
 
 ## Página inicial
 
-A página inicial apresenta um resumo operacional da frota, contagem respondendo na última coleta, páginas medidas hoje, ocorrências críticas, alertas, menores níveis e atividade recente. O painel usa a identidade azul do Printers e adapta os cartões a telas menores. Os quatro indicadores abrem detalhes; o catálogo fornece nome, modelo e IP, e páginas hoje são ordenadas da maior para a menor. O gráfico de colunas compara as cinco maiores produções com escala, valores e cores da paleta de gráficos; o detalhe lista todas. `home_summary.py` deriva os dados persistidos sem iniciar coleta; contadores de páginas exigem leituras suficientes e não são estimados.
+A página inicial apresenta um resumo operacional da frota, contagem respondendo na última coleta, páginas medidas hoje, ocorrências críticas, alertas, menores níveis e atividade recente. O painel usa a identidade azul do Printers e adapta os cartões a telas menores. Os quatro indicadores abrem detalhes; o catálogo fornece nome, modelo e IP. O gráfico “Folhas impressas” classifica a variação entre a leitura mais recente do dia e a leitura válida imediatamente anterior; o intervalo de cada impressora aparece no detalhe e pode incluir páginas impressas antes de hoje se a leitura-base for antiga. O indicador separado “Páginas medidas hoje” continua exigindo duas leituras distintas no mesmo dia para confirmar produção diária. `home_summary.py` deriva os dados persistidos sem iniciar coleta; faltas de baseline, conflitos ou regressões permanecem indisponíveis, não estimados.
 
 ## Indicadores de consumíveis
 
