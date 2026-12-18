@@ -26,15 +26,15 @@
       <form class="manage-form" id="consumableAddForm">
         <div class="form-grid">
           <label class="form-field">Impressora de referência<select name="printerSerial" required></select></label>
-          <label class="form-field">Consumível<select name="consumableKey" required></select></label>
+          <label class="form-field">Consumível<select name="consumableKey" required disabled></select><span class="form-hint" id="consumableAvailability" role="status" aria-live="polite" hidden></span></label>
           <label class="form-field span-2">Destino do estoque<select name="stockScope" required></select><span class="form-hint">Escolha um pool compartilhado ou uma impressora específica compatível.</span></label>
           <label class="form-field">Marca<input name="brand" required></label>
           <label class="form-field">Modelo/SKU<input name="model" required></label>
           <label class="form-field">Preço por unidade (R$)<input name="amountPaid" inputmode="decimal" placeholder="249,90" required></label>
           <label class="form-field">Quantidade<input name="quantity" type="number" min="1" value="1" required></label>
         </div>
-        <div class="form-actions"><a class="btn" href="toner_dashboard.html">Cancelar</a><button class="btn btn-primary" type="submit"><i class="fas fa-box" aria-hidden="true"></i> Registrar compra</button></div>
-        <p class="form-message" id="consumableAddMessage" role="status" aria-live="polite"></p>
+        <div class="form-actions"><a class="btn" href="toner_dashboard.html">Cancelar</a><button class="btn btn-primary" type="submit" disabled><i class="fas fa-box" aria-hidden="true"></i> Registrar compra</button></div>
+        <p class="form-message" id="consumableAddMessage" role="status" aria-live="polite">Carregando impressoras e consumíveis…</p>
       </form>
     </section>
   </main>

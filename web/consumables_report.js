@@ -44,6 +44,7 @@
     link.href=url; link.download=filename; document.body.append(link); link.click(); link.remove(); setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
   let printers=[], observations=[], events=[], averagePrices=new Map();
+  let dataReady=false;
   const periodSelect=form.elements.period;
   const updatePeriodFields=()=>document.querySelectorAll('.custom-date-field').forEach(field=>field.hidden=periodSelect.value!=='custom');
   periodSelect.addEventListener('change',updatePeriodFields);
@@ -71,12 +72,22 @@
       [...observations,...events].forEach(item=>{const key=String(item.key||item.consumableKey||'');if(key&&!supplies.has(key))supplies.set(key,item.name||item.consumableName||key)});
       checkOptions($('#printerOptions'),[...printerNames].map(([value,label])=>({value,label})),printerSet,allPrintersSpecified);
       checkOptions($('#supplyOptions'),[...supplies].map(([value,label])=>({value,label})),supplySet,allSuppliesSpecified);
+      dataReady=true;
       $('#downloadReport').disabled=false;
+      status.classList.remove('error');
       status.textContent=`Histórico carregado: ${printers.length} impressora(s), ${events.length} troca(s) e ${observations.length} observação(ões).`;
-    } catch(error) { status.textContent=error.message; status.classList.add('error'); }
+    } catch(error) {
+      dataReady=false;
+      printers=[];observations=[];events=[];averagePrices.clear();
+      [$('#printerOptions'),$('#supplyOptions')].forEach(container=>{container.replaceChildren();const unavailable=document.createElement('span');unavailable.textContent='Dados indisponíveis.';container.append(unavailable)});
+      $('#downloadReport').disabled=true;
+      status.textContent='Não foi possível carregar o histórico. As opções e o CSV estão indisponíveis; tente novamente mais tarde.';
+      status.classList.add('error');
+    }
   };
   form.addEventListener('submit',event=>{
     event.preventDefault();
+    if(!dataReady){status.textContent='O histórico não está carregado; não é possível gerar o CSV.';status.classList.add('error');return}
     const metric=form.elements.metric.value, period=periodSelect.value, range=periodRange(period,form.elements.from.value,form.elements.to.value);
     const printerFilter=new Set(selected('printerOptions')), supplyFilter=new Set(selected('supplyOptions'));
     const inScope=record=>{

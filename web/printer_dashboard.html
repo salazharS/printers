@@ -22,7 +22,7 @@
 
     <!-- Main Content -->
   <main class="main-content">
-    <nav class="breadcrumb" aria-label="Você está em"><a href="home.html"><i class="fas fa-home" aria-hidden="true"></i> Início</a><i class="fas fa-chevron-right" aria-hidden="true"></i><span>Relatórios</span></nav>
+    <nav class="breadcrumb" aria-label="Você está em"><a href="home.html"><i class="fas fa-home" aria-hidden="true"></i> Início</a><i class="fas fa-chevron-right" aria-hidden="true"></i><span>Impressoras</span></nav>
     <header class="page-heading report-page-heading">
       <div><h1>Painel de impressoras</h1><p>Status, localização, contadores e manutenção dos equipamentos.</p></div>
     </header>
@@ -36,7 +36,7 @@
                         <i class="fas fa-print"></i>
                     </div>
                 </div>
-                <div class="stat-value" id="totalPrinters">0</div>
+                <div class="stat-value" id="totalPrinters">—</div>
             </div>
             <div class="stat-card" onclick="showPrintersByStatus('online')">
                 <div class="stat-header">
@@ -45,7 +45,7 @@
                         <i class="fas fa-check-circle"></i>
                     </div>
                 </div>
-                <div class="stat-value" id="onlinePrinters">0</div>
+                <div class="stat-value" id="onlinePrinters">—</div>
             </div>
             <div class="stat-card" onclick="showPrintersByStatus('alert')">
                 <div class="stat-header">
@@ -54,7 +54,7 @@
                         <i class="fas fa-exclamation-triangle"></i>
                     </div>
                 </div>
-                <div class="stat-value" id="alertPrinters">0</div>
+                <div class="stat-value" id="alertPrinters">—</div>
             </div>
             <div class="stat-card" onclick="showPrintersByStatus('error')">
                 <div class="stat-header">
@@ -63,7 +63,7 @@
                         <i class="fas fa-times-circle"></i>
                     </div>
                 </div>
-                <div class="stat-value" id="errorPrinters">0</div>
+                <div class="stat-value" id="errorPrinters">—</div>
             </div>
         </div>
 
@@ -126,7 +126,7 @@
                 </div>
             </div>
             <div class="table-container">
-                <div id="loadingState" class="loading">
+                <div id="loadingState" class="loading" role="status" aria-live="polite">
                     <div class="spinner"></div>
                     Carregando dados das impressoras...
                 </div>
@@ -203,11 +203,10 @@
         let currentPage = 1;
         let rowsPerPage = 20;
         let expandedPrinterId = null;
+        let printersDataAvailable = false;
+        let printerDataStateMessage = 'Os retratos das impressoras ainda não estão disponíveis.';
 
     // Função para carregar os dados das impressoras (ajuste conforme sua lógica atual)
-
-    document.getElementById('loadingState').style.display = 'none';
-    document.getElementById('printersTable').style.display = 'table';   
 
     async function loadPrinterData() {
         try {
@@ -219,20 +218,45 @@
 
             if (!indexResponse.ok) throw new Error("Erro ao carregar o índice das impressoras");
             const index = await indexResponse.json();
-            const printers = (await Promise.all((index.printers || []).map(async printer => {
+            if (!Array.isArray(index.printers)) throw new Error('Índice inválido');
+            const printers = (await Promise.all(index.printers.map(async printer => {
                 const snapshotFile = printer.snapshotFile || (printer.replacementsFile || '').replace('replacements.json', 'latest.json');
-                if (!snapshotFile) return null;
+                if (!snapshotFile) throw new Error('Snapshot não informado');
                 const response = await fetch(`data/history/${snapshotFile}?t=${timestamp}`, {cache:'no-cache'});
-                return response.ok ? response.json() : null;
-            }))).filter(Boolean);
+                if (!response.ok) throw new Error('Snapshot indisponível');
+                const snapshot = await response.json();
+                if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot) || typeof snapshot.status !== 'string') throw new Error('Snapshot inválido');
+                return snapshot;
+            })));
             if (!printers.length) {
                 const legacyResponse = await fetch(`collected_data.json?t=${timestamp}`, {cache:'no-cache'});
-                if (legacyResponse.ok) printers.push(...await legacyResponse.json());
+                if (legacyResponse.ok) {
+                    const legacy = await legacyResponse.json();
+                    if (!Array.isArray(legacy) || legacy.some(snapshot => !snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot) || typeof snapshot.status !== 'string')) throw new Error('Retratos legados inválidos');
+                    printers.push(...legacy);
+                }
             }
 
-            
+            if (!printers.length) {
+                printersData = [];
+                filteredData = [];
+                printersDataAvailable = false;
+                printerDataStateMessage = 'Ainda não há retratos de coleta para exibir. Os indicadores ficarão indisponíveis até a primeira coleta válida.';
+                ['totalPrinters','onlinePrinters','alertPrinters','errorPrinters'].forEach(id => document.getElementById(id).textContent = '—');
+                const state = document.getElementById('loadingState');
+                state.replaceChildren(document.createTextNode(printerDataStateMessage));
+                state.style.display = 'block';
+                document.getElementById('loadingState').setAttribute('role', 'status');
+                document.getElementById('printersTable').style.display = 'none';
+                document.querySelector('.pagination').style.display = 'none';
+                return;
+            }
             printersData = printers;
             filteredData = [...printersData];
+            printersDataAvailable = true;
+            document.getElementById('loadingState').style.display = 'none';
+            document.getElementById('printersTable').style.display = 'table';
+            document.querySelector('.pagination').style.display = '';
             updateStats();
             renderTable();
             populateLocationFilter();
@@ -242,6 +266,17 @@
 
         } catch (error) {
             console.error("Erro:", error);
+            printersData = [];
+            filteredData = [];
+            printersDataAvailable = false;
+            printerDataStateMessage = 'Não foi possível carregar os retratos das impressoras. Os indicadores estão indisponíveis; tente novamente mais tarde.';
+            ['totalPrinters','onlinePrinters','alertPrinters','errorPrinters'].forEach(id => document.getElementById(id).textContent = '—');
+            const state = document.getElementById('loadingState');
+            state.replaceChildren(document.createTextNode(printerDataStateMessage));
+            state.setAttribute('role', 'alert');
+            state.style.display = 'block';
+            document.getElementById('printersTable').style.display = 'none';
+            document.querySelector('.pagination').style.display = 'none';
         }
     }
 
@@ -450,6 +485,7 @@
 
         // Função para obter cor do status
         function getStatusColor(printer) {
+            if (printer.errorMessage) return 'error';
             if (printer.status === 'error') return 'error';
             if (printer.status === 'offline') return 'offline';
 
@@ -526,6 +562,13 @@
 
         // Função para mostrar impressoras por status
         function showPrintersByStatus(status) {
+            if (!printersDataAvailable) {
+                document.getElementById('statusModalTitle').textContent = 'Dados das impressoras indisponíveis';
+                const unavailableContent = document.getElementById('statusModalContent');
+                unavailableContent.textContent = printerDataStateMessage;
+                document.getElementById('statusModal').style.display = 'block';
+                return;
+            }
             let filteredPrinters = [];
             let title = '';
             
@@ -612,6 +655,10 @@
         }
 
         function updateStats() {
+            if (!printersDataAvailable) {
+                ['totalPrinters', 'onlinePrinters', 'errorPrinters', 'alertPrinters'].forEach(id => document.getElementById(id).textContent = '—');
+                return;
+            }
             const total = printersData.length;
             const online = printersData.filter(p => getStatusColor(p) === 'online').length;
             const error = printersData.filter(p => getStatusColor(p) === 'error').length;
@@ -917,7 +964,7 @@
                     <td>${escapeHtml(printer.serial || '')}</td>
                     <td>${escapeHtml(printer.model || '')}</td>
                     <td>${escapeHtml(printer.location || '')}</td>
-                    <td><span class="status-badge status-${statusColor}">${getStatusText(printer.status)}</span></td>
+                    <td><span class="status-badge status-${statusColor}">${getStatusText(statusColor)}</span></td>
                     <td class="printer-pool-cell">${escapeHtml(printer.printerPoolName || 'Sem pool')}</td>
                     <td class="consumables-cell">${compactConsumablesHtml(printer)}</td>
                     <td><div class="action-buttons"></div></td>`;
