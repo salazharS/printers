@@ -144,6 +144,58 @@ def _recent_replacements(records, limit=5):
     return _recent_records(replacements, limit)
 
 
+def _page_count(value):
+    if isinstance(value, bool):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return int(number) if number >= 0 and number.is_integer() else None
+
+
+def _last_toner_cycle(printer, events):
+    toner_keys = {
+        str(item.get("key") or "")
+        for item in printer.get("consumables", [])
+        if is_toner(item)
+    }
+    candidates = []
+    for event in events:
+        if event.get("type") not in {"replacement_detected", "replacement_registered"}:
+            continue
+        key = str(event.get("consumableKey") or "")
+        if key not in toner_keys:
+            continue
+        moment = _parse_datetime(event.get("detectedAt") or event.get("registeredAt"))
+        if moment is not None:
+            candidates.append((moment, event))
+
+    base = {
+        "printer": printer.get("name") or "Impressora",
+        "serial": printer.get("serial"),
+        "consumable": None,
+        "pages": None,
+        "cycleStatus": "no_cycle",
+        "dateStatus": "unknown",
+    }
+    if not candidates:
+        return base
+
+    _, event = max(candidates, key=lambda entry: entry[0])
+    status = str(event.get("pagesCycleStatus") or "unknown")
+    pages = _page_count(event.get("pagesSincePreviousReplacement")) if status == "complete" else None
+    if status == "complete" and pages is None:
+        status = "unknown"
+    return {
+        **base,
+        "consumable": event.get("consumableName") or event.get("consumableKey"),
+        "pages": pages,
+        "cycleStatus": status,
+        "dateStatus": event.get("dateStatus") or ("known" if event.get("detectedAt") else "unknown"),
+    }
+
+
 def _snapshot_consumables(snapshot):
     """Read the same persisted supply levels used by the printer dashboard."""
     items = []
@@ -239,6 +291,7 @@ def build_summary(root=None, today=None):
     printers = index.get("printers", []) if isinstance(index, dict) else []
     daily_rows = []
     production_rows = []
+    toner_cycle_rows = []
     lifetime_total = 0
     lifetime_known = 0
     all_known = True
@@ -247,6 +300,7 @@ def build_summary(root=None, today=None):
 
     for printer in printers:
         observations, events = _read_printer_history(root, printer)
+        toner_cycle_rows.append(_last_toner_cycle(printer, events))
         snapshot = _read_json(root / "data" / "history" / printer.get("snapshotFile", ""), {})
         counter = snapshot.get("pageCounter")
         if counter is None:
@@ -331,6 +385,7 @@ def build_summary(root=None, today=None):
         "pagesTodayKnownSubtotal": subtotal,
         "pagesTodayCoverage": sum(row["pages"] is not None for row in daily_rows),
         "productionByPrinter": production_rows,
+        "tonerCycleAutonomy": toner_cycle_rows,
         "printerCount": len(printers),
         "snapshotCount": snapshots_available,
         "trackedConsumableCount": sum(len(printer.get("consumables", [])) for printer in printers),

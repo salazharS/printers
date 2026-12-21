@@ -1,7 +1,7 @@
 import unittest
 from datetime import date
 
-from printers44.home_summary import daily_page_total, page_delta_since_previous_reading, _printer_dashboard_state, _recent_replacements
+from printers44.home_summary import daily_page_total, page_delta_since_previous_reading, _printer_dashboard_state, _recent_replacements, _last_toner_cycle
 
 
 class DailyPageTotalTests(unittest.TestCase):
@@ -67,6 +67,79 @@ class RecentReplacementTests(unittest.TestCase):
         self.assertEqual([item["eventId"] for item in latest], ["manual-unknown", "manual-known", "auto-new", "auto-middle", "auto-older"])
         self.assertEqual(latest[0]["date"], "2026-12-17T10:25:00-03:00")
         self.assertEqual(len(latest), 5)
+
+
+class TonerCycleAutonomyTests(unittest.TestCase):
+    def setUp(self):
+        self.printer = {
+            "name": "Impressora sintética",
+            "serial": "SYN-TONER",
+            "consumables": [
+                {"key": "black", "name": "Toner preto"},
+                {"key": "drum", "name": "Unidade de imagem"},
+            ],
+        }
+
+    def test_uses_latest_complete_toner_cycle_and_ignores_other_supplies(self):
+        events = [
+            {
+                "type": "replacement_detected",
+                "consumableKey": "black",
+                "consumableName": "Toner preto",
+                "detectedAt": "2026-12-18T09:00:00-03:00",
+                "pagesCycleStatus": "complete",
+                "pagesSincePreviousReplacement": 12500,
+            },
+            {
+                "type": "replacement_detected",
+                "consumableKey": "drum",
+                "consumableName": "Unidade de imagem",
+                "detectedAt": "2026-12-19T09:00:00-03:00",
+                "pagesCycleStatus": "complete",
+                "pagesSincePreviousReplacement": 40000,
+            },
+        ]
+
+        result = _last_toner_cycle(self.printer, events)
+
+        self.assertEqual(result["consumable"], "Toner preto")
+        self.assertEqual(result["pages"], 12500)
+        self.assertEqual(result["cycleStatus"], "complete")
+
+    def test_latest_manual_unknown_cycle_does_not_fall_back_to_older_measurement(self):
+        events = [
+            {
+                "type": "replacement_detected",
+                "consumableKey": "black",
+                "consumableName": "Toner preto",
+                "detectedAt": "2026-12-18T09:00:00-03:00",
+                "pagesCycleStatus": "complete",
+                "pagesSincePreviousReplacement": 12500,
+            },
+            {
+                "type": "replacement_registered",
+                "consumableKey": "black",
+                "consumableName": "Toner preto",
+                "detectedAt": "",
+                "registeredAt": "2026-12-19T09:00:00-03:00",
+                "dateStatus": "unknown",
+                "pagesCycleStatus": "unknown",
+                "pagesSincePreviousReplacement": None,
+            },
+        ]
+
+        result = _last_toner_cycle(self.printer, events)
+
+        self.assertIsNone(result["pages"])
+        self.assertEqual(result["cycleStatus"], "unknown")
+        self.assertEqual(result["dateStatus"], "unknown")
+
+    def test_missing_toner_replacement_is_explicitly_unknown(self):
+        result = _last_toner_cycle(self.printer, [])
+
+        self.assertIsNone(result["pages"])
+        self.assertEqual(result["cycleStatus"], "no_cycle")
+
 
 TODAY = date(2026, 12, 18)
 
