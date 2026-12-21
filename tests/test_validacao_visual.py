@@ -15,6 +15,7 @@ from printers44.app_services import get_catalog, get_printer_status
 from printers44.home_summary import build_summary
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
+ROOT = Path(__file__).resolve().parent.parent
 
 
 def _write(root, relative, payload):
@@ -114,3 +115,191 @@ class ContratosVisuaisTests(unittest.TestCase):
         eco = self._text("eco_dashboard.html")
         self.assertIn("factors=null", eco)
         self.assertIn("hasAllTime=allTimeKnown.length>0&&!!factors", eco)
+
+
+class AjustesVisuaisTests(unittest.TestCase):
+    """Ajustes pedidos após a validação visual (2026-12-21)."""
+
+    def web(self, name):
+        return (ROOT / "web" / name).read_text(encoding="utf-8", errors="ignore")
+
+    def test_alerta_ambar_erro_vermelho(self):
+        from printers44.app_config import THEME_FIXED_STATUS_COLORS
+        self.assertEqual("#9a6200", THEME_FIXED_STATUS_COLORS["warning"])
+        self.assertEqual("#c0392b", THEME_FIXED_STATUS_COLORS["danger"])
+        self.assertNotEqual(THEME_FIXED_STATUS_COLORS["warning"],
+                            THEME_FIXED_STATUS_COLORS["danger"])
+
+    def test_contraste_padrao_acima_de_45(self):
+        def ratio(a, b="#ffffff"):
+            def lum(h):
+                h = h.lstrip("#")
+                vals = [int(h[i:i+2], 16) / 255 for i in (0, 2, 4)]
+                vals = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in vals]
+                return 0.2126 * vals[0] + 0.7152 * vals[1] + 0.0722 * vals[2]
+            x, y = lum(a), lum(b)
+            return (max(x, y) + 0.05) / (min(x, y) + 0.05)
+        for color in ("#1767a8", "#177245", "#9a6200", "#c0392b", "#5b6b7c"):
+            self.assertGreaterEqual(ratio(color), 4.5, color)
+
+    def test_dark_mode_e_configuracoes_fixo(self):
+        from printers44.app_config import theme_stylesheet, THEME_DEFAULT
+        css = theme_stylesheet(THEME_DEFAULT)
+        self.assertIn("prefers-color-scheme: dark", css)
+        self.assertIn(".settings-category strong{color:#1767a8!important}", css)
+        custom = theme_stylesheet({"preset": "custom", "mode": "dark", "colors": {
+            "brand": "#111111", "sidebar": "#222222", "accent": "#8fc3e8",
+            "background": "#0f1720", "surface": "#16222e", "text": "#e6eef6",
+            "muted": "#a8bdd1", "border": "#2b3d4f"}})
+        self.assertNotIn("prefers-color-scheme", custom)
+
+    def test_voltar_padronizado_e_favicon(self):
+        for name in ("printer_add.html", "consumable_add.html", "exchange_add.html",
+                     "consumables_report.html", "settings_tema.html"):
+            self.assertIn('class="btn btn-back"', self.web(name), name)
+        for page in (ROOT / "web").glob("*.html"):
+            if page.name == "sidebar.html":
+                continue  # fragmento, não é página
+            self.assertIn('rel="icon"', page.read_text(encoding="utf-8", errors="ignore"), page.name)
+        self.assertTrue((ROOT / "web" / "favicon.svg").exists())
+
+    def test_h1_igual_menu_e_pool_explicado_e_spa_impressoras(self):
+        self.assertIn("<h1>Início</h1>", self.web("home.html"))
+        self.assertIn("<h1>Consumíveis</h1>", self.web("toner_dashboard.html"))
+        self.assertIn("<h1>Relatórios</h1>", self.web("consumables_dashboard.html"))
+        self.assertIn("<h1>Impressoras</h1>", self.web("printer_dashboard.html"))
+        self.assertIn("estoque compartilhado entre impressoras compatíveis",
+                      self.web("consumable_add.html"))
+        self.assertNotIn("pageName === 'printer_dashboard.html'", self.web("auth_ui.js"))
+
+
+class TemaEscopoContrasteTests(unittest.TestCase):
+    """Tema pessoal/global, autorização por perfil e anti-invisível."""
+
+    def setUp(self):
+        import threading
+        from printers44.printers_app import make_http_server
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        (self.root / "config").mkdir(parents=True)
+        (self.root / "config" / "access_config.json").write_text(
+            json.dumps({"ldapEnabled": True, "defaultRole": "viewer"}), encoding="utf-8")
+        self.server = make_http_server(str(self.root), host="127.0.0.1", port=0)
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+        self.base = "http://127.0.0.1:%s" % self.server.server_address[1]
+        manager = self.server.auth_manager
+        self.admin = manager.create_session(
+            {"username": "admin", "displayName": "Admin", "role": "admin", "provider": "local"})
+        self.viewer = manager.create_session(
+            {"username": "maria.ldap", "displayName": "Maria", "role": "viewer", "provider": "ldap"})
+        self.tech = manager.create_session(
+            {"username": "tecnico", "displayName": "Tec", "role": "technician", "provider": "local"})
+
+    def tearDown(self):
+        self.server.shutdown(); self.server.server_close(); self.thread.join(timeout=2)
+        self.temp.cleanup()
+
+    def call(self, path, session, payload=None):
+        from urllib.error import HTTPError
+        from urllib.request import Request, urlopen
+        data = json.dumps(payload).encode() if payload is not None else None
+        request = Request(self.base + path, data=data, headers={
+            "Content-Type": "application/json", "Origin": self.base,
+            "Cookie": "printers_session=" + session})
+        try:
+            with urlopen(request, timeout=5) as response:
+                body = response.read().decode()
+                return response.status, (json.loads(body) if body.startswith("{") else body)
+        except HTTPError as response:
+            body = response.read().decode()
+            try:
+                return response.code, json.loads(body)
+            except ValueError:
+                return response.code, body
+
+    def test_viewer_so_pessoal_admin_global_e_precedencia(self):
+        # Viewer (LDAP) acessa identidade, mas não o restante das configurações.
+        self.assertEqual(200, self.call("/settings_tema.html", self.viewer)[0])
+        self.assertEqual(200, self.call("/settings.html", self.viewer)[0])
+        self.assertEqual(403, self.call("/settings_servico.html", self.viewer)[0])
+        # Não-admin gravando global = 403; pessoal = ok.
+        status, _ = self.call("/api/settings/theme", self.viewer,
+                              {"scope": "global", "preset": "roxo"})
+        self.assertEqual(403, status)
+        status, result = self.call("/api/settings/theme", self.viewer,
+                                   {"scope": "personal", "preset": "roxo"})
+        self.assertEqual(200, status)
+        self.assertEqual("roxo", result["personal"]["preset"])
+        # Admin grava global; pessoal da viewer continua precedendo para ela.
+        status, _ = self.call("/api/settings/theme", self.admin,
+                              {"scope": "global", "preset": "grafite"})
+        self.assertEqual(200, status)
+        _, mine = self.call("/api/settings/theme", self.viewer)
+        self.assertEqual("roxo", mine["preset"])
+        self.assertEqual("grafite", mine["global"]["preset"])
+        _, css = self.call("/api/theme.css", self.viewer)
+        self.assertIn("--theme-brand:#6b21a8", css)
+        _, css_admin = self.call("/api/theme.css", self.admin)
+        self.assertIn("--theme-brand:#374151", css_admin)
+        # Limpar pessoal volta ao global.
+        status, _ = self.call("/api/settings/theme", self.viewer,
+                              {"scope": "personal", "clear": True})
+        self.assertEqual(200, status)
+        _, mine = self.call("/api/settings/theme", self.viewer)
+        self.assertEqual("grafite", mine["preset"])
+        self.assertIsNone(mine["personal"])
+        # Técnico também só pessoal.
+        self.assertEqual(403, self.call("/api/settings/theme", self.tech,
+                                        {"scope": "global", "preset": "roxo"})[0])
+
+    def test_contraste_insuficiente_recusado_com_par_e_razao(self):
+        from printers44.app_config import THEME_PRESETS
+        colors = {k: THEME_PRESETS["printers"][k] for k in
+                  ("brand", "sidebar", "accent", "background", "surface", "text", "muted", "border")}
+        colors["text"] = colors["background"]  # fonte = fundo: invisível
+        status, result = self.call("/api/settings/theme", self.viewer,
+                                   {"scope": "personal", "preset": "custom", "colors": colors})
+        self.assertEqual(400, status)
+        self.assertIn("Texto principal × fundo da página", result["error"])
+        self.assertIn("1,00:1" if "1,00" in result["error"] else "1.00:1", result["error"])
+        # Nada foi salvo.
+        _, mine = self.call("/api/settings/theme", self.viewer)
+        self.assertIsNone(mine["personal"])
+
+
+class TemaModoTests(unittest.TestCase):
+    def test_modo_persistencia_precedencia_e_contraste_dois_modos(self):
+        from printers44.app_config import (load_effective_theme, load_theme,
+                                           save_user_theme, theme_stylesheet,
+                                           validate_theme)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp); (root / "config").mkdir()
+            (root / "config" / "theme_config.json").write_text(
+                json.dumps({"preset": "grafite", "mode": "dark"}), encoding="utf-8")
+            self.assertEqual("dark", load_theme(root)["mode"])
+            save_user_theme(root, "Maria", {"preset": "roxo", "mode": "light"})
+            effective = load_effective_theme(root, "maria")
+            self.assertEqual(("roxo", "light"), (effective["preset"], effective["mode"]))
+            # Sem pessoal: global; fábrica sem arquivo: sistema.
+            self.assertEqual("dark", load_effective_theme(root, "outro")["mode"])
+            (root / "config" / "theme_config.json").unlink()
+            self.assertEqual("system", load_theme(root)["mode"])
+        # Stylesheet: claro sem dark, escuro forçado, sistema via media query.
+        base = {"preset": "printers"}
+        self.assertNotIn("prefers-color-scheme", theme_stylesheet({**base, "mode": "light"}))
+        dark_css = theme_stylesheet({**base, "mode": "dark"})
+        self.assertIn("--theme-background:#0f1720", dark_css)
+        self.assertNotIn("@media", dark_css)
+        self.assertIn("@media (prefers-color-scheme: dark)",
+                      theme_stylesheet({**base, "mode": "system"}))
+        # Contraste nos dois modos: paleta só-escura passa em dark, recusa em system.
+        colors = {"brand": "#111111", "sidebar": "#222222", "accent": "#8fc3e8",
+                  "background": "#0f1720", "surface": "#16222e", "text": "#e6eef6",
+                  "muted": "#a8bdd1", "border": "#2b3d4f"}
+        self.assertEqual("dark", validate_theme(
+            {"preset": "custom", "mode": "dark", "colors": colors})["mode"])
+        with self.assertRaises(ValueError):
+            validate_theme({"preset": "custom", "mode": "system", "colors": colors})
+        with self.assertRaises(ValueError):
+            validate_theme({"preset": "printers", "mode": "auto"})

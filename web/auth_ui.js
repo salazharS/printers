@@ -40,7 +40,7 @@
     onCleanup: registerCleanup,
     fetch: (...args) => nativeFetch(...args).then(response => {
       const requestUrl = typeof args[0] === 'string' ? args[0] : args[0]?.url || '';
-      if (response.status === 401 && requestUrl.includes('/api/') && !requestUrl.includes('/api/auth/')) {
+      if (response.status === 401 && (requestUrl.includes('/api/') || requestUrl.includes('/data/')) && !requestUrl.includes('/api/auth/')) {
         const next = encodeURIComponent(location.pathname + location.search);
         location.replace(`/login.html?next=${next}`);
       }
@@ -164,8 +164,9 @@
     template.innerHTML = await response.text();
     const sidebar = template.content.querySelector('.app-sidebar');
     if (!sidebar) throw new Error('O arquivo compartilhado da navegação está inválido.');
-    const settingsLink = sidebar.querySelector('[data-admin-only]');
-    if (settingsLink && userRole !== 'admin') settingsLink.remove();
+    if (userRole !== 'admin') {
+      document.querySelectorAll('[data-admin-only]').forEach(node => node.remove());
+    }
 
     let expanded = false;
     try { expanded = localStorage.getItem('printers-sidebar-expanded') === 'true'; } catch {}
@@ -261,11 +262,6 @@
   const navigate = async (destination, {push = true} = {}) => {
     const pageUrl = new URL(destination, location.href);
     const pageName = pageUrl.pathname.split('/').pop();
-    // O painel da frota inicia várias leituras de snapshots; carregue-o no ciclo normal do documento.
-    if (pageName === 'printer_dashboard.html') {
-      location.assign(pageUrl.href);
-      return;
-    }
     if (pageUrl.origin !== location.origin || !routeNames.has(pageName)) {
       location.assign(pageUrl.href);
       return;

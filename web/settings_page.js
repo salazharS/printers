@@ -50,7 +50,7 @@
   async function loadSettings() {
     setStatus('Carregando'); setFeedback(''); setEditable(false);
     try {
-      const response = await fetch('/api/settings', {cache: 'no-store'});
+      const response = await (window.PrintersShell?.fetch||fetch)('/api/settings', {cache: 'no-store'});
       if (!response.ok) throw new Error(response.status === 403 ? 'Configurações disponíveis para Técnicos e Administradores.' : 'Não foi possível carregar as configurações.');
       const data = await response.json();
       for (const [scope, ids] of Object.entries(fieldMap)) {
@@ -98,7 +98,7 @@
     if (page === 'ldap') { const error = validateLdap(); if (error) { setFeedback(error, 'error'); return; } }
     setFeedback('Salvando...');
     try {
-      const response = await fetch('/api/settings', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(makePayload())});
+      const response = await (window.PrintersShell?.fetch||fetch)('/api/settings', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(makePayload())});
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || 'Não foi possível salvar as configurações.');
       await loadSettings();
@@ -110,7 +110,7 @@
     $('generateCsr').addEventListener('click', async () => {
       $('tlsFeedback').textContent = 'Gerando solicitação...';
       try {
-        const response = await fetch('/api/settings/tls/csr', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({serverName: $('tlsServerName').value.trim(), organization: $('certificateOrganization').value.trim()})});
+        const response = await (window.PrintersShell?.fetch||fetch)('/api/settings/tls/csr', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({serverName: $('tlsServerName').value.trim(), organization: $('certificateOrganization').value.trim()})});
         const result = await response.json(); if (!response.ok) throw new Error(result.error || 'Não foi possível gerar a CSR.');
         requestId = result.requestId; $('csrOutput').value = result.csr; $('installCertificate').disabled = false;
         $('tlsFeedback').textContent = `CSR pronta para ${result.serverName}.`;
@@ -119,7 +119,7 @@
     $('installCertificate').addEventListener('click', async () => {
       $('tlsFeedback').textContent = 'Validando e instalando certificado...';
       try {
-        const response = await fetch('/api/settings/tls/install', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({requestId, certificate: $('signedCertificate').value})});
+        const response = await (window.PrintersShell?.fetch||fetch)('/api/settings/tls/install', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({requestId, certificate: $('signedCertificate').value})});
         const result = await response.json(); if (!response.ok) throw new Error(result.error || 'Não foi possível instalar o certificado.');
         $('tlsServerName').value = result.serverName; $('tlsCertificatePath').value = result.certificatePath; $('tlsPrivateKeyPath').value = result.privateKeyPath;
         $('tlsEnabled').checked = false; $('tlsFeedback').textContent = `Certificado instalado até ${new Date(result.expiresAt).toLocaleDateString('pt-BR')}. Salve para aplicar.`;
@@ -132,7 +132,7 @@
       $('ldapConnectionFeedback').textContent = 'Testando conexão e busca...';
       try {
         const payload = makePayload();
-        const response = await fetch('/api/settings/ldap/connection-test', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({access: payload.access, ldapBindPassword: $('ldapConnectionTestPassword').value || payload.access.ldapBindPassword, sampleUsername: $('ldapSampleUsername').value.trim()})});
+        const response = await (window.PrintersShell?.fetch||fetch)('/api/settings/ldap/connection-test', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({access: payload.access, ldapBindPassword: $('ldapConnectionTestPassword').value || payload.access.ldapBindPassword, sampleUsername: $('ldapSampleUsername').value.trim()})});
         const result = await response.json(); if (!response.ok) throw new Error(result.error || 'O teste de conexão falhou.');
         $('ldapConnectionTestPassword').value = '';
         const transport = result.encrypted ? 'LDAPS' : 'LDAP sem TLS';
@@ -143,7 +143,7 @@
       const error = validateLdap(true); if (error) { $('ldapFeedback').textContent = error; return; }
       $('ldapFeedback').textContent = 'Validando login e perfil...';
       try {
-        const response = await fetch('/api/settings/ldap/test', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({...makePayload(), username: $('ldapTestUsername').value.trim(), password: $('ldapTestPassword').value})});
+        const response = await (window.PrintersShell?.fetch||fetch)('/api/settings/ldap/test', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({...makePayload(), username: $('ldapTestUsername').value.trim(), password: $('ldapTestPassword').value})});
         const result = await response.json(); if (!response.ok) throw new Error(result.error || 'O teste de login falhou.');
         $('ldapTestPassword').value = '';
         const roles = {admin: 'Administrador', technician: 'Técnico', viewer: 'Visualização'};

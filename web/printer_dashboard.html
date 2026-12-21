@@ -6,7 +6,7 @@
     <title>Impressoras · Printers</title>
     <link rel="stylesheet" href="icons.css">
   <script src="escape.js"></script>
-    <link rel="stylesheet" href="app_theme.css">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg"><link rel="stylesheet" href="app_theme.css">
     <script src="maintenance_display.js"></script>
 </head>
 <body class="printer-dashboard">
@@ -24,7 +24,7 @@
   <main class="main-content">
     <nav class="breadcrumb" aria-label="Você está em"><a href="home.html"><i class="fas fa-home" aria-hidden="true"></i> Início</a><i class="fas fa-chevron-right" aria-hidden="true"></i><span>Impressoras</span></nav>
     <header class="page-heading report-page-heading">
-      <div><h1>Painel de impressoras</h1><p>Status, localização, contadores e manutenção dos equipamentos.</p></div>
+      <div><h1>Impressoras</h1><p>Status, localização, contadores e manutenção dos equipamentos.</p></div>
     </header>
 
         <!-- Stats Cards -->
@@ -140,7 +140,7 @@
                             <th>Modelo</th>
                             <th>Localização</th>
                             <th>Status</th>
-                            <th>Pool de suprimentos</th>
+                            <th title="Estoque compartilhado entre impressoras compatíveis">Pool de suprimentos</th>
                             <th>Consumíveis</th>
                             <th>Ações</th>
                         </tr>
@@ -484,14 +484,14 @@
             toast.className = `toast ${type}`;
             
             const iconMap = {
-                'error': '!',
-                'alerta': '⚠',
-                'success': '✓'
+                'error': 'fa-times-circle',
+                'alerta': 'fa-triangle-exclamation',
+                'success': 'fa-check-circle'
             };
             
             toast.innerHTML = `
                 <div class="toast-content">
-                    <div class="toast-icon">${iconMap[type] || '!'}</div>
+                    <div class="toast-icon"><i class="fas ${iconMap[type] || 'fa-triangle-exclamation'}" aria-hidden="true"></i></div>
                     <div class="toast-message">
                         <div class="toast-title">${escapeHtml(title)}</div>
                         <div class="toast-text">${escapeHtml(message)}</div>
@@ -575,17 +575,17 @@
             const content = document.getElementById('statusModalContent');
             
             if (filteredPrinters.length === 0) {
-                content.innerHTML = '<p style="text-align: center; color: #666; padding: 2rem;">Nenhuma impressora encontrada nesta categoria.</p>';
+                content.innerHTML = '<p style="text-align: center; color: var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,#5b6b7c))))))); padding: 2rem;">Nenhuma impressora encontrada nesta categoria.</p>';
             } else {
                 content.innerHTML = `
                     <div style="display: grid; gap: 1rem;">
                         ${filteredPrinters.map(printer => `
-                            <div style="background: #f8f9fa; border-radius: 8px; padding: 1rem; border-left: 4px solid ${getStatusColorHex(getStatusColor(printer))};">
+                            <div style="background: color-mix(in srgb,var(--theme-muted,#5b6b7c) 6%,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,#ffffff)))))))); border-radius: 8px; padding: 1rem; border-left: 4px solid ${getStatusColorHex(getStatusColor(printer))};">
                                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
                                     <strong>${escapeHtml(printer.name)}</strong>
                                     <span class="status-badge status-${escapeHtml(getStatusColor(printer))}">${escapeHtml(getStatusText(getStatusColor(printer)))}</span>
                                 </div>
-                                <div style="color: #666; font-size: 0.9rem;">
+                                <div style="color: var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,#5b6b7c))))))); font-size: 0.9rem;">
                                     <div>Patrimônio: ${escapeHtml(printer.assetTag || '')} | Número de série: ${escapeHtml(printer.serial || '')}</div>
                                     <div>IP: ${escapeHtml(printer.ip || '')} | Localização: ${escapeHtml(printer.location || '')}</div>
                                 </div>
@@ -594,7 +594,7 @@
                                     <div style="margin-top: 0.5rem;">
                                         <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
                                             ${getConsumables(printer).map(consumable => `
-                                                <span style="background: white; padding: 0.25rem 0.5rem; border-radius: 4px; font-size: 0.8rem; border: 1px solid #ddd;">
+                                                <span style="background: white; padding: 0.25rem 0.5rem; border-radius: 4px; font-size: 0.8rem; border: 1px solid var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,#dfe7ef)))))));">
                                                     <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: ${consumable.color}; margin-right: 0.25rem;"></span>
                                                     ${escapeHtml(consumable.name)}: ${escapeHtml(consumable.percentage)}
                                                 </span>
@@ -614,10 +614,10 @@
 
         function getStatusColorHex(status) {
             switch(status) {
-                case 'error': return '#e74c3c';
-                case 'alerta': return '#f39c12';
-                case 'online': return '#27ae60';
-                default: return '#3498db';
+                case 'error': return 'var(--theme-danger,#c0392b)';
+                case 'alerta': return 'var(--theme-warning,#9a6200)';
+                case 'online': return 'var(--theme-success,#177245)';
+                default: return 'var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,#1767a8)))))))';
             }
         }
 

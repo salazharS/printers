@@ -4,22 +4,22 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Identidade visual · Configurações · Printers</title>
-  <link rel="stylesheet" href="app_theme.css">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg"><link rel="stylesheet" href="app_theme.css">
   <link rel="stylesheet" href="icons.css">
   <style>
     .theme-layout{display:grid;gap:1rem;min-width:0}
     .settings-detail-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:.75rem;margin:0 0 1.25rem}
     .settings-detail-toolbar .btn{margin:0}
-    .theme-card{padding:1.25rem;border:1px solid #e0e7ef;border-radius:12px;background:#fff;box-shadow:0 3px 12px rgba(31,59,87,.05)}
-    .theme-card h2{margin:0 0 .35rem;color:#24364b;font-size:1.08rem}
-    .theme-card p{margin:.25rem 0 1rem;color:#667788;font-size:.9rem}
+    .theme-card{padding:1.25rem;border:1px solid var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,#dfe7ef)))))));border-radius:12px;background:var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,#ffffff)))))));box-shadow:0 3px 12px rgba(31,59,87,.05)}
+    .theme-card h2{margin:0 0 .35rem;color:var(--theme-text,var(--theme-text,var(--theme-text,var(--theme-text,var(--theme-text,var(--theme-text,var(--theme-text,#24364b)))))));font-size:1.08rem}
+    .theme-card p{margin:.25rem 0 1rem;color:var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,#5b6b7c)))))));font-size:.9rem}
     .theme-preset-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,.7fr);gap:1rem;align-items:end}
-    .theme-preset-row label,.theme-color-field label{display:grid;gap:.4rem;color:#45596f;font-weight:600}
-    .theme-preset-row select{width:100%;height:44px;padding:.55rem .75rem;border:1px solid #d4dfeb;border-radius:7px;background:#fff;color:#24364b;font:inherit}
+    .theme-preset-row label,.theme-color-field label{display:grid;gap:.4rem;color:var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,#5b6b7c)))))));font-weight:600}
+    .theme-preset-row select{width:100%;height:44px;padding:.55rem .75rem;border:1px solid var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,#dfe7ef)))))));border-radius:7px;background:var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,#ffffff)))))));color:var(--theme-text,var(--theme-text,var(--theme-text,var(--theme-text,var(--theme-text,var(--theme-text,var(--theme-text,#24364b)))))));font:inherit}
     .theme-color-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}
-    .theme-color-field{display:grid;grid-template-columns:minmax(0,1fr) 54px;gap:.65rem;align-items:center;padding:.7rem .8rem;border:1px solid #e4eaf0;border-radius:8px;background:#fbfcfd}
-    .theme-color-field small{display:block;color:#728195;font-size:.79rem;font-weight:400}
-    .theme-color-field input[type=color]{width:52px;height:42px;padding:3px;border:1px solid #d4dfeb;border-radius:7px;background:#fff;cursor:pointer}
+    .theme-color-field{display:grid;grid-template-columns:minmax(0,1fr) 54px;gap:.65rem;align-items:center;padding:.7rem .8rem;border:1px solid var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,#dfe7ef)))))));border-radius:8px;background:var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,#ffffff)))))))}
+    .theme-color-field small{display:block;color:var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,#5b6b7c)))))));font-size:.79rem;font-weight:400}
+    .theme-color-field input[type=color]{width:52px;height:42px;padding:3px;border:1px solid var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,#dfe7ef)))))));border-radius:7px;background:var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,#ffffff)))))));cursor:pointer}
     .theme-preview{overflow:hidden;padding:0}
     .theme-preview-bar{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.85rem 1rem;background:var(--preview-brand);color:#fff;font-weight:700}
     .theme-preview-body{display:grid;grid-template-columns:64px 1fr;min-height:145px;background:var(--preview-background)}
@@ -28,9 +28,17 @@
     .theme-preview-card{padding:.8rem 1rem;border:1px solid var(--preview-border);border-radius:9px;background:var(--preview-surface)}
     .theme-preview-card p{margin:.2rem 0 .8rem;color:var(--preview-muted)}
     .theme-preview-button{display:inline-flex;padding:.45rem .75rem;border-radius:6px;background:var(--preview-accent);color:#fff;font-size:.86rem;font-weight:600}
-    .theme-status{min-height:1.4rem;margin:0 auto 0 0;color:#52667b;font-size:.88rem}
-    .theme-status.is-error{color:#b42318}.theme-status.is-success{color:#087443}
+    .theme-status{min-height:1.4rem;margin:0 auto 0 0;color:var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,#5b6b7c)))))));font-size:.88rem}
+    .theme-status.is-error{color:var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,#c0392b)))))))}.theme-status.is-success{color:var(--theme-success,var(--theme-success,var(--theme-success,var(--theme-success,var(--theme-success,var(--theme-success,var(--theme-success,#177245)))))))}
     @media(max-width:650px){.theme-preset-row,.theme-color-grid{grid-template-columns:1fr}.theme-card{padding:1rem}.settings-actions{align-items:stretch;flex-direction:column}.settings-actions .btn{width:100%}}
+      .theme-scope-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}
+    .theme-scope-option{display:flex;gap:.6rem;align-items:flex-start;padding:.8rem;border:1px solid var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,#dfe7ef))))));border-radius:8px;cursor:pointer}
+    .theme-scope-option small{display:block;color:var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,#5b6b7c))))));font-weight:400}
+    .theme-scope-option:has(input:checked){border-color:var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,#1767a8))))));box-shadow:0 0 0 2px color-mix(in srgb,var(--theme-accent,#1767a8) 25%,transparent)}
+    .theme-scope-option.is-disabled{opacity:.55;cursor:not-allowed}
+    .theme-scope-state{margin:.8rem 0;color:var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,#5b6b7c))))));font-size:.9rem}
+    .theme-contrast-warning{margin:0;padding:.8rem 1rem;border:1px solid var(--theme-warning,var(--theme-warning,var(--theme-warning,var(--theme-warning,var(--theme-warning,var(--theme-warning,#9a6200))))));border-radius:8px;background:color-mix(in srgb,var(--theme-warning,var(--theme-warning,var(--theme-warning,var(--theme-warning,var(--theme-warning,var(--theme-warning,#9a6200)))))) 12%,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,#ffffff)))))));color:var(--theme-text,var(--theme-text,var(--theme-text,var(--theme-text,var(--theme-text,var(--theme-text,#24364b))))));font-size:.9rem}
+    @media(max-width:650px){.theme-scope-row{grid-template-columns:1fr}}
   </style>
 </head>
 <body>
@@ -40,9 +48,26 @@
   </div></header>
   <main class="main-content">
     <nav class="breadcrumb" aria-label="Você está em"><a href="home.html"><i class="fas fa-home" aria-hidden="true"></i> Início</a><i class="fas fa-chevron-right" aria-hidden="true"></i><a href="settings.html">Configurações</a><i class="fas fa-chevron-right" aria-hidden="true"></i><span>Identidade visual</span></nav>
-    <header class="page-heading"><div><h1>Identidade visual</h1><p>Personalize as cores compartilhadas dos painéis e da navegação.</p></div></header>
-    <div class="settings-detail-toolbar"><a class="btn" href="settings.html"><i class="fas fa-arrow-left" aria-hidden="true"></i> Todas as configurações</a></div>
+    <header class="page-heading"><div><h1>Identidade visual</h1><p>Personalize as cores dos painéis e da navegação — para todos ou só para você.</p></div></header>
+    <div class="settings-detail-toolbar"><a class="btn btn-back" href="settings.html"><i class="fas fa-arrow-left" aria-hidden="true"></i> Todas as configurações</a></div>
     <form class="theme-layout" id="themeForm">
+      <section class="theme-card" aria-labelledby="scopeTitle">
+        <h2 id="scopeTitle">Para quem vale esta alteração?</h2>
+        <p id="scopeHelp">Tema pessoal tem precedência sobre o global só para você. Sem tema pessoal, vale o tema global.</p>
+        <div class="theme-scope-row" role="radiogroup" aria-label="Escopo do tema">
+          <label class="theme-scope-option"><input type="radio" name="themeScope" value="personal" id="scopePersonal"> <span><strong>Só para mim</strong><small>Tema pessoal, aplicado apenas ao seu usuário.</small></span></label>
+          <label class="theme-scope-option" id="scopeGlobalOption"><input type="radio" name="themeScope" value="global" id="scopeGlobal"> <span><strong>Para todos</strong><small>Tema global, obrigatório para quem não tem tema pessoal. Somente Administradores.</small></span></label>
+        </div>
+        <h2 id="modeTitle" style="margin-top:1.2rem">Modo de aparência</h2>
+        <p>Claro ou Escuro força o modo; Sistema segue o aparelho e muda junto com ele, sem recarregar.</p>
+        <div class="theme-scope-row" role="radiogroup" aria-label="Modo de aparência" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+          <label class="theme-scope-option"><input type="radio" name="themeMode" value="light" id="modeLight"> <span><strong>Claro</strong><small>Sempre claro.</small></span></label>
+          <label class="theme-scope-option"><input type="radio" name="themeMode" value="dark" id="modeDark"> <span><strong>Escuro</strong><small>Sempre escuro.</small></span></label>
+          <label class="theme-scope-option"><input type="radio" name="themeMode" value="system" id="modeSystem"> <span><strong>Sistema</strong><small>Segue o aparelho.</small></span></label>
+        </div>
+        <p class="theme-scope-state" id="themeScopeState" role="status"></p>
+        <button class="btn btn-back" type="button" id="clearPersonalTheme" hidden>Voltar ao padrão global (limpar meu tema pessoal)</button>
+      </section>
       <section class="theme-card" aria-labelledby="presetTitle">
         <h2 id="presetTitle">Modelo de base</h2>
         <p>Escolha uma paleta pronta como ponto de partida. Ao alterar uma cor individual, o modelo passa para Personalizado.</p>
@@ -50,10 +75,10 @@
           <div class="theme-preview" id="themePreview" aria-label="Prévia da paleta selecionada"><div class="theme-preview-bar"><span>Printers</span><span>Identidade visual</span></div><div class="theme-preview-body"><div class="theme-preview-side"><i class="fas fa-bars" aria-hidden="true"></i></div><div class="theme-preview-content"><div class="theme-preview-card"><strong>Painel de exemplo</strong><p>Prévia das superfícies, texto e destaque.</p><span class="theme-preview-button">Ação principal</span></div></div></div></div>
         </div>
       </section>
-      <section class="theme-card" aria-labelledby="colorsTitle"><h2 id="colorsTitle">Ajustar cor por cor</h2><p>Use os seletores para definir cada cor; todos os valores são salvos no servidor e aplicados aos usuários autenticados.</p><div class="theme-color-grid" id="themeColors">
+      <section class="theme-card" aria-labelledby="colorsTitle"><h2 id="colorsTitle">Ajustar cor por cor</h2><p>Use os seletores para definir cada cor; os valores são salvos no servidor no escopo escolhido acima.</p><div class="theme-color-grid" id="themeColors">
         <div class="theme-color-field"><label for="colorBrand">Cabeçalho principal<small>Barra superior e marca</small></label><input id="colorBrand" type="color" data-color="brand" aria-label="Cor do cabeçalho principal"></div>
         <div class="theme-color-field"><label for="colorSidebar">Navegação lateral<small>Fundo do menu lateral</small></label><input id="colorSidebar" type="color" data-color="sidebar" aria-label="Cor da navegação lateral"></div>
-        <div class="theme-color-field"><label for="colorAccent">Destaque e ações<small>Botões principais, links e foco</small></label><input id="colorAccent" type="color" data-color="accent" aria-label="Cor de destaque e ações"></div>
+        <div class="theme-color-field"><label for="colorAccent">Destaque e ações<small>Botões principais, links e foco (não altera os cards de Configurações)</small></label><input id="colorAccent" type="color" data-color="accent" aria-label="Cor de destaque e ações"></div>
         <div class="theme-color-field"><label for="colorBackground">Fundo da página<small>Área geral ao redor dos cartões</small></label><input id="colorBackground" type="color" data-color="background" aria-label="Cor do fundo da página"></div>
         <div class="theme-color-field"><label for="colorSurface">Cartões e painéis<small>Superfícies de conteúdo</small></label><input id="colorSurface" type="color" data-color="surface" aria-label="Cor dos cartões e painéis"></div>
         <div class="theme-color-field"><label for="colorText">Texto principal<small>Títulos e conteúdo</small></label><input id="colorText" type="color" data-color="text" aria-label="Cor do texto principal"></div>
@@ -62,11 +87,11 @@
 
 
 
-      </div><p class="settings-help">As cores de status são fixas no padrão Printers: sucesso #27ae60 e atenção/erro #e74c3c. A personalização visual não altera regras de alerta, criticidade ou disponibilidade dos equipamentos.</p></section>
-      <div class="settings-actions"><p class="theme-status" id="themeFeedback" role="status" aria-live="polite"></p><button class="btn btn-primary" id="saveTheme" type="submit" disabled><i aria-hidden="true" class="fas fa-floppy-disk"></i> Aplicar e salvar identidade visual</button></div>
+      </div></section>
+      <p class="theme-contrast-warning" id="themeContrastWarning" role="alert" hidden></p><div class="settings-actions"><p class="theme-status" id="themeFeedback" role="status" aria-live="polite"></p><button class="btn btn-primary" id="saveTheme" type="submit" disabled><i aria-hidden="true" class="fas fa-floppy-disk"></i> Aplicar e salvar identidade visual</button></div>
     </form>
   </main>
-  <footer><div style="color:grey;opacity:.2;font-size:12px;text-align:center;margin:2rem 0 1.2rem"><p>Made by Felps</p></div></footer>
+  <footer><div class="made-by"><p>Made by Felps</p></div></footer>
   <script src="settings_theme.js" defer></script>
 </body>
 </html>

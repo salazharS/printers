@@ -191,11 +191,17 @@ class AggregateTests(unittest.TestCase):
 class FrontendContractTests(unittest.TestCase):
     def test_no_external_network_or_cdn_in_web(self):
         for name, text in web_text().items():
+            # xmlns do SVG é identificador, não requisição de rede.
+            text = text.replace('xmlns="http://www.w3.org/2000/svg"', "")
+            if name == "icons.css":
+                # Atribuição/licença CC BY 4.0 no comentário não é rede.
+                text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
             self.assertNotIn("http://", text, name)
             self.assertNotIn("https://", text, name)
             self.assertNotIn("cdnjs", text, name)
             self.assertNotIn("html2pdf", text, name)
-            self.assertNotIn("Font Awesome", text, name)
+            if name != "icons.css":
+                self.assertNotIn("Font Awesome", text, name)
 
     def test_no_eval_or_monkey_patch(self):
         for name, text in web_text().items():
@@ -219,8 +225,22 @@ class FrontendContractTests(unittest.TestCase):
         used.update({"fa-minus", "fa-plus"})
         icons = texts["icons.css"]
         missing = sorted(icon for icon in used
-                         if f".{icon}::before" not in icons)
+                         if f".{icon}::before" not in icons
+                         or "mask-image" not in icons.split(
+                             f".{icon}::before", 1)[1].split("}", 1)[0])
         self.assertEqual([], missing)
+        # Ícone é glifo Font Awesome Free solid embutido localmente
+        # (máscara currentColor, visual Snipe-IT), nunca emoji/glifo
+        # colorido nem outline desenhado: zero emoji em toda a web/.
+        self.assertIn("background-color:currentColor", icons)
+        self.assertIn("Font Awesome Free", icons)
+        self.assertIn("CC BY 4.0", icons)
+        emoji = re.compile(
+            "[\U0001F000-\U0001FAFF☀-➿⬀-⯿️]")
+        offenders = {name: sorted(set(emoji.findall(text)))
+                     for name, text in texts.items()
+                     if emoji.search(text)}
+        self.assertEqual({}, offenders)
         for name, text in texts.items():
             if name.endswith(".html") and name != "sidebar.html":
                 self.assertIn("icons.css", text, name)

@@ -1,10 +1,17 @@
 import unittest
 import json
 import tempfile
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 from printers44.home_summary import build_summary, daily_page_total, page_delta_since_previous_reading, _printer_dashboard_state, _recent_replacements, _fleet_status, _last_toner_cycle
+
+
+def assert_same_instant(case, actual_iso, expected_iso):
+    """Compara instantes, nao a representacao: baselineAt/measuredAt saem
+    no fuso local da maquina (astimezone()), entao o offset varia conforme
+    o ambiente (America/Sao_Paulo, UTC, ...). O instante e o contrato."""
+    case.assertEqual(datetime.fromisoformat(actual_iso), datetime.fromisoformat(expected_iso))
 
 
 class DailyPageTotalTests(unittest.TestCase):
@@ -87,7 +94,7 @@ class HomeSummaryDailyProductionTests(unittest.TestCase):
             self.assertEqual(summary["pagesPrintedToday"], 199)
             self.assertEqual(summary["pagesByPrinter"][0]["pages"], 199)
             self.assertEqual(summary["productionByPrinter"][0]["pages"], 199)
-            self.assertEqual(summary["productionByPrinter"][0]["baselineAt"], "2026-12-17T18:00:00-03:00")
+            assert_same_instant(self, summary["productionByPrinter"][0]["baselineAt"], "2026-12-17T18:00:00-03:00")
 
     def test_partial_daily_total_keeps_known_subtotal_and_unknown_printer(self):
         with tempfile.TemporaryDirectory() as temporary:
@@ -285,8 +292,8 @@ class PageDeltaSincePreviousReadingTests(unittest.TestCase):
         )
 
         self.assertEqual(result["pages"], 75)
-        self.assertEqual(result["baselineAt"], "2026-12-17T08:00:00-03:00")
-        self.assertEqual(result["measuredAt"], "2026-12-18T08:00:00-03:00")
+        assert_same_instant(self, result["baselineAt"], "2026-12-17T08:00:00-03:00")
+        assert_same_instant(self, result["measuredAt"], "2026-12-18T08:00:00-03:00")
 
     def test_uses_immediately_previous_reading_when_multiple_exist_today(self):
         result = page_delta_since_previous_reading(
@@ -299,7 +306,7 @@ class PageDeltaSincePreviousReadingTests(unittest.TestCase):
         )
 
         self.assertEqual(result["pages"], 25)
-        self.assertEqual(result["baselineAt"], "2026-12-18T08:00:00-03:00")
+        assert_same_instant(self, result["baselineAt"], "2026-12-18T08:00:00-03:00")
 
     def test_duplicate_partition_rows_at_same_time_are_deduplicated(self):
         result = page_delta_since_previous_reading(

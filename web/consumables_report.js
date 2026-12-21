@@ -26,7 +26,7 @@
   };
   const csv = value => `"${String(value ?? '').replace(/"/g,'""')}"`;
   const localJson = async path => {
-    const response = await fetch(path, {cache:'no-store'});
+    const response = await (window.PrintersShell?.fetch||fetch)(path, {cache:'no-store'});
     if (!response.ok) throw Error(`Não foi possível ler ${path} (HTTP ${response.status}).`);
     return response.json();
   };

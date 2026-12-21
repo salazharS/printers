@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Adicionar impressora · Printers</title>
-  <link rel="stylesheet" href="app_theme.css">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg"><link rel="stylesheet" href="app_theme.css">
   <link rel="stylesheet" href="icons.css">
   <style>
-    body.printer-dashboard .add-form-card{max-width:920px;padding:1.4rem 1.5rem;background:#fff;border:1px solid #e9ecef;border-radius:12px;box-shadow:0 2px 10px #0000000d}
-    body.printer-dashboard .form-message.error{color:#b42318}
+    body.printer-dashboard .add-form-card{max-width:920px;padding:1.4rem 1.5rem;background:var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,#ffffff)))))));border:1px solid var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,#dfe7ef)))))));border-radius:12px;box-shadow:0 2px 10px #0000000d}
+    body.printer-dashboard .form-message.error{color:var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,#c0392b)))))))}
     .settings-detail-toolbar{display:flex;align-items:center;gap:.8rem;margin-bottom:1rem}
     @media(max-width:600px){.settings-detail-toolbar{align-items:flex-start;flex-direction:column}}
   </style>
@@ -21,7 +21,7 @@
   <main class="main-content">
     <nav class="breadcrumb" aria-label="Você está em"><a href="home.html"><i class="fas fa-home" aria-hidden="true"></i> Início</a><i class="fas fa-chevron-right" aria-hidden="true"></i><a href="printer_dashboard.html">Impressoras</a><i class="fas fa-chevron-right" aria-hidden="true"></i><span>Adicionar impressora</span></nav>
     <header class="page-heading"><div><h1>Adicionar impressora</h1><p>Cadastre um equipamento para incluí-lo na coleta e no histórico.</p></div></header>
-    <div class="settings-detail-toolbar"><a class="btn" href="printer_dashboard.html"><i class="fas fa-arrow-left" aria-hidden="true"></i> Voltar</a></div>
+    <div class="settings-detail-toolbar"><a class="btn btn-back" href="printer_dashboard.html"><i class="fas fa-arrow-left" aria-hidden="true"></i> Voltar</a></div>
     <section class="add-form-card">
       <form class="manage-form" id="printerAddForm">
         <div class="form-grid">
@@ -36,15 +36,15 @@
           <label class="form-field">URL da impressora<input name="baseUrl" placeholder="Endereço da impressora (opcional)"></label>
           <label class="form-field">Caminho de manutenção<input name="maintenancePath" placeholder="Deixe vazio para usar o perfil do fabricante"></label>
           <label class="form-field">Perfil (fabricante/família)<select name="manufacturer" required></select><span class="form-hint">As opções vêm dos perfis salvos em Configurações → Perfis de seletores.</span></label>
-          <div class="form-field span-2"><label for="printerPoolId">Pool compartilhado de impressoras</label><div class="pool-select-row"><select id="printerPoolId" name="printerPoolId"><option value="">Sem pool compartilhado</option></select><button class="btn btn-outline pool-create-toggle" id="poolCreateToggle" type="button" aria-label="Criar pool compartilhado" title="Criar pool compartilhado" aria-expanded="false"><i class="fas fa-plus" aria-hidden="true"></i></button></div><label class="form-field pool-create-field" id="poolCreateField" hidden>Nome do novo pool<input name="newPrinterPoolName" placeholder="Nome do pool"></label></div>
+          <div class="form-field span-2"><label for="printerPoolId">Pool compartilhado de impressoras</label><span class="form-hint">Pool é o estoque compartilhado entre impressoras compatíveis: unidades do pool servem a qualquer impressora do grupo.</span><div class="pool-select-row"><select id="printerPoolId" name="printerPoolId"><option value="">Sem pool compartilhado</option></select><button class="btn btn-outline pool-create-toggle" id="poolCreateToggle" type="button" aria-label="Criar pool compartilhado" title="Criar pool compartilhado" aria-expanded="false"><i class="fas fa-plus" aria-hidden="true"></i></button></div><label class="form-field pool-create-field" id="poolCreateField" hidden>Nome do novo pool<input name="newPrinterPoolName" placeholder="Nome do pool"></label></div>
           <label class="check-field span-2"><input name="maintenanceAuthRequired" type="checkbox"> A manutenção exige login</label>
         </div>
-        <div class="form-actions"><a class="btn" href="printer_dashboard.html">Cancelar</a><button class="btn btn-primary" type="submit" disabled><i class="fas fa-plus" aria-hidden="true"></i> Cadastrar impressora</button></div>
+        <div class="form-actions"><a class="btn btn-back" href="printer_dashboard.html">Cancelar</a><button class="btn btn-primary" type="submit" disabled><i class="fas fa-plus" aria-hidden="true"></i> Cadastrar impressora</button></div>
         <p class="form-message" id="printerAddMessage" role="status" aria-live="polite">Carregando catálogo e perfis de fabricante…</p>
       </form>
     </section>
   </main>
-  <footer><div style="color:grey;opacity:.2;font-size:12px;text-align:center;margin:2rem 0 1.2rem"><p>Made by Felps</p></div></footer>
+  <footer><div class="made-by"><p>Made by Felps</p></div></footer>
   <script src="printer_add.js"></script>
 </body>
 </html>

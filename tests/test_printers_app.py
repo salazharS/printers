@@ -119,7 +119,7 @@ class PrintersAppTests(unittest.TestCase):
         with self.open_path("/sidebar.html") as response:
             shared_sidebar = response.read()
             self.assertIn(b"Navega\xc3\xa7\xc3\xa3o principal", shared_sidebar)
-            self.assertIn(b"data-admin-only", shared_sidebar)
+            self.assertNotIn(b"data-admin-only", shared_sidebar)  # Configurações/Identidade visual é de todos os perfis
         with self.open_path("/exchanges_dashboard.js") as response:
             self.assertIn(b"exchange_add.html?eventId=", response.read())
         with self.open_path("/exchange_add.html") as response:
@@ -139,10 +139,12 @@ class PrintersAppTests(unittest.TestCase):
     def test_theme_presets_custom_colors_and_admin_persistence(self):
         with urlopen(self.base + "/api/theme.css", timeout=5) as anonymous_theme:
             anonymous_css = anonymous_theme.read().decode("utf-8")
-        css_vars = dict(re.findall(r"(--theme-[\w-]+)\s*:\s*([^;}]+)", anonymous_css))
-        self.assertEqual("#e74c3c", css_vars["--theme-warning"].strip())
-        self.assertEqual("#27ae60", css_vars["--theme-success"].strip())
-        self.assertEqual("#e74c3c", css_vars["--theme-danger"].strip())
+        css_vars = {}
+        for name, value in re.findall(r"(--theme-[\w-]+)\s*:\s*([^;}]+)", anonymous_css):
+            css_vars.setdefault(name, value)  # primeira definição = tema claro; dark vem depois
+        self.assertEqual("#9a6200", css_vars["--theme-warning"].strip())
+        self.assertEqual("#177245", css_vars["--theme-success"].strip())
+        self.assertEqual("#c0392b", css_vars["--theme-danger"].strip())
         with urlopen(self.base + "/login.html", timeout=5) as login_page:
             login_html = login_page.read()
         self.assertIn(b'data-printers-theme="true"', login_html)
@@ -159,7 +161,7 @@ class PrintersAppTests(unittest.TestCase):
         with self.open_path("/api/settings/theme") as response:
             theme = json.loads(response.read().decode("utf-8"))
         self.assertEqual("printers", theme["preset"])
-        self.assertEqual({"success": "#27ae60", "warning": "#e74c3c", "danger": "#e74c3c"}, {key: theme["colors"][key] for key in ("success", "warning", "danger")})
+        self.assertEqual({"success": "#177245", "warning": "#9a6200", "danger": "#c0392b"}, {key: theme["colors"][key] for key in ("success", "warning", "danger")})
 
         expected_presets = {
             "roxo": "#6b21a8",
@@ -172,17 +174,17 @@ class PrintersAppTests(unittest.TestCase):
                 self.assertEqual(200, status)
                 self.assertEqual(preset, result["theme"]["preset"])
                 self.assertEqual(expected_brand, result["theme"]["colors"]["brand"])
-                self.assertEqual({"success": "#27ae60", "warning": "#e74c3c", "danger": "#e74c3c"}, {key: result["theme"]["colors"][key] for key in ("success", "warning", "danger")})
+                self.assertEqual({"success": "#177245", "warning": "#9a6200", "danger": "#c0392b"}, {key: result["theme"]["colors"][key] for key in ("success", "warning", "danger")})
         status, removed_preset = self.request_json("/api/settings/theme", {"preset": "viva"})
         self.assertEqual(400, status)
-        legacy_colors = {"brand": "#506db3", "sidebar": "#6f7072", "accent": "#2e9dd2", "background": "#f4f8fb", "surface": "#ffffff", "text": "#263746", "muted": "#6f7072", "border": "#d7e2ea", "success": "#75b857", "warning": "#aeba00", "danger": "#c43d3d"}
+        legacy_colors = {"brand": "#3b5bdb", "sidebar": "#495057", "accent": "#1767a8", "background": "#f4f8fb", "surface": "#ffffff", "text": "#263746", "muted": "#5b6b7c", "border": "#d7e2ea", "success": "#75b857", "warning": "#aeba00", "danger": "#c43d3d"}
         (self.root / "config" / "theme_config.json").write_text(json.dumps({"preset": "viva", "colors": legacy_colors}), encoding="utf-8")
         with self.open_path("/api/settings/theme") as response:
             migrated = json.loads(response.read().decode("utf-8"))
         self.assertEqual("custom", migrated["preset"])
         editable = ("brand", "sidebar", "accent", "background", "surface", "text", "muted", "border")
         self.assertEqual({key: legacy_colors[key] for key in editable}, {key: migrated["colors"][key] for key in editable})
-        self.assertEqual({"success": "#27ae60", "warning": "#e74c3c", "danger": "#e74c3c"}, {key: migrated["colors"][key] for key in ("success", "warning", "danger")})
+        self.assertEqual({"success": "#177245", "warning": "#9a6200", "danger": "#c0392b"}, {key: migrated["colors"][key] for key in ("success", "warning", "danger")})
 
         status, saved = self.request_json("/api/settings/theme", {"preset": "oceano"})
         self.assertEqual(200, status)
@@ -194,13 +196,13 @@ class PrintersAppTests(unittest.TestCase):
         self.assertEqual("#075985", css_vars["--theme-brand"].strip())
         self.assertEqual("#082f49", css_vars["--theme-sidebar"].strip())
 
-        fixed_status = {"success": "#27ae60", "warning": "#e74c3c", "danger": "#e74c3c"}
+        fixed_status = {"success": "#177245", "warning": "#9a6200", "danger": "#c0392b"}
         editable = ("brand", "sidebar", "accent", "background", "surface", "text", "muted", "border")
         custom = {"preset": "custom", "colors": {key: saved["theme"]["colors"][key] for key in editable}}
-        custom["colors"]["brand"] = "#12aBcD"
+        custom["colors"]["brand"] = "#0b7285"
         status, saved = self.request_json("/api/settings/theme", custom)
         self.assertEqual(200, status)
-        self.assertEqual("#12abcd", saved["theme"]["colors"]["brand"])
+        self.assertEqual("#0b7285", saved["theme"]["colors"]["brand"])
         self.assertEqual(fixed_status, {key: saved["theme"]["colors"][key] for key in fixed_status})
         tampered = {"preset": "custom", "colors": dict(saved["theme"]["colors"])}
         tampered["colors"].update({"success": "#000000", "warning": "#000000", "danger": "#000000"})
@@ -235,20 +237,18 @@ class PrintersAppTests(unittest.TestCase):
         status, result = self.request_json("/api/settings", session=viewer)
         self.assertEqual(403, status)
         self.assertIn("Administradores", result["error"])
-        status, result = self.request_json("/api/settings/theme", {"preset": "grafite"}, session=viewer)
+        status, result = self.request_json("/api/settings/theme", {"scope": "global", "preset": "grafite"}, session=viewer)
         self.assertEqual(403, status)
         self.assertIn("Administradores", result["error"])
         with urlopen(Request(self.base + "/api/theme.css", headers={"Cookie": "printers_session=" + viewer}), timeout=5) as theme_css:
             self.assertIn(b"--theme-brand:", theme_css.read())
-        with self.assertRaises(HTTPError) as settings_page:
-            urlopen(Request(self.base + "/settings.html", headers={"Cookie": "printers_session=" + viewer}), timeout=5)
-        self.assertEqual(403, settings_page.exception.code)
+        with urlopen(Request(self.base + "/settings.html", headers={"Cookie": "printers_session=" + viewer}), timeout=5) as settings_page:
+            self.assertEqual(200, settings_page.status)
         with self.assertRaises(HTTPError) as ldap_page:
             urlopen(Request(self.base + "/settings_ldap.html", headers={"Cookie": "printers_session=" + viewer}), timeout=5)
         self.assertEqual(403, ldap_page.exception.code)
-        with self.assertRaises(HTTPError) as theme_page:
-            urlopen(Request(self.base + "/settings_tema.html", headers={"Cookie": "printers_session=" + viewer}), timeout=5)
-        self.assertEqual(403, theme_page.exception.code)
+        with urlopen(Request(self.base + "/settings_tema.html", headers={"Cookie": "printers_session=" + viewer}), timeout=5) as theme_page:
+            self.assertEqual(200, theme_page.status)
 
     def test_technician_cannot_open_or_change_settings(self):
         status, _ = self.request_json("/api/settings", {"access": {
@@ -264,9 +264,8 @@ class PrintersAppTests(unittest.TestCase):
         status, settings = self.request_json("/api/settings", session=technician)
         self.assertEqual(403, status)
         self.assertIn("Administradores", settings["error"])
-        with self.assertRaises(HTTPError) as settings_page:
-            urlopen(Request(self.base + "/settings.html", headers={"Cookie": "printers_session=" + technician}), timeout=5)
-        self.assertEqual(403, settings_page.exception.code)
+        with urlopen(Request(self.base + "/settings.html", headers={"Cookie": "printers_session=" + technician}), timeout=5) as settings_page:
+            self.assertEqual(200, settings_page.status)
         with self.assertRaises(HTTPError) as settings_section:
             urlopen(Request(self.base + "/settings_grupos.html", headers={"Cookie": "printers_session=" + technician}), timeout=5)
         self.assertEqual(403, settings_section.exception.code)

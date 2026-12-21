@@ -6,7 +6,7 @@
   form.setAttribute('aria-busy','true');
   const api=async(path,payload)=>{
     let response;
-    try{response=await fetch(path,payload?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}:{cache:'no-store'})}
+    try{response=await (window.PrintersShell?.fetch||fetch)(path,payload?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}:{cache:'no-store'})}
     catch{throw Error('Não foi possível conectar ao serviço Printers.')}
     const result=await response.json();if(!response.ok)throw Error(result.error||'Falha ao processar solicitação.');return result;
   };

@@ -14,8 +14,9 @@ from urllib.parse import quote, unquote, urlparse
 
 from . import app_auth
 from .app_config import (
-    load_settings, load_theme, read_json, theme_stylesheet, validate_settings,
-    validate_theme, write_json_atomic,
+    load_effective_theme, load_settings, load_theme, load_user_theme, read_json,
+    save_user_theme, theme_stylesheet, validate_settings, validate_theme,
+    write_json_atomic,
 )
 from .app_services import (
     available_stock, error_payload, get_catalog, get_home_payload,
@@ -35,7 +36,7 @@ DATA_DIRECTORY_ALLOWLIST = ("history/", "inventory/consumables/")
 # Únicos arquivos de web/ servidos sem sessão: a tela de login e o CSS que
 # ela carrega. setup.html continua restrito ao próprio servidor. Qualquer
 # outro asset exige sessão, seja qual for a extensão.
-PUBLIC_ASSETS = frozenset({"login.html", "app_theme.css", "icons.css", "escape.js"})
+PUBLIC_ASSETS = frozenset({"login.html", "app_theme.css", "icons.css", "escape.js", "favicon.svg"})
 
 
 def _safe_path_segments(requested):
@@ -166,8 +167,11 @@ class PrintersRequestHandler(BaseHTTPRequestHandler):
     def _authorize_request(self, mutation=False):
         session = self._session()
         request_path = self.path.split("?", 1)[0]
+        # Identidade visual é de todos os perfis (tema pessoal); o restante
+        # das Configurações continua só do Administrador.
+        theme_path = request_path in {"/settings.html", "/settings_tema.html", "/api/settings/theme"}
         settings_path = (request_path.startswith("/api/settings") or request_path == "/settings.html"
-                         or (request_path.startswith("/settings_") and request_path.endswith(".html")))
+                         or (request_path.startswith("/settings_") and request_path.endswith(".html"))) and not theme_path
         if not session:
             if self.path.startswith("/api/") or self.path.startswith("/data/"):
                 self.send_json(401, error_payload("Sua sessão terminou. Entre novamente.", kind="auth", code="session_expired"))
@@ -194,7 +198,7 @@ class PrintersRequestHandler(BaseHTTPRequestHandler):
             if not self._request_origin_matches():
                 self.send_json(403, error_payload("A origem da solicitação não foi validada.", kind="forbidden", code="forbidden"))
                 return None
-            if session["role"] not in {"technician", "admin"}:
+            if session["role"] not in {"technician", "admin"} and request_path != "/api/settings/theme":
                 self.send_json(403, error_payload("Seu perfil permite somente visualização.", kind="forbidden", code="forbidden"))
                 return None
         return session
@@ -286,7 +290,9 @@ class PrintersRequestHandler(BaseHTTPRequestHandler):
             return
         if parsed.path == "/api/theme.css":
             # O CSS público contém somente cores validadas, necessárias antes do login.
-            content = theme_stylesheet(load_theme(self.server.project_root)).encode("utf-8")
+            session = self._session()
+            username = session.get("username") if session else None
+            content = theme_stylesheet(load_effective_theme(self.server.project_root, username)).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/css; charset=utf-8")
             self.send_header("Content-Length", str(len(content)))
@@ -295,9 +301,16 @@ class PrintersRequestHandler(BaseHTTPRequestHandler):
             self.wfile.write(content)
             return
         if parsed.path == "/api/settings/theme":
-            if not self._authorize_request():
+            session = self._authorize_request()
+            if not session:
                 return
-            self.send_json(200, load_theme(self.server.project_root))
+            root = self.server.project_root
+            global_theme = load_theme(root)
+            personal_theme = load_user_theme(root, session.get("username"))
+            effective = personal_theme or global_theme
+            self.send_json(200, {**effective, "global": global_theme,
+                                 "personal": personal_theme, "role": session["role"],
+                                 "scope": "personal" if personal_theme else "global"})
             return
         if unquote(parsed.path).lstrip("/") in PUBLIC_ASSETS:
             pass
@@ -437,9 +450,30 @@ class PrintersRequestHandler(BaseHTTPRequestHandler):
                 if header_key:
                     payload["idempotencyKey"] = header_key.strip()
             if path == "/api/settings/theme":
-                theme = validate_theme(payload)
-                write_json_atomic(os.path.join(self.server.project_root, "config", "theme_config.json"), theme)
-                self.send_json(200, {"saved": True, "theme": theme})
+                scope = payload.get("scope") or ("global" if session["role"] == "admin" else "personal")
+                if scope not in {"global", "personal"}:
+                    raise ValueError("Escopo de tema inválido: use 'global' (para todos) ou 'personal' (só para mim).")
+                if scope == "global" and session["role"] != "admin":
+                    self.send_json(403, error_payload(
+                        "Somente Administradores podem alterar a identidade visual para todos. "
+                        "Você pode salvar o tema só para você.", kind="forbidden", code="forbidden"))
+                    return
+                root = self.server.project_root
+                if payload.get("clear"):
+                    if scope != "personal":
+                        raise ValueError("Só o tema pessoal pode ser limpo para voltar ao padrão global.")
+                    save_user_theme(root, session.get("username"), None)
+                    theme = load_theme(root)
+                else:
+                    theme = validate_theme(payload)
+                    if scope == "global":
+                        write_json_atomic(os.path.join(root, "config", "theme_config.json"), theme)
+                    else:
+                        save_user_theme(root, session.get("username"), theme)
+                personal_theme = load_user_theme(root, session.get("username"))
+                self.send_json(200, {"saved": True, "scope": scope, "theme": theme,
+                                     "global": load_theme(root), "personal": personal_theme,
+                                     "role": session["role"]})
             elif path == "/api/settings":
                 settings = validate_settings(payload, self.server.project_root)
                 if session["role"] != "admin":

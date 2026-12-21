@@ -3,7 +3,6 @@
 Extraído do god module printers_app: constantes, leitura/escrita JSON,
 validação de tema/settings e logging. Sem regra de rota nem de coleta.
 """
-
 import json
 import logging
 from logging.handlers import RotatingFileHandler
@@ -23,17 +22,23 @@ DEFAULT_INTERVAL_MINUTES = 60
 
 THEME_COLOR_KEYS = ("brand", "sidebar", "accent", "background", "surface", "text", "muted", "border", "success", "warning", "danger")
 THEME_EDITABLE_COLOR_KEYS = THEME_COLOR_KEYS[:-3]
-THEME_FIXED_STATUS_COLORS = {"success": "#27ae60", "warning": "#e74c3c", "danger": "#e74c3c"}
+THEME_FIXED_STATUS_COLORS = {"success": "#177245", "warning": "#9a6200", "danger": "#c0392b"}
 THEME_PRESETS = {
-    "printers": {"brand": "#0053a5", "sidebar": "#003972", "accent": "#2786c8", "background": "#f8f9fa", "surface": "#ffffff", "text": "#24364b", "muted": "#667788", "border": "#dfe7ef", "success": "#27ae60", "warning": "#e74c3c", "danger": "#e74c3c"},
-    "oceano": {"brand": "#075985", "sidebar": "#082f49", "accent": "#0891b2", "background": "#f0f9ff", "surface": "#ffffff", "text": "#163247", "muted": "#567184", "border": "#cfe4ef", "success": "#27ae60", "warning": "#e74c3c", "danger": "#e74c3c"},
-    "grafite": {"brand": "#374151", "sidebar": "#111827", "accent": "#64748b", "background": "#f3f4f6", "surface": "#ffffff", "text": "#1f2937", "muted": "#6b7280", "border": "#d1d5db", "success": "#27ae60", "warning": "#e74c3c", "danger": "#e74c3c"},
-    "floresta": {"brand": "#166534", "sidebar": "#14532d", "accent": "#16a34a", "background": "#f0fdf4", "surface": "#ffffff", "text": "#1f3b2d", "muted": "#5f7669", "border": "#d1e7d7", "success": "#27ae60", "warning": "#e74c3c", "danger": "#e74c3c"},
-    "roxo": {"brand": "#6b21a8", "sidebar": "#3b0764", "accent": "#7e22ce", "background": "#faf5ff", "surface": "#ffffff", "text": "#2e1065", "muted": "#6b5b7d", "border": "#e9d5ff", "success": "#27ae60", "warning": "#e74c3c", "danger": "#e74c3c"},
-    "amarelo": {"brand": "#8a6d00", "sidebar": "#594700", "accent": "#8a6d00", "background": "#fffdf2", "surface": "#ffffff", "text": "#3d3518", "muted": "#746c48", "border": "#eadfae", "success": "#27ae60", "warning": "#e74c3c", "danger": "#e74c3c"},
-    "laranja": {"brand": "#b93800", "sidebar": "#6f2200", "accent": "#b93800", "background": "#fff7ed", "surface": "#ffffff", "text": "#431407", "muted": "#8c5a3c", "border": "#fed7aa", "success": "#27ae60", "warning": "#e74c3c", "danger": "#e74c3c"},
+    "printers": {"brand": "#0053a5", "sidebar": "#003972", "accent": "#1767a8", "background": "#f8f9fa", "surface": "#ffffff", "text": "#24364b", "muted": "#5b6b7c", "border": "#dfe7ef", "success": "#177245", "warning": "#9a6200", "danger": "#c0392b"},
+    "oceano": {"brand": "#075985", "sidebar": "#082f49", "accent": "#0e7490", "background": "#f0f9ff", "surface": "#ffffff", "text": "#163247", "muted": "#567184", "border": "#cfe4ef", "success": "#177245", "warning": "#9a6200", "danger": "#c0392b"},
+    "grafite": {"brand": "#374151", "sidebar": "#111827", "accent": "#5b6b7c", "background": "#f3f4f6", "surface": "#ffffff", "text": "#1f2937", "muted": "#5b6b7c", "border": "#d1d5db", "success": "#177245", "warning": "#9a6200", "danger": "#c0392b"},
+    "floresta": {"brand": "#166534", "sidebar": "#14532d", "accent": "#15803d", "background": "#f0fdf4", "surface": "#ffffff", "text": "#1f3b2d", "muted": "#5f7669", "border": "#d1e7d7", "success": "#177245", "warning": "#9a6200", "danger": "#c0392b"},
+    "roxo": {"brand": "#6b21a8", "sidebar": "#3b0764", "accent": "#7e22ce", "background": "#faf5ff", "surface": "#ffffff", "text": "#2e1065", "muted": "#6b5b7d", "border": "#e9d5ff", "success": "#177245", "warning": "#9a6200", "danger": "#c0392b"},
+    "amarelo": {"brand": "#8a6d00", "sidebar": "#594700", "accent": "#8a6d00", "background": "#fffdf2", "surface": "#ffffff", "text": "#3d3518", "muted": "#746c48", "border": "#eadfae", "success": "#177245", "warning": "#9a6200", "danger": "#c0392b"},
+    "laranja": {"brand": "#b93800", "sidebar": "#6f2200", "accent": "#b93800", "background": "#fff7ed", "surface": "#ffffff", "text": "#431407", "muted": "#8c5a3c", "border": "#fed7aa", "success": "#177245", "warning": "#9a6200", "danger": "#c0392b"},
 }
-THEME_DEFAULT = {"preset": "printers", "colors": THEME_PRESETS["printers"]}
+THEME_MODES = ("system", "light", "dark")
+THEME_DEFAULT = {"preset": "printers", "mode": "system", "colors": THEME_PRESETS["printers"]}
+# Tokens do modo escuro: superfícies/texto fixos legíveis; marca, lateral e
+# destaque (clareado) continuam vindo da paleta escolhida.
+THEME_DARK_TOKENS = {"background": "#0f1720", "surface": "#16222e", "text": "#e6eef6",
+                     "muted": "#a8bdd1", "border": "#2b3d4f", "success": "#4ade80",
+                     "warning": "#fbbf24", "danger": "#f87171"}
 
 
 def app_root():
@@ -77,16 +82,91 @@ def write_json_atomic(path, value):
             os.remove(temporary)
 
 
+THEME_CONTRAST_PAIRS = (
+    ("text", "background", "Texto principal × fundo da página"),
+    ("text", "surface", "Texto principal × cartões e painéis"),
+    ("muted", "background", "Texto secundário × fundo da página"),
+    ("muted", "surface", "Texto secundário × cartões e painéis"),
+    ("accent", "background", "Destaque e ações × fundo da página"),
+    ("accent", "surface", "Destaque e ações × cartões e painéis"),
+    ("#ffffff", "brand", "Texto do cabeçalho × cabeçalho principal"),
+    ("#ffffff", "sidebar", "Texto do menu × navegação lateral"),
+    ("#ffffff", "accent", "Texto do botão principal × destaque e ações"),
+)
+THEME_MIN_CONTRAST = 4.5
+
+
+def _relative_luminance(hex_color):
+    channels = [int(hex_color[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    linear = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+    return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2]
+
+
+def contrast_ratio(foreground, background):
+    first, second = _relative_luminance(foreground), _relative_luminance(background)
+    lighter, darker = max(first, second), min(first, second)
+    return (lighter + 0.05) / (darker + 0.05)
+
+
+def _lighten(hex_color, amount=0.45):
+    channels = [int(hex_color[i:i + 2], 16) for i in (1, 3, 5)]
+    mixed = [round(c + (255 - c) * amount) for c in channels]
+    return "#" + "".join(f"{c:02x}" for c in mixed)
+
+
+def dark_palette(colors):
+    """Paleta efetiva do modo escuro a partir das cores escolhidas."""
+    palette = dict(colors)
+    palette.update(THEME_DARK_TOKENS)
+    accent = colors["accent"]
+    for amount in (0.45, 0.6, 0.75):
+        candidate = _lighten(accent, amount)
+        if contrast_ratio(candidate, palette["surface"]) >= THEME_MIN_CONTRAST:
+            accent = candidate
+            break
+    palette["accent"] = accent
+    return palette
+
+
+def theme_contrast_errors(colors, mode="system"):
+    """Pares críticos abaixo de 4,5:1 viram mensagem acionável (anti-invisível).
+
+    Modo Sistema valida claro E escuro: ilegível num dos dois já recusa.
+    """
+    errors = []
+    variants = []
+    if mode in ("light", "system"):
+        variants.append((colors, ""))
+    if mode in ("dark", "system"):
+        variants.append((dark_palette(colors), " (modo escuro)"))
+    for palette, suffix in variants:
+        for foreground, background, label in THEME_CONTRAST_PAIRS:
+            fg = foreground if foreground.startswith("#") else palette[foreground]
+            bg = background if background.startswith("#") else palette[background]
+            if suffix and foreground == "#ffffff" and background == "accent":
+                fg = THEME_DARK_TOKENS["background"]  # texto do botão no escuro
+            ratio = contrast_ratio(fg, bg)
+            if ratio < THEME_MIN_CONTRAST:
+                errors.append(
+                    f"{label}{suffix}: contraste {ratio:.2f}:1, abaixo do mínimo de "
+                    f"{THEME_MIN_CONTRAST:.1f}:1 — ajuste uma das cores para o texto não ficar invisível."
+                )
+    return errors
+
+
 def validate_theme(payload):
     if not isinstance(payload, dict):
         raise ValueError("As configurações de cores precisam ser um objeto.")
     preset = payload.get("preset")
     if not isinstance(preset, str) or preset not in {*THEME_PRESETS, "custom"}:
         raise ValueError("Selecione um modelo de cores válido.")
+    mode = payload.get("mode") or "system"
+    if mode not in THEME_MODES:
+        raise ValueError("Modo de tema inválido: use 'system', 'light' ou 'dark'.")
     if preset != "custom":
         fixed = dict(THEME_PRESETS[preset])
         fixed.update(THEME_FIXED_STATUS_COLORS)
-        return {"preset": preset, "colors": fixed}
+        return {"preset": preset, "mode": mode, "colors": fixed}
     colors = payload.get("colors")
     allowed_keys = (set(THEME_COLOR_KEYS), set(THEME_EDITABLE_COLOR_KEYS))
     if not isinstance(colors, dict) or set(colors) not in allowed_keys:
@@ -98,7 +178,10 @@ def validate_theme(payload):
             raise ValueError("Cada cor editável deve estar no formato hexadecimal #RRGGBB.")
         cleaned[key] = value.lower()
     cleaned.update(THEME_FIXED_STATUS_COLORS)
-    return {"preset": "custom", "colors": cleaned}
+    errors = theme_contrast_errors(cleaned, mode)
+    if errors:
+        raise ValueError("Tema recusado por contraste insuficiente. " + " ".join(errors))
+    return {"preset": "custom", "mode": mode, "colors": cleaned}
 
 
 def load_theme(root=None):
@@ -113,10 +196,51 @@ def load_theme(root=None):
         return THEME_DEFAULT
 
 
+def _user_themes_path(root):
+    return os.path.join(root, "config", "user_themes.json")
+
+
+def load_user_theme(root, username):
+    """Tema pessoal do usuário (local ou LDAP, pela identidade da sessão)."""
+    if not username:
+        return None
+    raw = read_json(_user_themes_path(root), {})
+    if not isinstance(raw, dict):
+        return None
+    theme = raw.get(str(username).strip().casefold())
+    if not isinstance(theme, dict):
+        return None
+    try:
+        return validate_theme(theme)
+    except ValueError:
+        # Tema salvo antigo/ilegível nunca tranca o usuário: cai no global.
+        return None
+
+
+def save_user_theme(root, username, theme):
+    """Grava (theme) ou limpa (None) o tema pessoal, preservando os demais."""
+    path = _user_themes_path(root)
+    raw = read_json(path, {})
+    themes = raw if isinstance(raw, dict) else {}
+    key = str(username).strip().casefold()
+    if theme is None:
+        themes.pop(key, None)
+    else:
+        themes[key] = validate_theme(theme)
+    write_json_atomic(path, themes)
+
+
+def load_effective_theme(root, username=None):
+    """Precedência: tema pessoal do usuário > tema global."""
+    return load_user_theme(root, username) or load_theme(root)
+
+
 def theme_stylesheet(theme):
-    palette = validate_theme(theme)["colors"]
+    validated = validate_theme(theme)
+    palette = validated["colors"]
+    mode = validated["mode"]
     variables = ":root{" + ";".join(f"--theme-{key}:{palette[key]}" for key in THEME_COLOR_KEYS) + "}"
-    return variables + """
+    css = variables + """
 body.auth-page{background:var(--theme-background)!important;color:var(--theme-text)!important}
 body.auth-page .auth-header,body.auth-page .auth-card-head{background:var(--theme-brand)!important;color:#fff!important}
 body.auth-page .auth-card{background:var(--theme-surface)!important;border-color:var(--theme-border)!important}
@@ -139,17 +263,33 @@ body:not(.auth-page) :is(.breadcrumb,.page-heading p,.section-description,.stat-
 body:not(.auth-page) a:not(.logo):not(.auth-brand):not(.sidebar-link):not(.header-nav a){color:var(--theme-accent)}
 body:not(.auth-page) :is(.btn-primary,.button-primary,#openAddPrinter,#openAddConsumable,#openManualExchange){background:var(--theme-accent)!important;border-color:var(--theme-accent)!important;color:#fff!important}
 body:not(.auth-page) :is(.btn-primary,.button-primary,#openAddPrinter,#openAddConsumable,#openManualExchange):hover{filter:brightness(.92)}
-body:not(.auth-page) :is(.settings-category-icon,.settings-card-icon){background:color-mix(in srgb,var(--theme-accent) 12%,white)!important;color:var(--theme-accent)!important}
+body:not(.auth-page) :is(.settings-category-icon,.settings-card-icon){background:color-mix(in srgb,#1767a8 12%,var(--theme-surface))!important;color:#1767a8!important}
+body:not(.auth-page) .settings-category strong{color:#1767a8!important}
 body:not(.auth-page) :is(input,select,textarea,button,.btn):focus-visible{outline-color:var(--theme-accent)!important}
 body:not(.auth-page) :is(input,select,textarea):focus{border-color:var(--theme-accent)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--theme-accent) 18%,transparent)!important}
 body.has-sidebar .sidebar-link[aria-current=page]{box-shadow:inset 2px 0 var(--theme-accent)!important}
 body:not(.auth-page) :is(.settings-category,.settings-card,.app-card,.stat-card,.filter-card,.chart-card,.data-card,.filters-section,.data-table th,.data-table td){border-color:var(--theme-border)}
-body.printer-dashboard .status-online{background:color-mix(in srgb,var(--theme-success) 16%,white)!important;color:var(--theme-success)!important}
-body.printer-dashboard .status-alerta{background:color-mix(in srgb,var(--theme-warning) 18%,white)!important;color:var(--theme-warning)!important}
-body.printer-dashboard :is(.status-error,.status-critical){background:color-mix(in srgb,var(--theme-danger) 14%,white)!important;color:var(--theme-danger)!important}
-body:not(.auth-page) .home-dashboard :is(.home-panel-count.critical,.home-row-icon.critical){background:color-mix(in srgb,var(--theme-danger) 10%,white)!important;color:var(--theme-danger)!important}
-body:not(.auth-page) .home-dashboard :is(.home-panel-count.alert,.home-row-icon.alert){background:color-mix(in srgb,var(--theme-warning) 14%,white)!important;color:var(--theme-warning)!important}
+body.printer-dashboard .status-online{background:color-mix(in srgb,var(--theme-success) 16%,var(--theme-surface))!important;color:var(--theme-success)!important}
+body.printer-dashboard .status-alerta{background:color-mix(in srgb,var(--theme-warning) 18%,var(--theme-surface))!important;color:var(--theme-warning)!important}
+body.printer-dashboard :is(.status-error,.status-critical){background:color-mix(in srgb,var(--theme-danger) 14%,var(--theme-surface))!important;color:var(--theme-danger)!important}
+body:not(.auth-page) .home-dashboard :is(.home-panel-count.critical,.home-row-icon.critical){background:color-mix(in srgb,var(--theme-danger) 10%,var(--theme-surface))!important;color:var(--theme-danger)!important}
+body:not(.auth-page) .home-dashboard :is(.home-panel-count.alert,.home-row-icon.alert){background:color-mix(in srgb,var(--theme-warning) 14%,var(--theme-surface))!important;color:var(--theme-warning)!important}
 """
+    dark = dark_palette(palette)
+    dark_vars = ":root{" + ";".join(
+        f"--theme-{key}:{dark[key]}" for key in THEME_COLOR_KEYS if key in dark) + "}"
+    dark_css = dark_vars + """
+body:not(.auth-page) :is(.settings-category-icon,.settings-card-icon){background:color-mix(in srgb,#8fc3e8 14%,var(--theme-surface))!important;color:#8fc3e8!important}
+body:not(.auth-page) .settings-category strong{color:#8fc3e8!important}
+body:not(.auth-page) :is(.btn-primary,.button-primary,#openAddPrinter,#openAddConsumable,#openManualExchange),body.auth-page :is(.auth-submit,.btn-primary){color:#0f1720!important}
+"""
+    if mode == "dark":
+        return css + dark_css
+    if mode == "system":
+        # Sistema: a media query reage à troca do aparelho sem reload; o CSS
+        # já vem resolvido no <head>, sem flash de tema errado.
+        return css + "@media (prefers-color-scheme: dark){" + dark_css + "}"
+    return css
 
 
 def settings_defaults():

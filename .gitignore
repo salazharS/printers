@@ -18,3 +18,6 @@ logs/
 *.zip
 
 .backup-pre-roadmap/
+*.bak-*
+-novo.txt
+*-novo.txt

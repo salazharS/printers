@@ -44,7 +44,7 @@
   }
   async function load(){
     status('Carregando perfis');$('saveProfile').disabled=true;
-    try{const response=await fetch('/api/printer-profiles',{cache:'no-store'});const data=await response.json();if(!response.ok)throw Error(data.error||'Não foi possível carregar perfis.');profiles=data.manufacturers;blankProfile=data.blankProfile||null;renderProfiles();$('saveProfile').disabled=false}
+    try{const response=await (window.PrintersShell?.fetch||fetch)('/api/printer-profiles',{cache:'no-store'});const data=await response.json();if(!response.ok)throw Error(data.error||'Não foi possível carregar perfis.');profiles=data.manufacturers;blankProfile=data.blankProfile||null;renderProfiles();$('saveProfile').disabled=false}
     catch(error){status('Falha ao carregar','warn');message(error.message,'error')}
   }
   $('profileSelect').addEventListener('change',event=>choose(event.target.value));
@@ -55,14 +55,14 @@
   });
   $('removeProfile').addEventListener('click',async()=>{
     if(!currentId)return;const removed=profiles.find(item=>item.id===currentId)?.name||currentId;if(!confirm(`Remover o perfil ${removed}? O servidor impedirá a remoção se houver impressoras usando-o.`))return;
-    try{const next=profiles.filter(item=>item.id!==currentId),response=await fetch('/api/settings/printer-profiles',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({schemaVersion:1,manufacturers:next})}),result=await response.json();if(!response.ok)throw Error(result.error||'Não foi possível remover o perfil.');profiles=result.manufacturers;renderProfiles();message(`Perfil ${removed} removido.`,'success')}
+    try{const next=profiles.filter(item=>item.id!==currentId),response=await (window.PrintersShell?.fetch||fetch)('/api/settings/printer-profiles',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({schemaVersion:1,manufacturers:next})}),result=await response.json();if(!response.ok)throw Error(result.error||'Não foi possível remover o perfil.');profiles=result.manufacturers;renderProfiles();message(`Perfil ${removed} removido.`,'success')}
     catch(error){message(error.message,'error')}
   });
   $('profileForm').addEventListener('submit',async event=>{
     event.preventDefault();try{
       const profile=currentProfile(),next=profiles.filter(item=>item.id!==currentId);
       if(next.some(item=>item.id===profile.id||item.name.toLocaleLowerCase('pt-BR')===profile.name.toLocaleLowerCase('pt-BR')))throw Error('Esse identificador ou nome já está em uso.');
-      next.push(profile);const response=await fetch('/api/settings/printer-profiles',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({schemaVersion:1,manufacturers:next})});const result=await response.json();if(!response.ok)throw Error(result.error||'Não foi possível salvar os perfis.');profiles=result.manufacturers;renderProfiles(profile.id);message('Perfis salvos. O perfil já está disponível no cadastro de impressoras.','success');
+      next.push(profile);const response=await (window.PrintersShell?.fetch||fetch)('/api/settings/printer-profiles',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({schemaVersion:1,manufacturers:next})});const result=await response.json();if(!response.ok)throw Error(result.error||'Não foi possível salvar os perfis.');profiles=result.manufacturers;renderProfiles(profile.id);message('Perfis salvos. O perfil já está disponível no cadastro de impressoras.','success');
     }catch(error){message(error.message,'error')}
   });
   drawFields();load();

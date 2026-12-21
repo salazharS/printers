@@ -4,7 +4,7 @@
   const api = async (path, payload) => {
     let response;
     try {
-      response = await fetch(path, payload
+      response = await (window.PrintersShell?.fetch||fetch)(path, payload
         ? {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}
         : {cache:'no-store'});
     } catch {
