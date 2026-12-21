@@ -48,7 +48,7 @@ Para desenvolvimento sem instalar o serviço, execute `python -m printers44.prin
 - `printers44/`: módulos Python do serviço, coleta, histórico, estoque e análise.
 - `printers44/authentication.py`: contas locais, autenticação LDAPS, sessões e perfis.
 - `printers44/tls_management.py`: CSR e instalação validada de certificados PEM de servidor.
-- `web/settings.html`: índice de cards para as páginas `settings_servico.html`, `settings_https.html`, `settings_ldap.html`, `settings_grupos.html` e `settings_selectors.html`. A tela de seletores administra perfis por fabricante; LDAP mantém testes separados de bind/pesquisa e login/perfil.
+- `web/settings.html`: índice de cards para as páginas `settings_servico.html`, `settings_https.html`, `settings_ldap.html`, `settings_grupos.html`, `settings_selectors.html` e `settings_tema.html`. A tela de seletores administra perfis por fabricante; LDAP mantém testes separados de bind/pesquisa e login/perfil.
 - `web/`: páginas HTML e estilos empacotados no executável.
 - `tools/`: build, instalação/remoção do serviço, especificação PyInstaller e dependências de build.
 - `config/`: inventário (`printer_data.json`), configurações locais e modelos `.example.json`.
@@ -66,6 +66,12 @@ O navegador não grava arquivos diretamente: as alterações passam pelo serviç
 Contas locais autenticam somente no servidor; contas de diretório aceitam LDAP simples (`ldap://...:389`) ou LDAPS (`ldaps://...:636`). LDAP simples não criptografa credenciais; prefira LDAPS com validação do nome e certificado do controlador, usando a confiança do sistema ou uma CA PEM configurada. Opcionalmente, uma conta de serviço pesquisa a pessoa por Base DN, filtro LDAP e consulta de autenticação; a senha pessoal é validada depois por bind no DN encontrado. A senha de serviço é protegida pelo DPAPI do Windows sob a conta do serviço e nunca aparece na resposta da API; a senha pessoal não é armazenada. As listas locais de membros associam UPN ou sAMAccountName a Visualização, Técnico ou Administrador; não consultam grupos `memberOf`. Se qualquer lista tiver usuários, somente contas listadas podem entrar; o perfil padrão só é usado quando as três listas estão vazias. Administrador exige associação explícita e somente Administradores alteram essa lista. A configuração separa teste de bind/pesquisa e teste de login/perfil.
 
 Sessões ficam em memória, expiram após 2 horas sem atividade ou 24 horas e usam cookie HttpOnly/SameSite; com HTTPS, o cookie usa `__Host-` e Secure. O perfil de sessões LDAP é revalidado pelas listas atuais em cada requisição protegida; remover uma conta de todas as listas invalida a sessão na próxima navegação/chamada. Alterações exigem origem idêntica e o perfil Visualização não pode gravar. Temporariamente, login por outro computador também funciona via HTTP para facilitar a implantação; esse tráfego não criptografa senha ou sessão. Para habilitar HTTPS, em Configurações gere uma CSR, envie-a à CA da organização e cole a cadeia assinada; o serviço mantém a chave privada e valida correspondência, SAN, finalidade de servidor TLS e prazo. A raiz da CA ainda precisa estar confiável nos clientes. Restrinja por ACL NTFS a chave privada e `config/local_users.json`; este arquivo guarda apenas hashes PBKDF2 e salts, nunca senhas em texto. Não existe sincronização em massa nem provisionamento de contas do diretório nesta versão; a autenticação e o mapeamento de perfil ocorrem no login.
+
+## Identidade visual
+
+Em **Configurações → Identidade visual**, um Administrador pode selecionar os modelos Printers (azul institucional), Oceano, Grafite e Floresta, ou ajustar individualmente cabeçalho, navegação lateral, destaque, fundo, cartões, texto, texto secundário, bordas e cores semânticas de sucesso, atenção e erro. Ao editar qualquer campo de cor, o modelo passa a Personalizado. A prévia ajuda a conferir a paleta antes de salvar.
+
+O tema é gravado localmente em `config/theme_config.json`, não contém credenciais e é aplicado aos painéis para todos os usuários autenticados. Os estados operacionais e as regras de alerta não são alterados pela identidade visual. O CSS do tema é entregue pelo próprio serviço; a configuração e a gravação permanecem protegidas por sessão, validação de origem e permissão de Administrador.
 
 ## Página inicial
 

@@ -24,7 +24,7 @@
     'home.html', 'printer_dashboard.html', 'printer_add.html', 'consumable_add.html',
     'consumables_dashboard.html', 'consumables_report.html', 'toner_dashboard.html',
     'trocas_dashboard.html', 'exchange_add.html', 'eco_dashboard.html', 'settings.html', 'settings_servico.html',
-    'settings_https.html', 'settings_ldap.html', 'settings_grupos.html',
+    'settings_https.html', 'settings_ldap.html', 'settings_grupos.html', 'settings_tema.html',
   ]);
   let userRole = '';
   let pageController = new AbortController();
@@ -201,6 +201,8 @@
         setTimeout(resolve, 2500);
       });
     }
+    const themeStylesheet = document.querySelector('link[data-printers-theme]');
+    if (themeStylesheet) document.head.append(themeStylesheet);
   };
 
   const executePageScripts = async (nextDocument, pageUrl, controller) => {

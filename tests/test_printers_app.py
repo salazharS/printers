@@ -70,13 +70,14 @@ class PrintersAppTests(unittest.TestCase):
             dashboard = response.read()
             self.assertIn(b"/api/catalog", dashboard)
             self.assertNotIn(b"printer_data.json", dashboard)
-        for page in ("home.html", "printer_dashboard.html", "consumables_dashboard.html", "toner_dashboard.html", "trocas_dashboard.html", "settings.html", "settings_servico.html", "settings_https.html", "settings_ldap.html", "settings_grupos.html", "settings_selectors.html"):
+        for page in ("home.html", "printer_dashboard.html", "consumables_dashboard.html", "toner_dashboard.html", "trocas_dashboard.html", "settings.html", "settings_servico.html", "settings_https.html", "settings_ldap.html", "settings_grupos.html", "settings_selectors.html", "settings_tema.html"):
             with self.open_path("/" + page) as response:
                 html = response.read()
                 self.assertNotIn(b"Atualizar", html)
                 self.assertNotIn(b"refreshBtn", html)
                 self.assertIn(b'<script src="auth_ui.js"', html)
                 self.assertIn(b'<script src="auth_ui.js"></script></head>', html)
+                self.assertIn(b'/api/theme.css', html)
                 if page == "trocas_dashboard.html":
                     self.assertIn(b"Trocas", html)
                 if page == "settings.html":
@@ -85,7 +86,9 @@ class PrintersAppTests(unittest.TestCase):
                     self.assertNotIn(b"Recarregar", html)
                 if page.startswith("settings_"):
                     self.assertIn(b'href="settings.html"', html)
-                    if page != "settings_selectors.html":
+                    if page == "settings_tema.html":
+                        self.assertIn(b'id="themeForm"', html)
+                    elif page != "settings_selectors.html":
                         self.assertIn(b'id="settingsForm"', html)
                     else:
                         self.assertIn(b'id="profileForm"', html)
@@ -96,6 +99,8 @@ class PrintersAppTests(unittest.TestCase):
                     self.assertIn(b'>Autentica\xc3\xa7\xc3\xa3o e escopo</h3>', html)
                     self.assertIn(b'>Mapeamento</h3>', html)
                     self.assertIn(b'>Sincroniza\xc3\xa7\xc3\xa3o/padr\xc3\xb5es</h3>', html)
+                if page == "settings.html":
+                    self.assertIn(b'href="settings_tema.html"', html)
         with self.open_path("/settings_dashboard.html") as response:
             self.assertTrue(response.geturl().endswith("/settings.html"))
         with self.open_path("/auth_ui.js") as response:
@@ -136,6 +141,34 @@ class PrintersAppTests(unittest.TestCase):
             self.assertIn(b"loadPrinterData();", dashboard)
             self.assertIn(b"defer src=\"https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js", dashboard)
 
+    def test_theme_presets_custom_colors_and_admin_persistence(self):
+        with self.assertRaises(HTTPError) as anonymous_theme:
+            urlopen(self.base + "/api/theme.css")
+        self.assertEqual(401, anonymous_theme.exception.code)
+        with self.open_path("/api/settings/theme") as response:
+            theme = json.loads(response.read().decode("utf-8"))
+        self.assertEqual("printers", theme["preset"])
+
+        status, saved = self.request_json("/api/settings/theme", {"preset": "oceano"})
+        self.assertEqual(200, status)
+        self.assertEqual("oceano", saved["theme"]["preset"])
+        self.assertTrue((self.root / "config" / "theme_config.json").is_file())
+        with self.open_path("/api/theme.css") as response:
+            stylesheet = response.read().decode("utf-8")
+        self.assertIn("--theme-brand:#075985", stylesheet)
+        self.assertIn("--theme-sidebar:#082f49", stylesheet)
+
+        custom = {"preset": "custom", "colors": dict(saved["theme"]["colors"])}
+        custom["colors"]["brand"] = "#12aBcD"
+        status, saved = self.request_json("/api/settings/theme", custom)
+        self.assertEqual(200, status)
+        self.assertEqual("#12abcd", saved["theme"]["colors"]["brand"])
+        invalid = {"preset": "custom", "colors": dict(saved["theme"]["colors"])}
+        invalid["colors"]["brand"] = "red"
+        status, invalid = self.request_json("/api/settings/theme", invalid)
+        self.assertEqual(400, status)
+        self.assertIn("hexadecimal", invalid["error"])
+
     def test_viewer_session_can_read_but_cannot_mutate_or_read_settings(self):
         status, _ = self.request_json("/api/settings", {"access": {
             "ldapEnabled": True, "ldapsUrl": "ldap://directory.example.test:389",
@@ -158,12 +191,20 @@ class PrintersAppTests(unittest.TestCase):
         status, result = self.request_json("/api/settings", session=viewer)
         self.assertEqual(403, status)
         self.assertIn("Administradores", result["error"])
+        status, result = self.request_json("/api/settings/theme", {"preset": "grafite"}, session=viewer)
+        self.assertEqual(403, status)
+        self.assertIn("Administradores", result["error"])
+        with urlopen(Request(self.base + "/api/theme.css", headers={"Cookie": "printers_session=" + viewer})) as theme_css:
+            self.assertIn(b"--theme-brand:", theme_css.read())
         with self.assertRaises(HTTPError) as settings_page:
             urlopen(Request(self.base + "/settings.html", headers={"Cookie": "printers_session=" + viewer}))
         self.assertEqual(403, settings_page.exception.code)
         with self.assertRaises(HTTPError) as ldap_page:
             urlopen(Request(self.base + "/settings_ldap.html", headers={"Cookie": "printers_session=" + viewer}))
         self.assertEqual(403, ldap_page.exception.code)
+        with self.assertRaises(HTTPError) as theme_page:
+            urlopen(Request(self.base + "/settings_tema.html", headers={"Cookie": "printers_session=" + viewer}))
+        self.assertEqual(403, theme_page.exception.code)
 
     def test_technician_cannot_open_or_change_settings(self):
         status, _ = self.request_json("/api/settings", {"access": {

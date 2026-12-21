@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Identidade visual · Configurações · Printers</title>
+  <link rel="stylesheet" href="app_theme.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <style>
+    .theme-layout{display:grid;gap:1rem;min-width:0}
+    .theme-card{padding:1.25rem;border:1px solid #e0e7ef;border-radius:12px;background:#fff;box-shadow:0 3px 12px rgba(31,59,87,.05)}
+    .theme-card h2{margin:0 0 .35rem;color:#24364b;font-size:1.08rem}
+    .theme-card p{margin:.25rem 0 1rem;color:#667788;font-size:.9rem}
+    .theme-preset-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(220px,.7fr);gap:1rem;align-items:end}
+    .theme-preset-row label,.theme-color-field label{display:grid;gap:.4rem;color:#45596f;font-weight:600}
+    .theme-preset-row select{width:100%;height:44px;padding:.55rem .75rem;border:1px solid #d4dfeb;border-radius:7px;background:#fff;color:#24364b;font:inherit}
+    .theme-color-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.8rem}
+    .theme-color-field{display:grid;grid-template-columns:minmax(0,1fr) 54px;gap:.65rem;align-items:center;padding:.7rem .8rem;border:1px solid #e4eaf0;border-radius:8px;background:#fbfcfd}
+    .theme-color-field small{display:block;color:#728195;font-size:.79rem;font-weight:400}
+    .theme-color-field input[type=color]{width:52px;height:42px;padding:3px;border:1px solid #d4dfeb;border-radius:7px;background:#fff;cursor:pointer}
+    .theme-preview{overflow:hidden;padding:0}
+    .theme-preview-bar{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.85rem 1rem;background:var(--preview-brand);color:#fff;font-weight:700}
+    .theme-preview-body{display:grid;grid-template-columns:64px 1fr;min-height:145px;background:var(--preview-background)}
+    .theme-preview-side{padding:.7rem .45rem;background:var(--preview-sidebar);color:#fff;text-align:center}
+    .theme-preview-content{padding:1rem;color:var(--preview-text)}
+    .theme-preview-card{padding:.8rem 1rem;border:1px solid var(--preview-border);border-radius:9px;background:var(--preview-surface)}
+    .theme-preview-card p{margin:.2rem 0 .8rem;color:var(--preview-muted)}
+    .theme-preview-button{display:inline-flex;padding:.45rem .75rem;border-radius:6px;background:var(--preview-accent);color:#fff;font-size:.86rem;font-weight:600}
+    .theme-status{min-height:1.4rem;margin:0 auto 0 0;color:#52667b;font-size:.88rem}
+    .theme-status.is-error{color:#b42318}.theme-status.is-success{color:#087443}
+    @media(max-width:650px){.theme-preset-row,.theme-color-grid{grid-template-columns:1fr}.theme-card{padding:1rem}.settings-actions{align-items:stretch;flex-direction:column}.settings-actions .btn{width:100%}}
+  </style>
+</head>
+<body>
+  <header class="header"><div class="header-content">
+    <a class="logo" href="home.html"><i aria-hidden="true" class="fas fa-print"></i> Printers</a>
+    <div class="header-actions"><nav aria-label="Navegação principal" class="header-nav"><a href="home.html">Início</a><a href="printer_dashboard.html">Impressoras</a><a href="consumables_dashboard.html">Relatórios</a><a href="toner_dashboard.html">Consumíveis</a><a href="trocas_dashboard.html">Trocas</a><a href="eco_dashboard.html">ECO</a><a aria-current="page" href="settings.html">Configurações</a></nav></div>
+  </div></header>
+  <main class="main-content">
+    <nav class="breadcrumb" aria-label="Você está em"><a href="home.html"><i class="fas fa-home" aria-hidden="true"></i> Início</a><i class="fas fa-chevron-right" aria-hidden="true"></i><a href="settings.html">Configurações</a><i class="fas fa-chevron-right" aria-hidden="true"></i><span>Identidade visual</span></nav>
+    <header class="page-heading"><div><h1>Identidade visual</h1><p>Personalize as cores compartilhadas dos painéis e da navegação.</p></div></header>
+    <div class="settings-detail-toolbar"><a class="btn" href="settings.html"><i class="fas fa-arrow-left" aria-hidden="true"></i> Todas as configurações</a><span class="settings-status" id="themeLoadStatus" role="status">Carregando cores…</span></div>
+    <form class="theme-layout" id="themeForm">
+      <section class="theme-card" aria-labelledby="presetTitle">
+        <h2 id="presetTitle">Modelo de base</h2>
+        <p>Escolha uma paleta pronta como ponto de partida. Ao alterar uma cor individual, o modelo passa para Personalizado.</p>
+        <div class="theme-preset-row"><label for="themePreset">Paleta<select id="themePreset" name="preset" disabled><option value="printers">Printers — azul institucional</option><option value="oceano">Oceano — azul e ciano</option><option value="grafite">Grafite — neutro</option><option value="floresta">Floresta — verde</option><option value="custom">Personalizado</option></select></label>
+          <div class="theme-preview" id="themePreview" aria-label="Prévia da paleta selecionada"><div class="theme-preview-bar"><span>Printers</span><span>Identidade visual</span></div><div class="theme-preview-body"><div class="theme-preview-side"><i class="fas fa-bars" aria-hidden="true"></i></div><div class="theme-preview-content"><div class="theme-preview-card"><strong>Painel de exemplo</strong><p>Prévia das superfícies, texto e destaque.</p><span class="theme-preview-button">Ação principal</span></div></div></div></div>
+        </div>
+      </section>
+      <section class="theme-card" aria-labelledby="colorsTitle"><h2 id="colorsTitle">Ajustar cor por cor</h2><p>Use os seletores para definir cada cor; todos os valores são salvos no servidor e aplicados aos usuários autenticados.</p><div class="theme-color-grid" id="themeColors">
+        <div class="theme-color-field"><label for="colorBrand">Cabeçalho principal<small>Barra superior e marca</small></label><input id="colorBrand" type="color" data-color="brand" aria-label="Cor do cabeçalho principal"></div>
+        <div class="theme-color-field"><label for="colorSidebar">Navegação lateral<small>Fundo do menu lateral</small></label><input id="colorSidebar" type="color" data-color="sidebar" aria-label="Cor da navegação lateral"></div>
+        <div class="theme-color-field"><label for="colorAccent">Destaque e ações<small>Botões principais, links e foco</small></label><input id="colorAccent" type="color" data-color="accent" aria-label="Cor de destaque e ações"></div>
+        <div class="theme-color-field"><label for="colorBackground">Fundo da página<small>Área geral ao redor dos cartões</small></label><input id="colorBackground" type="color" data-color="background" aria-label="Cor do fundo da página"></div>
+        <div class="theme-color-field"><label for="colorSurface">Cartões e painéis<small>Superfícies de conteúdo</small></label><input id="colorSurface" type="color" data-color="surface" aria-label="Cor dos cartões e painéis"></div>
+        <div class="theme-color-field"><label for="colorText">Texto principal<small>Títulos e conteúdo</small></label><input id="colorText" type="color" data-color="text" aria-label="Cor do texto principal"></div>
+        <div class="theme-color-field"><label for="colorMuted">Texto secundário<small>Descrições e informações auxiliares</small></label><input id="colorMuted" type="color" data-color="muted" aria-label="Cor do texto secundário"></div>
+        <div class="theme-color-field"><label for="colorBorder">Bordas e divisórias<small>Contornos dos componentes</small></label><input id="colorBorder" type="color" data-color="border" aria-label="Cor de bordas e divisórias"></div>
+        <div class="theme-color-field"><label for="colorSuccess">Estado de sucesso<small>Referência de cor para sucesso</small></label><input id="colorSuccess" type="color" data-color="success" aria-label="Cor de sucesso"></div>
+        <div class="theme-color-field"><label for="colorWarning">Estado de atenção<small>Referência de cor para atenção</small></label><input id="colorWarning" type="color" data-color="warning" aria-label="Cor de atenção"></div>
+        <div class="theme-color-field"><label for="colorDanger">Estado de erro<small>Referência de cor para erro</small></label><input id="colorDanger" type="color" data-color="danger" aria-label="Cor de erro"></div>
+      </div><p class="settings-help">As cores semânticas de status permanecem independentes da marca: o tema não muda regras de alerta, criticidade ou disponibilidade dos equipamentos.</p></section>
+      <div class="settings-actions"><p class="theme-status" id="themeFeedback" role="status" aria-live="polite"></p><button class="btn btn-primary" id="saveTheme" type="submit" disabled><i aria-hidden="true" class="fas fa-floppy-disk"></i> Salvar identidade visual</button></div>
+    </form>
+  </main>
+  <footer><div style="color:grey;opacity:.2;font-size:12px;text-align:center;margin:2rem 0 1.2rem"><p>Made by Felps</p></div></footer>
+  <script src="settings_theme.js" defer></script>
+</body>
+</html>

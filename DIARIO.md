@@ -674,3 +674,8 @@ Ao alterar o consumível monitorado, `updateOptions()` reconstruía o próprio s
 Implementados contenção, foco inicial, Escape e retorno do foco em diálogos, incluindo o editor de colunas; controles de status e seleção receberam semântica e nomes acessíveis. Relatórios oferecem tabelas com os valores filtrados, inclusive valores reais do radar comparativo; períodos ECO/Relatórios sincronizam `aria-pressed`, indicadores rotativos deixaram de anunciar repetições automáticas e os formulários expõem carregamento/processamento.
 
 Validação: `git diff --check` sem erros de whitespace. A suíte Python não iniciou por “Acesso negado”; o build foi bloqueado pela política local de execução do PowerShell; não foi possível iniciar o servidor HTTP local nem inspecionar visualmente por falta de navegador conectado. Nenhuma coleta foi executada e o serviço/executável ativo não foi alterado.
+
+## 2026-12-21 — Identidade visual global
+- Adicionada a tela administrativa **Configurações → Identidade visual**, com quatro modelos (Printers, Oceano, Grafite e Floresta), prévia e edição individual de onze cores.
+- O tema é persistido atomicamente em `config/theme_config.json`; as cores são validadas no servidor e uma folha CSS dinâmica autenticada aplica a paleta aos elementos compartilhados em todas as páginas. Usuários autenticados recebem o tema, mas somente Administradores podem abrir a configuração ou salvar alterações.
+- Atualizados o índice de configurações, navegação SPA, pacote PyInstaller, README e testes de autorização, validação, persistência e CSS. Estados/regras operacionais permanecem sem alteração.

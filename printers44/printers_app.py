@@ -22,6 +22,15 @@ PORT = 8964
 HOST = "0.0.0.0"
 DEFAULT_INTERVAL_MINUTES = 60
 
+THEME_COLOR_KEYS = ("brand", "sidebar", "accent", "background", "surface", "text", "muted", "border", "success", "warning", "danger")
+THEME_PRESETS = {
+    "printers": {"brand": "#0053a5", "sidebar": "#003972", "accent": "#2786c8", "background": "#f8f9fa", "surface": "#ffffff", "text": "#24364b", "muted": "#667788", "border": "#dfe7ef", "success": "#16845b", "warning": "#b7791f", "danger": "#c43d3d"},
+    "oceano": {"brand": "#075985", "sidebar": "#082f49", "accent": "#0891b2", "background": "#f0f9ff", "surface": "#ffffff", "text": "#163247", "muted": "#567184", "border": "#cfe4ef", "success": "#15803d", "warning": "#b45309", "danger": "#be123c"},
+    "grafite": {"brand": "#374151", "sidebar": "#111827", "accent": "#64748b", "background": "#f3f4f6", "surface": "#ffffff", "text": "#1f2937", "muted": "#6b7280", "border": "#d1d5db", "success": "#15803d", "warning": "#a16207", "danger": "#b91c1c"},
+    "floresta": {"brand": "#166534", "sidebar": "#14532d", "accent": "#16a34a", "background": "#f0fdf4", "surface": "#ffffff", "text": "#1f3b2d", "muted": "#5f7669", "border": "#d1e7d7", "success": "#15803d", "warning": "#a16207", "danger": "#b91c1c"},
+}
+THEME_DEFAULT = {"preset": "printers", "colors": THEME_PRESETS["printers"]}
+
 
 def app_root():
     return os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -54,6 +63,62 @@ def write_json_atomic(path, value):
     finally:
         if os.path.exists(temporary):
             os.remove(temporary)
+
+
+def validate_theme(payload):
+    if not isinstance(payload, dict):
+        raise ValueError("As configurações de cores precisam ser um objeto.")
+    preset = payload.get("preset")
+    if not isinstance(preset, str) or preset not in {*THEME_PRESETS, "custom"}:
+        raise ValueError("Selecione um modelo de cores válido.")
+    if preset != "custom":
+        return {"preset": preset, "colors": dict(THEME_PRESETS[preset])}
+    colors = payload.get("colors")
+    if not isinstance(colors, dict) or set(colors) != set(THEME_COLOR_KEYS):
+        raise ValueError("Informe todas as cores do tema.")
+    cleaned = {}
+    for key in THEME_COLOR_KEYS:
+        value = colors.get(key)
+        if not isinstance(value, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
+            raise ValueError("Cada cor deve estar no formato hexadecimal #RRGGBB.")
+        cleaned[key] = value.lower()
+    return {"preset": "custom", "colors": cleaned}
+
+
+def load_theme(root=None):
+    root = root or app_root()
+    raw = read_json(os.path.join(root, "config", "theme_config.json"), THEME_DEFAULT)
+    try:
+        return validate_theme(raw)
+    except ValueError:
+        return THEME_DEFAULT
+
+
+def theme_stylesheet(theme):
+    palette = validate_theme(theme)["colors"]
+    variables = ":root{" + ";".join(f"--theme-{key}:{palette[key]}" for key in THEME_COLOR_KEYS) + "}"
+    return variables + """
+body:not(.auth-page),body.printer-dashboard{background:var(--theme-background)!important;color:var(--theme-text)!important}
+body:not(.auth-page) :is(.header,.app-header),body.printer-dashboard .header,body.has-sidebar .header{background:var(--theme-brand)!important}
+html.printers-shell-pending body::before,.app-sidebar{background:var(--theme-sidebar)!important}
+:root{--sidebar-bg:var(--theme-sidebar);--sidebar-hover:var(--theme-accent);--app-header-bg:var(--theme-brand)}
+body:not(.auth-page) :is(.app-card,.stat-card,.filter-card,.chart-card,.data-card,.filters-section,.settings-card,.settings-category,.expansion-section,.expansion-consumable,.modal-content){background-color:var(--theme-surface)!important;border-color:var(--theme-border)!important}
+body:not(.auth-page) :is(.page-heading h1,.section-title,.app-card h2,.stat-value,.expansion-heading h3,.settings-card h2){color:var(--theme-text)!important}
+body:not(.auth-page) :is(.breadcrumb,.page-heading p,.section-description,.stat-title,.settings-help,.settings-category-copy span){color:var(--theme-muted)!important}
+body:not(.auth-page) a:not(.logo):not(.auth-brand):not(.sidebar-link):not(.header-nav a){color:var(--theme-accent)}
+body:not(.auth-page) :is(.btn-primary,.button-primary,#openAddPrinter,#openAddConsumable,#openManualExchange){background:var(--theme-accent)!important;border-color:var(--theme-accent)!important;color:#fff!important}
+body:not(.auth-page) :is(.btn-primary,.button-primary,#openAddPrinter,#openAddConsumable,#openManualExchange):hover{filter:brightness(.92)}
+body:not(.auth-page) :is(.settings-category-icon,.settings-card-icon){background:color-mix(in srgb,var(--theme-accent) 12%,white)!important;color:var(--theme-accent)!important}
+body:not(.auth-page) :is(input,select,textarea,button,.btn):focus-visible{outline-color:var(--theme-accent)!important}
+body:not(.auth-page) :is(input,select,textarea):focus{border-color:var(--theme-accent)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--theme-accent) 18%,transparent)!important}
+body.has-sidebar .sidebar-link[aria-current=page]{box-shadow:inset 2px 0 var(--theme-accent)!important}
+body:not(.auth-page) :is(.settings-category,.settings-card,.app-card,.stat-card,.filter-card,.chart-card,.data-card,.filters-section,.data-table th,.data-table td){border-color:var(--theme-border)}
+body.printer-dashboard .status-online{background:color-mix(in srgb,var(--theme-success) 16%,white)!important;color:var(--theme-success)!important}
+body.printer-dashboard .status-alerta{background:color-mix(in srgb,var(--theme-warning) 18%,white)!important;color:var(--theme-warning)!important}
+body.printer-dashboard :is(.status-error,.status-critical){background:color-mix(in srgb,var(--theme-danger) 14%,white)!important;color:var(--theme-danger)!important}
+body:not(.auth-page) .home-dashboard :is(.home-panel-count.critical,.home-row-icon.critical){background:color-mix(in srgb,var(--theme-danger) 10%,white)!important;color:var(--theme-danger)!important}
+body:not(.auth-page) .home-dashboard :is(.home-panel-count.alert,.home-row-icon.alert){background:color-mix(in srgb,var(--theme-warning) 14%,white)!important;color:var(--theme-warning)!important}
+"""
 
 
 def settings_defaults():
@@ -700,6 +765,22 @@ class PrintersRequestHandler(BaseHTTPRequestHandler):
                                  "isLocal": self._client_uses_local_origin(),
                                  "secureRemoteRequired": False})
             return
+        if parsed.path == "/api/theme.css":
+            if not self._authorize_request():
+                return
+            content = theme_stylesheet(load_theme(self.server.project_root)).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/css; charset=utf-8")
+            self.send_header("Content-Length", str(len(content)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(content)
+            return
+        if parsed.path == "/api/settings/theme":
+            if not self._authorize_request():
+                return
+            self.send_json(200, load_theme(self.server.project_root))
+            return
         if parsed.path == "/login.html":
             pass
         elif parsed.path == "/setup.html":
@@ -777,7 +858,8 @@ class PrintersRequestHandler(BaseHTTPRequestHandler):
         if requested.lower().endswith(".html") and requested.lower() not in {"login.html", "setup.html"}:
             loader = b'<script src="auth_ui.js"></script>'
             if b"</head>" in content and b"auth_ui.js" not in content:
-                content = content.replace(b"</head>", loader + b"</head>", 1)
+                theme_link = b'<link rel="stylesheet" href="/api/theme.css" data-printers-theme="true">'
+                content = content.replace(b"</head>", theme_link + loader + b"</head>", 1)
         content_type = mimetypes.guess_type(str(target))[0] or "application/octet-stream"
         if content_type.startswith("text/") or content_type in ("application/javascript", "application/json"):
             content_type += "; charset=utf-8"
@@ -798,7 +880,11 @@ class PrintersRequestHandler(BaseHTTPRequestHandler):
         try:
             maximum = 1_000_000 if path == "/api/settings/printer-profiles" else (16_384 if path.startswith("/api/settings/") else 1_000_000)
             payload = self._read_json_payload(maximum)
-            if path == "/api/settings":
+            if path == "/api/settings/theme":
+                theme = validate_theme(payload)
+                write_json_atomic(os.path.join(self.server.project_root, "config", "theme_config.json"), theme)
+                self.send_json(200, {"saved": True, "theme": theme})
+            elif path == "/api/settings":
                 settings = validate_settings(payload, self.server.project_root)
                 if session["role"] != "admin":
                     settings["access"]["adminMembers"] = load_settings(self.server.project_root)["access"].get("adminMembers", [])
