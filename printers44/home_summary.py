@@ -9,7 +9,9 @@ import tempfile
 from datetime import date, datetime
 from pathlib import Path
 
-from .toner_analyzer import is_toner
+from .consumable_catalog import is_toner
+from .operational_state import level_tone, operational_state
+from .policy import load_policy, policy_payload
 
 
 def _read_json(path: Path, fallback):
@@ -32,8 +34,8 @@ def _parse_datetime(value):
         return None
 
 
-def daily_page_total(observations, today=None):
-    """Return a verified same-day counter delta, or None when it is unknown."""
+def _daily_page_result(observations, today=None):
+    """Sum valid consecutive counter deltas ending today, as in the reports."""
     today = today or datetime.now().astimezone().date()
     points_by_time = {}
     for observation in observations:
@@ -41,22 +43,57 @@ def daily_page_total(observations, today=None):
         counter = observation.get("pageCounter")
         if collected_at is None or counter is None:
             continue
-        if collected_at.astimezone().date() != today:
-            continue
         try:
             number = int(counter)
         except (TypeError, ValueError):
             continue
-        points_by_time.setdefault(collected_at.timestamp(), set()).add(number)
+        moment = collected_at.astimezone()
+        point = points_by_time.setdefault(collected_at.timestamp(), {"moment": moment, "counters": set()})
+        point["counters"].add(number)
 
-    if len(points_by_time) < 2 or any(len(values) != 1 for values in points_by_time.values()):
+    points = sorted(points_by_time.items())
+    today_indexes = [index for index, (_, point) in enumerate(points) if point["moment"].date() == today]
+    if not today_indexes:
         return None
-    points = [(timestamp, next(iter(values))) for timestamp, values in points_by_time.items()]
-    points.sort()
-    counters = [counter for _, counter in points]
-    if any(after < before for before, after in zip(counters, counters[1:])):
+    first_today = today_indexes[0]
+    relevant_indexes = set(today_indexes)
+    if first_today:
+        relevant_indexes.add(first_today - 1)
+    if any(len(points[index][1]["counters"]) != 1 for index in relevant_indexes):
         return None
-    return counters[-1] - counters[0]
+
+    total = 0
+    valid_intervals = 0
+    baseline_at = measured_at = None
+    for index in today_indexes:
+        if index == 0:
+            continue
+        previous_time, previous = points[index - 1]
+        measured_time, measured = points[index]
+        previous_counter = next(iter(previous["counters"]))
+        current_counter = next(iter(measured["counters"]))
+        delta = current_counter - previous_counter
+        if delta < 0:
+            continue
+        total += delta
+        valid_intervals += 1
+        if baseline_at is None:
+            baseline_at = previous["moment"]
+        measured_at = measured["moment"]
+
+    if not valid_intervals:
+        return None
+    return {
+        "pages": total,
+        "baselineAt": baseline_at.isoformat(timespec="seconds"),
+        "measuredAt": measured_at.isoformat(timespec="seconds"),
+    }
+
+
+def daily_page_total(observations, today=None):
+    """Return today's valid report-style counter total, or None when unknown."""
+    result = _daily_page_result(observations, today)
+    return result["pages"] if result else None
 
 
 def page_delta_since_previous_reading(observations, today=None):
@@ -214,7 +251,8 @@ def _snapshot_consumables(snapshot):
         items.extend(normalized)
     if not any(re.search(r"toner|cartucho", item["name"], re.IGNORECASE) for item in items):
         for item in snapshot.get("toners", []):
-            items.append({"name": f"Toner {item.get('name') or ''}".strip(), "percentage": _number(item.get("level"))})
+            items.append({"name": f"Toner {item.get('name') or ''}".strip(), "percentage": _number(item.get("level")),
+                          **({"type": item["type"]} if item.get("type") else {})})
     return [item for item in items if item["percentage"] is not None]
 
 
@@ -234,36 +272,45 @@ def _item_percentage(item):
     return _number(match.group(1).replace(",", ".")) if match else None
 
 
-def _printer_dashboard_state(printer, snapshot):
-    """Mirror the printer dashboard's persisted error/alert categories."""
+def _normal_pattern_for(printer, snapshot, root=None):
+    """Estados normais do perfil da impressora (dado), se houver."""
+    profile_id = str((snapshot or {}).get("manufacturer") or (printer or {}).get("manufacturer") or "")
+    if not profile_id or root is None:
+        return None
+    try:
+        from .printer_profiles import get_profile, profile_path
+        if not (Path(root) / "config" / "printer_selectors.json").is_file():
+            return None
+        profile = get_profile(profile_id, root)
+    except Exception:
+        return None
+    if not profile:
+        return None
+    return ((profile.get("selectors") or {}).get("home") or {}).get("normalMonitorStatusPattern")
+
+
+def _printer_dashboard_state(printer, snapshot, policy=None, root=None):
+    """Estado operacional único (backend); snapshot novo já traz o campo."""
     if not isinstance(snapshot, dict):
         return None, ""
+    stored = snapshot.get("operationalState")
     status = str(snapshot.get("status") or "").strip().casefold()
-    supplies = _snapshot_consumables(snapshot)
-    empty = [item for item in supplies if item["percentage"] <= 0]
-    if status in {"error", "offline"} or empty:
-        reasons = []
-        if status == "offline":
-            reasons.append("Sem resposta na última coleta")
-        elif status == "error":
-            reasons.append("Falha na última coleta")
-        reasons.extend(f"{item['name']} esgotado" for item in empty)
-        return "critical", " · ".join(reasons) or "Falha operacional"
-
-    monitor = " ".join(str(snapshot.get("monitorStatus") or "").split()).casefold()
-    normal_monitor_states = {"em espera", "imprimindo", "pronta", "sleep"}
-    monitor_alert = bool(monitor and monitor not in normal_monitor_states)
-    low = [item for item in supplies if 0 < item["percentage"] <= 10]
-    if status == "alerta" or monitor_alert or low:
-        reasons = []
-        if monitor_alert:
-            reasons.append(f"Equipamento: {str(snapshot.get('monitorStatus')).strip()}")
-        reasons.extend(f"{item['name']} em {item['percentage']:g}%" for item in low)
-        return "alert", " · ".join(reasons) or "Alerta do equipamento"
+    if isinstance(stored, dict) and stored.get("kind") and status not in {"error", "offline"}:
+        kind = stored["kind"]
+        if kind == "operating":
+            return None, ""
+        if kind in {"alert", "critical"}:
+            return kind, str(stored.get("detail") or "")
+    state = operational_state(snapshot, _snapshot_consumables(snapshot), policy,
+                              _normal_pattern_for(printer, snapshot, root))
+    if state["kind"] == "operating":
+        return None, ""
+    if state["kind"] in {"alert", "critical"}:
+        return state["kind"], state["detail"]
     return None, ""
 
 
-def _lowest_consumables(root: Path, printers):
+def _lowest_consumables(root: Path, printers, policy=None):
     entries=[]; toner_levels=[]; fresh_count=consumable_count=purchase_count=critical_count=0; critical_items=[]
     for printer in printers:
         folder=root/"data"/"history"/"printers"/str(printer.get("serial", "")); snapshot=_read_json(folder/"latest.json", {}); analysis=_read_json(folder/"consumables_analysis.json", {})
@@ -272,7 +319,7 @@ def _lowest_consumables(root: Path, printers):
         fresh_count+=1; valid=[]
         for item in analysis.get("consumables", []):
             consumable_count+=1; status=item.get("procurementStatus"); level=_number(item.get("currentLevel")); name=item.get("name") or item.get("key") or "Consumível"
-            entry={"printer":analysis.get("printer") or printer.get("name") or "Impressora","serial":printer.get("serial"),"consumable":name,"key":item.get("key"),"level":level,"status":status,"replacementDate":item.get("estimatedReplacementDate")}
+            entry={"printer":analysis.get("printer") or printer.get("name") or "Impressora","shortName":printer.get("shortName") or "","serial":printer.get("serial"),"consumable":name,"key":item.get("key"),"type":item.get("type"),"level":level,"tone":level_tone(level, policy) if level is not None and 0<=level<=100 else None,"status":status,"replacementDate":item.get("estimatedReplacementDate")}
             if status=="purchase_recommended": purchase_count+=1
             elif status=="critical_no_stock":
                 critical_count+=1; critical_items.append({"printer":entry["printer"],"consumable":name,"level":level,"detail":"Sem unidade compatível disponível"})
@@ -284,9 +331,43 @@ def _lowest_consumables(root: Path, printers):
     return entries[:3],toner_levels,fresh_count,consumable_count,purchase_count,critical_count,critical_items
 
 
+def _fleet_status(printers, collection_states, policy=None, root=None):
+    """Aggregate the last collection state per printer for the home dashboard."""
+    counts = {"operating": 0, "alert": 0, "critical": 0, "noResponse": 0}
+    monitor_counts = {}
+    last_collection = None
+    for printer, snapshot in zip(printers, collection_states):
+        kind, _ = _printer_dashboard_state(printer, snapshot, policy, root)
+        if kind in ("critical", "alert"):
+            counts[kind] += 1
+            continue
+        answered = (
+            isinstance(snapshot, dict)
+            and snapshot.get("status") in {"online", "alerta"}
+            and not snapshot.get("errorMessage")
+        )
+        if not answered:
+            counts["noResponse"] += 1
+            continue
+        counts["operating"] += 1
+        label = " ".join(str(snapshot.get("monitorStatus") or "").split())
+        if label:
+            monitor_counts[label] = monitor_counts.get(label, 0) + 1
+        moment = _parse_datetime(snapshot.get("lastUpdate"))
+        if moment is not None and (last_collection is None or moment > last_collection):
+            last_collection = moment
+    statuses = sorted(monitor_counts.items(), key=lambda item: (-item[1], item[0].casefold()))
+    return {
+        **counts,
+        "monitorStatuses": [{"status": status, "count": count} for status, count in statuses],
+        "lastCollectionAt": last_collection.isoformat(timespec="seconds") if last_collection else None,
+    }
+
+
 def build_summary(root=None, today=None):
     root = Path(root or Path(__file__).resolve().parent.parent)
     today = today or datetime.now().astimezone().date()
+    policy = load_policy(root)
     index = _read_json(root / "data" / "history" / "index.json", {})
     printers = index.get("printers", []) if isinstance(index, dict) else []
     daily_rows = []
@@ -309,19 +390,21 @@ def build_summary(root=None, today=None):
                 if found is not None: counter = found; break
         try: lifetime_total += int(counter); lifetime_known += 1
         except (TypeError, ValueError): pass
-        pages = daily_page_total(observations, today)
-        production = page_delta_since_previous_reading(observations, today)
+        production = _daily_page_result(observations, today)
+        pages = production["pages"] if production else None
         if pages is None:
             all_known = False
         else:
             subtotal += pages
         daily_rows.append({
             "printer": printer.get("name") or "Impressora",
+            "shortName": printer.get("shortName") or "",
             "serial": printer.get("serial"),
             "pages": pages,
         })
         production_rows.append({
             "printer": printer.get("name") or "Impressora",
+            "shortName": printer.get("shortName") or "",
             "serial": printer.get("serial"),
             "pages": production["pages"] if production else None,
             "baselineAt": production["baselineAt"] if production else None,
@@ -351,7 +434,7 @@ def build_summary(root=None, today=None):
                 "pageCounter": event.get("pageCounter"),
             })
 
-    lowest, toner_levels, analysis_fresh_printers, analyzed_consumables, purchase_count, critical_count, critical_stock_items = _lowest_consumables(root, printers)
+    lowest, toner_levels, analysis_fresh_printers, analyzed_consumables, purchase_count, critical_count, critical_stock_items = _lowest_consumables(root, printers, policy)
     snapshots_available = sum(
         bool(_read_json(root / "data" / "history" / printer.get("snapshotFile", ""), None))
         for printer in printers
@@ -367,7 +450,7 @@ def build_summary(root=None, today=None):
     critical_items = []
     alert_printers = []
     for printer, snapshot in zip(printers, collection_states):
-        kind, detail = _printer_dashboard_state(printer, snapshot)
+        kind, detail = _printer_dashboard_state(printer, snapshot, policy, root)
         if not kind:
             continue
         entry = {"printer": (snapshot or {}).get("name") or printer.get("name") or "Impressora", "detail": detail}
@@ -400,6 +483,10 @@ def build_summary(root=None, today=None):
         "lowestConsumables": lowest,
         "tonerLevels": toner_levels,
         "analysisFreshPrinterCount": analysis_fresh_printers,
+        "fleetStatus": _fleet_status(printers, collection_states, policy, root),
+        "policy": policy_payload(policy),
+        "regional": policy.regional,
+        "ecoFactors": policy.eco_factors,
         "recentRecords": _recent_records(all_records),
         "recentReplacements": _recent_replacements(all_records),
     }
@@ -424,7 +511,34 @@ def write_summary(root=None):
     finally:
         if temporary_path and os.path.exists(temporary_path):
             os.remove(temporary_path)
+    _mirror_derived_state(root, summary)
     return output
+
+
+def _mirror_derived_state(root: Path, summary: dict) -> None:
+    """Espelha o resumo como derived_state carimbado (Fase 2, baixo risco).
+
+    Só quando a base canônica já existe (pós-migração): sem ela, nada muda —
+    nenhum banco é criado e a saída JSON é idêntica. Falha no espelho não
+    derruba o resumo já gravado; fica registrada em log.
+    """
+    from .canonical_store import CanonicalStore, canonical_db_path
+
+    if not canonical_db_path(root).is_file():
+        return
+    try:
+        calculated_at = _parse_datetime(summary.get("updatedAt"))
+        with CanonicalStore.open_for_root(root) as store:
+            store.put_derived_state("home_summary", summary, calculated_at=calculated_at)
+            store.put_derived_state("operational_state",
+                                    {"fleetStatus": summary.get("fleetStatus"),
+                                     "criticalItems": summary.get("criticalItems"),
+                                     "alertPrinters": summary.get("alertPrinters")},
+                                    calculated_at=calculated_at)
+    except Exception:
+        import logging
+
+        logging.exception("Não foi possível espelhar home_summary na base canônica")
 
 
 if __name__ == "__main__":

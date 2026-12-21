@@ -1,4 +1,9 @@
-beautifulsoup4>=4.12,<5
-requests>=2.32,<3
-ldap3>=2.9.1,<3
-cryptography>=42,<47
+# Dependencias diretas de runtime, versoes exatas (Fase 6).
+# O build oficial nao usa este arquivo: usa tools/requirements-lock.txt
+# (conjunto completo com hashes, via tools/build_printers44.ps1).
+# Este arquivo existe para ambiente de desenvolvimento; mantenha as
+# versoes identicas as do lock (teste em tests/test_fase6_build.py).
+beautifulsoup4==4.15.0
+requests==2.34.2
+ldap3==2.9.1
+cryptography==46.0.7

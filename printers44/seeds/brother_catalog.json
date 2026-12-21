@@ -1,0 +1,30 @@
+{
+  "kind": "catalog",
+  "profileId": "brother",
+  "items": [
+    {
+      "key": "laser unit",
+      "name": "Unidade laser",
+      "type": "outro",
+      "color": null
+    },
+    {
+      "key": "paper feeding kit mp",
+      "name": "Kit de alimentação de papel MF",
+      "type": "kit",
+      "color": null
+    },
+    {
+      "key": "paper feeding kit 1",
+      "name": "Kit de alimentação de papel 1",
+      "type": "kit",
+      "color": null
+    },
+    {
+      "key": "fuser unit",
+      "name": "Unidade do fusor",
+      "type": "fusor",
+      "color": null
+    }
+  ]
+}

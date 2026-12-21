@@ -1,6 +1,10 @@
-# Printers4.4
+# Printers
 
 Painel local para monitoramento de impressoras de diferentes fabricantes, histórico de consumíveis e estoque compartilhado. Cada fabricante precisa de um perfil de seletores para o HTML do equipamento. Esta versão roda como um serviço Windows e hospeda o painel e os cadastros na porta `8964`; o endereço depende de `webHost` em `config/service_config.json` (loopback por padrão).
+
+## Estado: 4.5.0-dev (consolidação, não lançado)
+
+Esta árvore é a consolidação 4.5.0-dev sobre a 4.4 (Fases 0–7 do roadmap): contenção de segurança, domínio/política/catálogo como dado, coleta como pipeline com pendências, API calculada no backend sem CDN, build reprodutível com rollback que restaura e a fonte canônica SQLite preparada. **O cutover SQLite do caminho quente NÃO aconteceu**: coleta, histórico, estoque, análise e API continuam lendo/escrevendo os JSONs legados em `config/` e `data/`; o banco (`data/printers.sqlite3`, quando criado pela migração) recebe espelhos de estado derivado e leituras pontuais de política/credencial. O gate critério a critério, com o que falta para promover (ensaio com cópia dos dados atuais, cutover, VM Windows limpa, validação visual), está em `docs/gate-4.5.md`. A 4.4 continua sendo a versão em produção; não trate esta árvore como release.
 
 ## Serviço único
 
@@ -10,17 +14,15 @@ O serviço inicia automaticamente com o Windows depois de instalado. A interface
 
 ## Instalação e execução
 
-Requisitos para compilar: Windows, Python 3.9 ou superior. Na pasta Printers4.4:
+Requisitos para compilar: Windows amd64, Python 3.12.x 64-bit. Na pasta do projeto:
 
 ```powershell
-Copy-Item config/config.example.json config/config.json
-Copy-Item config/service_config.example.json config/service_config.json
-Copy-Item config/access_config.example.json config/access_config.json
-python -m pip install -r tools/requirements-build.txt
 ./tools/build_printers44.ps1
 ```
 
-O executável é criado em `.build/deployment/printers44.exe`, sem substituir o executável que possa estar em uso. Para a atualização normal, abra PowerShell como administrador e execute `tools/compilar_printers44.bat`; o script compila em staging, para o serviço somente para trocar o executável e tenta restaurar os serviços existentes se a atualização falhar. Na primeira instalação, copie o executável do staging para a raiz antes de executar o instalador.
+O build é reproduzível: cria venv isolada em `.build/venv`, instala somente `tools/requirements-lock.txt` com `--require-hashes` (versões exatas + SHA256 de cada wheel), roda a suíte de testes antes de compilar (falha aborta), carimba versão/commit/data em `printers44/version.py` só durante o PyInstaller e gera `.build/deployment/printers44.exe` acompanhado de `printers44.exe.sha256` e `build-info.json`, sem substituir o executável que possa estar em uso. Log completo em `.build/logs/`. Assinatura de código ainda não existe (pendente); confira o pacote pelo SHA256 publicado ao lado do exe. A versão/commit em execução aparecem em `GET /api/health`.
+
+Para a atualização normal, abra PowerShell como administrador e execute `tools/compilar_printers44.bat` (`tools/update_service.ps1`): compila em staging sem tocar no serviço, confere o SHA256, faz backup datado do exe e do código em `.build/recovery/update-<carimbo>`, para o serviço somente para trocar o executável e, se algo falhar, restaura exe/código/binPath/conta anteriores. Serviço parado pelo operador continua parado após a atualização, com sucesso ou falha. `config/` e `data/` nunca são tocados pela atualização.
 
 ### Instalador portátil
 
@@ -30,10 +32,11 @@ O executável é criado em `.build/deployment/printers44.exe`, sem substituir o 
 ./tools/install_service.ps1                                   # instala ou atualiza em C:\ProgramData\Printers
 ./tools/install_service.ps1 -Root 'D:\Printers'               # outra raiz
 ./tools/install_service.ps1 -MigrateFrom 'C:\caminho\antigo'  # copia config/ e data/ de uma instalação anterior
+./tools/install_service.ps1 -MigrateFrom 'C:\caminho\antigo' -ForceMigrate  # mescla sobre destino existente (com backup)
 ./tools/install_service.ps1 -SkipHealth                       # não valida /api/health ao final
 ```
 
-O instalador para o serviço e aguarda o processo sair antes de trocar o executável, nunca sobrescreve `config/` e `data/` existentes, re-cifra o segredo LDAP no escopo de máquina (executando o próprio exe como SYSTEM via tarefa agendada) para que o serviço leia as credenciais após a mudança de conta ou de máquina e restaura o serviço anterior se algo falhar. Para levar a instalação para outra máquina, copie o inventário (`config/printer_data.json`), `data/` e as listas de acesso; as credenciais DPAPI (`ldap-bind.dpapi`, `printer_credentials.txt`) e a chave TLS não são portáveis e precisam ser cadastradas de novo. `config/local_users.json` (somente hashes PBKDF2) pode ser copiado.
+O instalador faz backup datado do exe e do código em `<Root>/.backup/update-<carimbo>` (sem acesso da conta do serviço), espelha somente `web/`, `printers44/` e `tools/` (arquivo removido da origem não fica como resíduo; `config/` e `data/` nunca entram no espelho), para o serviço e aguarda o processo sair antes de trocar o executável. `-MigrateFrom` não sobrescreve destino não-vazio sem `-ForceMigrate` e, mesmo com ele, copia o destino anterior para `.backup/pre-migrate-<carimbo>` antes de mesclar. O segredo LDAP é re-cifrado no escopo de máquina executando o próprio exe como SYSTEM via tarefa agendada temporária fora da pasta da instalação, com limpeza garantida. Falha restaura exe/código/binPath/conta anteriores com o serviço parado; serviço que estava parado continua parado. Para levar a instalação para outra máquina, copie o inventário (`config/printer_data.json`), `data/` e as listas de acesso; as credenciais DPAPI (`ldap-bind.dpapi`, `printer_credentials.txt`) e a chave TLS não são portáveis e precisam ser cadastradas de novo. `config/local_users.json` (somente hashes PBKDF2) pode ser copiado.
 
 Abra `http://<webHost>:<webPort>/` enquanto HTTPS estiver desativado; ao habilitá-lo em Configurações, use `https://<webHost>:<webPort>/`. Para parar e remover o serviço:
 
@@ -53,7 +56,9 @@ Para desenvolvimento sem instalar o serviço, execute `python -m printers44.prin
 - `tools/`: build, instalação/remoção do serviço, especificação PyInstaller e dependências de build.
 - `config/`: inventário (`printer_data.json`), configurações locais e modelos `.example.json`.
 - `data/`: histórico, pools de estoque, resumos e logs persistentes.
-- `tests/`: testes automatizados.
+- `tests/`: testes automatizados (inclui o ensaio sintético da Fase 7, `tests/test_fase7_ensaio.py`).
+- `docs/gate-4.5.md`: gate da 4.5 critério a critério, com pendências.
+- `printers44/seeds/`: seeds como dado (perfil inicial/em branco, catálogo do perfil inicial, política padrão).
 
 O executável `printers44.exe` permanece na raiz como ponto de entrada do serviço. Inventário e configurações são lidos da pasta `config/`; não os mova sem atualizar a configuração e reconstruir o executável.
 
@@ -69,7 +74,7 @@ Sessões ficam em memória, expiram após 2 horas sem atividade ou 24 horas e us
 
 ## Identidade visual
 
-Em **Configurações → Identidade visual**, um Administrador pode selecionar Printers (azul institucional), Oceano, Grafite, Floresta, Roxo, Amarelo ou Laranja e personalizar as oito cores da identidade: cabeçalho, navegação lateral, destaque, fundo, cartões, texto, texto secundário e bordas. As cores de estado não são editáveis e permanecem fixas no padrão Printers: sucesso `#16845b`, atenção `#f39c12` e erro `#c43d3d`. Ao editar qualquer campo de identidade, o modelo passa para Personalizado. A prévia ajuda a conferir a paleta antes de salvar.
+Em **Configurações → Identidade visual**, um Administrador pode selecionar Printers (azul institucional), Oceano, Grafite, Floresta, Roxo, Amarelo ou Laranja e personalizar as oito cores da identidade: cabeçalho, navegação lateral, destaque, fundo, cartões, texto, texto secundário e bordas. As cores de estado não são editáveis e permanecem fixas no padrão Printers: sucesso `#27ae60` e alerta/erro/problemas `#e74c3c`. Ao editar qualquer campo de identidade, o modelo passa para Personalizado. A prévia ajuda a conferir a paleta antes de salvar.
 
 O tema é gravado localmente em `config/theme_config.json` e não contém credenciais. A paleta é aplicada aos painéis autenticados e às telas públicas de login e configuração inicial; para isso, o serviço disponibiliza uma folha CSS pública que contém somente cores validadas, sem dados operacionais. Ao salvar, a página atual atualiza suas variáveis visuais imediatamente, sem recarregar; outras sessões recebem a paleta ao abrir ou navegar para uma página. A leitura/gravação da configuração continua protegida por sessão, validação de origem e permissão de Administrador. Estados operacionais e regras de alerta não são alterados.
 
@@ -98,6 +103,11 @@ A página `web/eco_dashboard.html` acompanha o período e a impressora seleciona
 
 Os equivalentes ambientais são aproximações por folha A4 simples: água associada à produção do papel de 7,5 L, emissão de 4,64 g CO₂e e custo de papel de R$ 0,06. O equivalente em árvores estima massa de papel usando 80 g/m², formato A4 e a referência de 17 árvores por tonelada curta de papel economizado. Isso não mede água consumida pela organização nem árvores efetivamente abatidas; frente e verso, cobertura, energia, toner, mão de obra e preço real não são conhecidos. A tela informa as premissas e fontes junto aos indicadores.
 
+Fontes citadas na página ECO (a página em si não busca rede externa):
+estudo de ciclo de vida do papel (https://www.sciencedirect.com/science/article/abs/pii/S0959652611004409),
+Universidade de Twente (https://research.utwente.nl/en/publications/the-green-and-blue-water-footprint-of-paper-products-methodologic/)
+e EPA (https://19january2017snapshot.epa.gov/sites/production/files/2015-09/documents/tesol.pdf).
+
 ## Dados e portabilidade
 
 O executável contém o código Python e as páginas HTML/CSS. Arquivos mutáveis ficam em `config/` e `data/`. Preserve essas duas pastas ao fazer backup ou atualizar o executável; `data/` contém retratos, leituras, trocas, estoque e análises. Os diagnósticos ficam em arquivos `.txt` dentro de `data/logs/`, incluindo o log rotativo do serviço e os detalhes de erro da coleta; a interface mostra apenas mensagens genéricas.
@@ -107,7 +117,7 @@ Configuração de execução:
 - `config/printer_selectors.json`: perfis de fabricantes; o perfil Brother inicial registra seletores da página inicial, monitor, login, manutenção, erros, contadores e classificação.
 - `config/config.json`: nomes opcionais das variáveis de ambiente para autenticação HTTP; não salve senhas neste arquivo.
 - `config/printer_credentials.txt`: credenciais cifradas pelo DPAPI da máquina. Configure ou troque com `python -m printers44.printer_credentials` em um terminal elevado e execute `tools/install_service.ps1` como administrador para restringir a ACL do arquivo. Essa proteção é vinculada à máquina; configure de novo ao migrar para outro computador.
-- `config/printer_data.json`: inventário local. URLs `https://` antigas são convertidas para HTTP na consulta.
+- `config/printer_data.json`: inventário local. URLs `https://` são preservadas na consulta (sem rebaixamento silencioso para HTTP); validação de certificado é configurável por impressora/perfil/política.
 - `config/service_config.json`: intervalo periódico, interface (`webHost`), porta (`webPort`) e parâmetros TLS. Se TLS estiver ativo, o serviço exige certificado e chave em arquivos PEM, com leitura restrita ao serviço e aos administradores.
 - `config/access_config.json`: endereço LDAP/LDAPS, Base DN, mapeamento e listas locais de membros dos perfis; não contém senhas.
 - `config/local_users.json`: hashes e salts das contas locais; criado pelo assistente de primeiro acesso e deve ter ACL NTFS restrita.
@@ -115,6 +125,18 @@ Configuração de execução:
 Para cadastrar fabricante, abra **Configurações → Perfis de seletores**, crie um perfil baseado no perfil inicial e atualize os seletores CSS e padrões para as páginas do equipamento. Depois de salvo, o fabricante aparece no cadastro. A coleta usa somente o perfil associado; perfil ausente ou inválido gera erro explícito, sem aplicar regras de outro fabricante.
 
 Não distribua credenciais nem inventário de rede fora do ambiente autorizado.
+
+## Migração para a fonte canônica (preparada, sem cutover)
+
+`printers44/migrate_json.py` migra os JSONs legados para o SQLite canônico (`data/printers.sqlite3`, WAL, schema versionado) sem tocar no caminho quente:
+
+```powershell
+python -m printers44.migrate_json --root <raiz> --dry-run   # relatório: contagens, órfãos, colisões, quarentena; não escreve
+python -m printers44.migrate_json --root <raiz>             # backup datado em data/archive/, transação, conferência por contagem/hash
+python -m printers44.migrate_json --root <raiz> --export-to <destino>  # exporta JSON no formato legado a partir do banco
+```
+
+Segunda execução é no-op marcado (`--force` repete de forma idempotente); arquivo/registro corrompido vai para quarentena sem derrubar o resto; segredo nunca é lido (credencial legada vira só referência de cofre). Rodar a migração **não** troca a fonte do serviço: sem o cutover (pendente, ver `docs/gate-4.5.md`), o serviço segue nos JSONs e o banco é preparação/espelho. Para voltar atrás de uma migração ensaiada, restaure o backup datado de `data/archive/legacy-json-backup-<carimbo>` sobre `config/`/`data/` com o serviço parado.
 
 ## Coleta e integridade
 
@@ -130,7 +152,7 @@ Execute a suíte sem consultar impressoras reais:
 python -m unittest discover -s tests -v
 ```
 
-Os testes de `printers_app.py` iniciam o servidor em porta temporária e usam uma pasta temporária para confirmar páginas, API e persistência dos cadastros.
+Os testes iniciam o servidor em porta temporária e usam pastas temporárias (nada de `config/`/`data/` reais, nenhuma coleta real). `tests/test_fase7_ensaio.py` ensaia o ciclo completo sintético: dry-run, migração com conferência por contagem/hash/saldos, exportação, coleta simulada com sessão fake pelo pipeline, API, restauração de backup e rollback de arquivos.
 
 
 

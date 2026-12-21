@@ -110,7 +110,7 @@
   $('#exchangeRowsPerPage').addEventListener('change',event=>{exchangePageSize=Number(event.target.value)||20;exchangePage=1;renderFilteredEvents();});
   $('#exchangePrev').onclick=()=>{exchangePage=Math.max(1,exchangePage-1);renderFilteredEvents();};
   $('#exchangeNext').onclick=()=>{exchangePage++;renderFilteredEvents();};
-  document.addEventListener('keydown',event=>{if(event.key==='Escape')closeFilters();});
+  PrintersShell.on(document,'keydown',event=>{if(event.key==='Escape')closeFilters();});
   load();
 })();
 

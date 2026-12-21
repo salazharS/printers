@@ -1,3 +1,6 @@
--r requirements.txt
-pywin32>=306,<313; sys_platform == "win32"
-pyinstaller>=6.0,<7
+# Dependencias de build = lock completo com hashes (Fase 6).
+# Prefira tools/build_printers44.ps1, que cria venv isolada, assert
+# Python 3.12.x 64-bit, roda os testes e so entao compila. Instalacao
+# manual equivalente, a partir da raiz do projeto:
+#   python -m pip install --require-hashes --only-binary=:all: -r tools/requirements-lock.txt
+-r requirements-lock.txt

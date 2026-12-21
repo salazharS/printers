@@ -1,0 +1,35 @@
+{
+  "kind": "blank_profile",
+  "profile": {
+    "id": "novo-perfil",
+    "name": "Novo perfil",
+    "family": "",
+    "modelPattern": "",
+    "selectors": {
+      "home": {
+        "tonerItems": ".supply",
+        "levelCandidates": "*",
+        "tonerImage": "img",
+        "tonerName": ".supply-name",
+        "tonerMonitorContainer": "#status",
+        "tonerMonitorStatus": ".status-text",
+        "normalMonitorStatusPattern": "^(ready|printing|idle)$",
+        "levelAttribute": "data-level",
+        "levelStylePattern": "width\\s*:\\s*(\\d+)\\s*%",
+        "levelMaximum": 100,
+        "nameAttributes": [
+          "data-name",
+          "alt",
+          "title"
+        ],
+        "fallbackName": "Suprimento"
+      },
+      "login": {
+        "enabled": false
+      },
+      "maintenance": {
+        "enabled": false
+      }
+    }
+  }
+}

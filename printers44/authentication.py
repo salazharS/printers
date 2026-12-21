@@ -3,6 +3,7 @@
 import hashlib
 import hmac
 import json
+import logging
 import os
 import re
 import secrets
@@ -36,6 +37,12 @@ def _write_json_atomic(path, value):
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(temporary, path)
+        # A troca atômica perde a ACL específica do arquivo anterior.
+        try:
+            from .secret_storage import restrict_sensitive_file
+            restrict_sensitive_file(path)
+        except (OSError, RuntimeError):
+            logging.exception("Falha ao restringir a ACL de %s", os.path.basename(path))
     finally:
         if os.path.exists(temporary):
             os.remove(temporary)
@@ -98,7 +105,10 @@ def _ldap_role_for_memberships(access, identifiers):
         return min(matched_roles, key={"admin": 0, "technician": 1, "viewer": 2}.get)
     if has_configured_members:
         return None
-    return access.get("defaultRole", "viewer")
+    # Fail-closed também aqui, para chamadores que não passam por
+    # load_settings: só Visualização/Técnico são perfis padrão válidos.
+    default_role = access.get("defaultRole", "viewer")
+    return default_role if default_role in ("viewer", "technician") else "viewer"
 
 
 def _ldap_server(ldap3, ldap_url, ca_certificate_path=""):

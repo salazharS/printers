@@ -9,14 +9,43 @@
     }
   } catch {}
 
+  // Shell com ciclo de vida (Fase 5, decisão MPA x shell: shell mantido).
+  // Sem monkey-patch de fetch/addEventListener: página registra timers e
+  // listeners globais em PrintersShell e o shell limpa tudo ao navegar.
+  // fetch global não é interceptado; quem quer o redirect em 401 usa
+  // PrintersShell.fetch explicitamente.
   const nativeFetch = window.fetch.bind(window);
-  window.fetch = (...args) => nativeFetch(...args).then(response => {
-    const requestUrl = typeof args[0] === 'string' ? args[0] : args[0]?.url || '';
-    if (response.status === 401 && requestUrl.includes('/api/') && !requestUrl.includes('/api/auth/')) {
-      const next = encodeURIComponent(location.pathname + location.search);
-      location.replace(`/login.html?next=${next}`);
-    }
-    return response;
+  let pageScope = {cleanups: []};
+  const registerCleanup = cleanup => { pageScope.cleanups.push(cleanup); };
+  const cleanupPageScope = () => {
+    const cleanups = pageScope.cleanups.splice(0).reverse();
+    pageScope = {cleanups: []};
+    cleanups.forEach(cleanup => { try { cleanup(); } catch {} });
+  };
+  window.PrintersShell = Object.freeze({
+    on(target, type, listener, options) {
+      target.addEventListener(type, listener, options);
+      registerCleanup(() => target.removeEventListener(type, listener, options));
+    },
+    every(milliseconds, callback) {
+      const id = setInterval(callback, milliseconds);
+      registerCleanup(() => clearInterval(id));
+      return id;
+    },
+    after(milliseconds, callback) {
+      const id = setTimeout(callback, milliseconds);
+      registerCleanup(() => clearTimeout(id));
+      return id;
+    },
+    onCleanup: registerCleanup,
+    fetch: (...args) => nativeFetch(...args).then(response => {
+      const requestUrl = typeof args[0] === 'string' ? args[0] : args[0]?.url || '';
+      if (response.status === 401 && requestUrl.includes('/api/') && !requestUrl.includes('/api/auth/')) {
+        const next = encodeURIComponent(location.pathname + location.search);
+        location.replace(`/login.html?next=${next}`);
+      }
+      return response;
+    }),
   });
 
   const labels = {admin: 'Administrador', technician: 'Técnico', viewer: 'Visualização'};
@@ -24,29 +53,10 @@
     'home.html', 'printer_dashboard.html', 'printer_add.html', 'consumable_add.html',
     'consumables_dashboard.html', 'consumables_report.html', 'toner_dashboard.html',
     'trocas_dashboard.html', 'exchange_add.html', 'eco_dashboard.html', 'settings.html', 'settings_servico.html',
-    'settings_https.html', 'settings_ldap.html', 'settings_grupos.html', 'settings_tema.html',
+    'settings_https.html', 'settings_ldap.html', 'settings_grupos.html', 'settings_tema.html', 'settings_selectors.html',
   ]);
   let userRole = '';
-  let pageController = new AbortController();
   let navigationSequence = 0;
-  const loadedExternalScripts = new Set([...document.scripts].filter(script => script.src).map(script => script.src));
-  const addUnscopedEventListener = EventTarget.prototype.addEventListener;
-
-  const installPageListenerScope = () => {
-    const original = EventTarget.prototype.addEventListener;
-    EventTarget.prototype.addEventListener = function(type, listener, options) {
-      const controller = window.__printersPageController;
-      if (controller && (this === window || this === document) && !options?.signal) {
-        const scoped = typeof options === 'boolean'
-          ? {capture: options, signal: controller.signal}
-          : {...(options || {}), signal: controller.signal};
-        return original.call(this, type, listener, scoped);
-      }
-      return original.call(this, type, listener, options);
-    };
-  };
-  installPageListenerScope();
-  window.__printersPageController = pageController;
 
   const modalStates = new Map();
   let lastFocusOutsideModal = null;
@@ -88,12 +98,12 @@
     }
     if (topDialog && !topDialog.contains(document.activeElement)) focusDialog(topDialog);
   };
-  addUnscopedEventListener.call(document, 'pointerdown', event => {
+  document.addEventListener( 'pointerdown', event => {
     if (visibleDialogs().length) return;
     const trigger = event.target.closest?.(focusableSelector);
     if (trigger) lastFocusOutsideModal = trigger;
   }, true);
-  addUnscopedEventListener.call(document, 'focusin', event => {
+  document.addEventListener( 'focusin', event => {
     const openDialogs = visibleDialogs();
     const topDialog = openDialogs.at(-1);
     if (topDialog && !topDialog.contains(event.target)) {
@@ -102,7 +112,7 @@
     }
     if (!topDialog) lastFocusOutsideModal = event.target;
   }, true);
-  addUnscopedEventListener.call(document, 'keydown', event => {
+  document.addEventListener( 'keydown', event => {
     const dialog = visibleDialogs().at(-1);
     if (!dialog) return;
     if (event.key === 'Escape') {
@@ -190,7 +200,7 @@
       ...nextDocument.head.querySelectorAll('style'),
     ];
     for (const asset of pageAssets) {
-      if (asset.matches('link') && /(?:^|\/)app_theme\.css(?:\?|$)|font-awesome\/.*all\.min\.css/.test(asset.getAttribute('href') || '')) continue;
+      if (asset.matches('link') && /(?:^|\/)(?:app_theme|icons)\.css(?:\?|$)/.test(asset.getAttribute('href') || '')) continue;
       const clone = asset.cloneNode(true);
       clone.dataset.printersPageStyle = 'true';
       if (clone.matches('link')) clone.href = new URL(clone.getAttribute('href'), pageUrl).href;
@@ -205,45 +215,47 @@
     if (themeStylesheet) document.head.append(themeStylesheet);
   };
 
-  const executePageScripts = async (nextDocument, pageUrl, controller) => {
-    window.__printersPageController = controller;
+  const runPageScript = (source, label) => new Promise((resolve, reject) => {
+    // Script element com blob (CSP: script-src blob:), nunca eval.
+    // O invólucro preserva escopo próprio: const/let da
+    // página não vazam para o escopo global nem colidem ao revisitar.
+    window.__printersLastPageError = null;
+    const wrapped = `(function(){try{\n${source}\n}catch(error){window.__printersLastPageError=error;throw error}}).call(window);\n//# sourceURL=${label}`;
+    const url = URL.createObjectURL(new Blob([wrapped], {type: 'text/javascript'}));
+    const script = document.createElement('script');
+    script.src = url;
+    script.addEventListener('load', () => {
+      URL.revokeObjectURL(url);
+      script.remove();
+      const error = window.__printersLastPageError;
+      if (error) reject(error); else resolve();
+    }, {once: true});
+    script.addEventListener('error', () => {
+      URL.revokeObjectURL(url);
+      script.remove();
+      reject(new Error(`Falha ao executar ${label}.`));
+    }, {once: true});
+    document.head.append(script);
+  });
+
+  const executePageScripts = async (nextDocument, pageUrl) => {
     for (const source of nextDocument.scripts) {
       if (source.src && source.src.endsWith('/auth_ui.js')) continue;
       if (source.type && !['text/javascript', 'application/javascript', ''].includes(source.type)) continue;
       if (source.src) {
         const scriptUrl = new URL(source.getAttribute('src'), pageUrl);
         if (scriptUrl.origin !== location.origin) {
-          if (loadedExternalScripts.has(scriptUrl.href)) continue;
-          const script = document.createElement('script');
-          script.src = scriptUrl.href;
-          script.async = false;
-          await new Promise(resolve => {
-            let settled = false;
-            const finish = loaded => {
-              if (settled) return;
-              settled = true;
-              clearTimeout(timeout);
-              if (loaded) loadedExternalScripts.add(scriptUrl.href);
-              resolve();
-            };
-            const timeout = setTimeout(() => finish(false), 4000);
-            script.addEventListener('load', () => {
-              loadedExternalScripts.add(scriptUrl.href);
-              finish(true);
-            }, {once: true});
-            script.addEventListener('error', () => finish(false), {once: true});
-            document.head.append(script);
-          });
-        } else {
-          const response = await nativeFetch(scriptUrl.href, {cache: 'no-cache'});
-          if (!response.ok) throw new Error(`Não foi possível carregar ${scriptUrl.pathname}.`);
-          new Function(await response.text()).call(window);
+          // Sem CDN (Fase 5): script externo não carrega; CSP também barra.
+          console.error('Script externo ignorado:', scriptUrl.href);
+          continue;
         }
+        const response = await nativeFetch(scriptUrl.href, {cache: 'no-cache'});
+        if (!response.ok) throw new Error(`Não foi possível carregar ${scriptUrl.pathname}.`);
+        await runPageScript(await response.text(), scriptUrl.pathname);
       } else if (source.textContent.trim()) {
-        new Function(source.textContent).call(window);
+        await runPageScript(source.textContent, pageUrl.pathname);
       }
     }
-    window.__printersPageController = null;
   };
 
   const navigate = async (destination, {push = true} = {}) => {
@@ -294,9 +306,8 @@
       document.body.dataset.settingsPage = pageBody.dataset.settingsPage || '';
       if (!pageBody.dataset.settingsPage) delete document.body.dataset.settingsPage;
       if (push) history.pushState({}, '', pageUrl.href);
-      pageController.abort();
-      pageController = new AbortController();
-      await executePageScripts(nextDocument, pageUrl, pageController);
+      cleanupPageScope();
+      await executePageScripts(nextDocument, pageUrl);
       updateActiveLink();
       window.scrollTo({top: 0, behavior: 'auto'});
       const heading = document.querySelector('main.main-content h1');
@@ -316,15 +327,12 @@
     event.preventDefault();
     navigate(target.href);
   };
-  window.__printersPageController = null;
   document.addEventListener('click', handleInternalLink);
   window.addEventListener('popstate', () => navigate(location.href, {push: false}));
-  window.__printersPageController = pageController;
 
   const identityAndSidebar = async () => {
     const header = document.querySelector('.header');
     if (!header) return;
-    window.__printersPageController = null;
     const [response, sidebarResponse] = await Promise.all([
       nativeFetch('/api/auth/me', {cache: 'no-store'}),
       nativeFetch('/sidebar.html', {cache: 'no-cache'}),
@@ -379,12 +387,8 @@
     shellRoot.classList.remove('printers-shell-pending', 'printers-shell-expanded');
   });
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => {
-      window.__printersPageController = null;
-      start();
-    }, {once: true});
+    document.addEventListener('DOMContentLoaded', start, {once: true});
   } else {
-    window.__printersPageController = null;
     start();
   }
 })();

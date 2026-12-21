@@ -1,24 +1,54 @@
 import unittest
+import json
+import tempfile
 from datetime import date
+from pathlib import Path
 
-from printers44.home_summary import daily_page_total, page_delta_since_previous_reading, _printer_dashboard_state, _recent_replacements, _last_toner_cycle
+from printers44.home_summary import build_summary, daily_page_total, page_delta_since_previous_reading, _printer_dashboard_state, _recent_replacements, _fleet_status, _last_toner_cycle
 
 
 class DailyPageTotalTests(unittest.TestCase):
-    def test_requires_two_distinct_same_day_counters(self):
+    def test_requires_a_valid_pair_of_distinct_counters(self):
         observations = [
             {"collectedAt": "2026-10-19T08:00:00-03:00", "pageCounter": 1200},
             {"collectedAt": "2026-10-19T08:00:00-03:00", "pageCounter": 1200},
         ]
         self.assertIsNone(daily_page_total(observations, date(2026, 10, 19)))
 
-    def test_calculates_delta_from_first_to_last_same_day_reading(self):
+    def test_includes_prior_day_baseline_and_sums_deltas_ending_today(self):
         observations = [
             {"collectedAt": "2026-10-19T08:00:00-03:00", "pageCounter": 1200},
             {"collectedAt": "2026-10-19T12:00:00-03:00", "pageCounter": 1255},
             {"collectedAt": "2026-10-18T18:00:00-03:00", "pageCounter": 1100},
         ]
-        self.assertEqual(daily_page_total(observations, date(2026, 10, 19)), 55)
+        self.assertEqual(daily_page_total(observations, date(2026, 10, 19)), 155)
+
+    def test_matches_report_sum_across_multiple_readings_today(self):
+        observations = [
+            {"collectedAt": "2026-10-18T18:00:00-03:00", "pageCounter": 1000},
+            {"collectedAt": "2026-10-19T08:00:00-03:00", "pageCounter": 1080},
+            {"collectedAt": "2026-10-19T12:00:00-03:00", "pageCounter": 1150},
+            {"collectedAt": "2026-10-19T16:00:00-03:00", "pageCounter": 1199},
+        ]
+        self.assertEqual(daily_page_total(observations, date(2026, 10, 19)), 199)
+
+    def test_single_reading_today_without_a_baseline_is_unknown(self):
+        observations = [{"collectedAt": "2026-10-19T08:00:00-03:00", "pageCounter": 1200}]
+        self.assertIsNone(daily_page_total(observations, date(2026, 10, 19)))
+
+    def test_conflicting_counter_at_today_or_its_baseline_is_unknown(self):
+        conflicting_today = [
+            {"collectedAt": "2026-10-18T18:00:00-03:00", "pageCounter": 1100},
+            {"collectedAt": "2026-10-19T08:00:00-03:00", "pageCounter": 1200},
+            {"collectedAt": "2026-10-19T08:00:00-03:00", "pageCounter": 1201},
+        ]
+        conflicting_baseline = [
+            {"collectedAt": "2026-10-18T18:00:00-03:00", "pageCounter": 1100},
+            {"collectedAt": "2026-10-18T18:00:00-03:00", "pageCounter": 1101},
+            {"collectedAt": "2026-10-19T08:00:00-03:00", "pageCounter": 1200},
+        ]
+        self.assertIsNone(daily_page_total(conflicting_today, date(2026, 10, 19)))
+        self.assertIsNone(daily_page_total(conflicting_baseline, date(2026, 10, 19)))
 
     def test_does_not_report_delta_across_a_counter_reset(self):
         observations = [
@@ -26,6 +56,77 @@ class DailyPageTotalTests(unittest.TestCase):
             {"collectedAt": "2026-10-19T12:00:00-03:00", "pageCounter": 12},
         ]
         self.assertIsNone(daily_page_total(observations, date(2026, 10, 19)))
+
+
+class HomeSummaryDailyProductionTests(unittest.TestCase):
+    def test_kpi_and_chart_share_the_report_style_total(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            history = root / "data" / "history"
+            observations = [
+                {"collectedAt": "2026-12-17T18:00:00-03:00", "pageCounter": 1000},
+                {"collectedAt": "2026-12-18T08:00:00-03:00", "pageCounter": 1080},
+                {"collectedAt": "2026-12-18T12:00:00-03:00", "pageCounter": 1150},
+                {"collectedAt": "2026-12-18T16:00:00-03:00", "pageCounter": 1199},
+            ]
+            printer = {
+                "name": "Impressora sintética",
+                "serial": "SYN-001",
+                "snapshotFile": "printers/SYN-001/latest.json",
+                "consumables": [{"file": "printers/SYN-001/consumables/black.json"}],
+            }
+            index_path = history / "index.json"
+            observations_path = history / "printers" / "SYN-001" / "consumables" / "black.json"
+            index_path.parent.mkdir(parents=True)
+            observations_path.parent.mkdir(parents=True)
+            index_path.write_text(json.dumps({"printers": [printer]}), encoding="utf-8")
+            observations_path.write_text(json.dumps({"observations": observations}), encoding="utf-8")
+
+            summary = build_summary(root, date(2026, 12, 18))
+
+            self.assertEqual(summary["pagesPrintedToday"], 199)
+            self.assertEqual(summary["pagesByPrinter"][0]["pages"], 199)
+            self.assertEqual(summary["productionByPrinter"][0]["pages"], 199)
+            self.assertEqual(summary["productionByPrinter"][0]["baselineAt"], "2026-12-17T18:00:00-03:00")
+
+    def test_partial_daily_total_keeps_known_subtotal_and_unknown_printer(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            history = root / "data" / "history"
+            printers = []
+            for name, serial in (("Impressora sintética A", "SYN-101"), ("Impressora sintética B", "SYN-102")):
+                printers.append({
+                    "name": name,
+                    "serial": serial,
+                    "snapshotFile": f"printers/{serial}/latest.json",
+                    "consumables": [{"file": f"printers/{serial}/consumables/black.json"}],
+                })
+            index_path = history / "index.json"
+            index_path.parent.mkdir(parents=True)
+            index_path.write_text(json.dumps({"printers": printers}), encoding="utf-8")
+
+            observations_by_serial = {
+                "SYN-101": [
+                    {"collectedAt": "2026-12-17T18:00:00-03:00", "pageCounter": 1000},
+                    {"collectedAt": "2026-12-18T08:00:00-03:00", "pageCounter": 1080},
+                    {"collectedAt": "2026-12-18T12:00:00-03:00", "pageCounter": 1150},
+                    {"collectedAt": "2026-12-18T16:00:00-03:00", "pageCounter": 1199},
+                ],
+                "SYN-102": [
+                    {"collectedAt": "2026-12-18T08:00:00-03:00", "pageCounter": 500},
+                ],
+            }
+            for serial, observations in observations_by_serial.items():
+                path = history / "printers" / serial / "consumables" / "black.json"
+                path.parent.mkdir(parents=True)
+                path.write_text(json.dumps({"observations": observations}), encoding="utf-8")
+
+            summary = build_summary(root, date(2026, 12, 18))
+
+            self.assertIsNone(summary["pagesPrintedToday"])
+            self.assertEqual(summary["pagesTodayKnownSubtotal"], 199)
+            self.assertEqual(summary["pagesTodayCoverage"], 1)
+            self.assertEqual([row["pages"] for row in summary["productionByPrinter"]], [199, None])
 
 
 class PrinterDashboardStateTests(unittest.TestCase):
@@ -48,6 +149,31 @@ class PrinterDashboardStateTests(unittest.TestCase):
 
     def test_normal_printer_is_not_listed(self):
         self.assertEqual(_printer_dashboard_state({}, {"status": "online", "toners": [{"name": "Black", "level": 80}]}), (None, ""))
+
+
+class FleetStatusTests(unittest.TestCase):
+    def test_counts_each_printer_once_by_its_last_collection_state(self):
+        printers = [{}, {}, {}, {}, {}]
+        snapshots = [
+            {"status": "online", "monitorStatus": "Em espera", "toners": [{"name": "Black", "level": 80}], "lastUpdate": "2026-12-19T09:00:00-03:00"},
+            {"status": "online", "monitorStatus": "  Pronta ", "toners": [{"name": "Black", "level": 70}], "lastUpdate": "2026-12-20T09:00:00-03:00"},
+            {"status": "online", "monitorStatus": "Em espera", "toners": [{"name": "Black", "level": 8}]},
+            {"status": "error", "errorMessage": "Falha na coleta"},
+            None,
+        ]
+        status = _fleet_status(printers, snapshots)
+        self.assertEqual(status["operating"], 2)
+        self.assertEqual(status["alert"], 1)
+        self.assertEqual(status["critical"], 1)
+        self.assertEqual(status["noResponse"], 1)
+        self.assertEqual(status["monitorStatuses"], [{"status": "Em espera", "count": 1}, {"status": "Pronta", "count": 1}])
+        self.assertEqual(status["lastCollectionAt"], "2026-12-20T09:00:00-03:00")
+
+    def test_empty_fleet_reports_no_collection_time(self):
+        status = _fleet_status([], [])
+        self.assertEqual(status["operating"], 0)
+        self.assertIsNone(status["lastCollectionAt"])
+        self.assertEqual(status["monitorStatuses"], [])
 
 
 class RecentReplacementTests(unittest.TestCase):
@@ -213,7 +339,7 @@ class PageDeltaSincePreviousReadingTests(unittest.TestCase):
         self.assertIsNone(page_delta_since_previous_reading(no_baseline, TODAY))
         self.assertIsNone(page_delta_since_previous_reading(counter_reset, TODAY))
 
-    def test_same_day_total_remains_strictly_confirmed_by_two_readings(self):
+    def test_same_day_readings_form_an_interval_without_prior_day_baseline(self):
         one_reading = [observation("2026-12-18T08:00:00-03:00", 1275)]
         two_readings = [
             observation("2026-12-18T08:00:00-03:00", 1275),

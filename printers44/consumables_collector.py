@@ -33,12 +33,13 @@ def extract_consumables(printer_sample):
             key = normalize_name(name)
             if not key:
                 continue
-            # Em impressoras Brother, o painel inicial identifica toner por cor,
-            # enquanto a manutenção pode repetir o mesmo nível como "Toner".
+            # Alguns painéis identificam o suprimento por cor na página
+            # inicial e repetem o nível na manutenção; não duplicar.
             if "toner" in key and readings:
                 continue
             readings.setdefault(key, {"key": key, "name": name, "level": float(level), "source": "maintenance"})
-    return list(readings.values())
+    from .consumable_catalog import with_catalog_fields
+    return [with_catalog_fields(item) for item in readings.values()]
 
 
 def _printer_key(printer):

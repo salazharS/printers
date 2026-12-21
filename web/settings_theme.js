@@ -1,13 +1,13 @@
 (() => {
   const presets = {
-    printers: {brand:'#0053a5',sidebar:'#003972',accent:'#2786c8',background:'#f8f9fa',surface:'#ffffff',text:'#24364b',muted:'#667788',border:'#dfe7ef',success:'#16845b',warning:'#f39c12',danger:'#c43d3d'},
-    oceano: {brand:'#075985',sidebar:'#082f49',accent:'#0891b2',background:'#f0f9ff',surface:'#ffffff',text:'#163247',muted:'#567184',border:'#cfe4ef',success:'#16845b',warning:'#f39c12',danger:'#c43d3d'},
-    grafite: {brand:'#374151',sidebar:'#111827',accent:'#64748b',background:'#f3f4f6',surface:'#ffffff',text:'#1f2937',muted:'#6b7280',border:'#d1d5db',success:'#16845b',warning:'#f39c12',danger:'#c43d3d'},
-    floresta: {brand:'#166534',sidebar:'#14532d',accent:'#16a34a',background:'#f0fdf4',surface:'#ffffff',text:'#1f3b2d',muted:'#5f7669',border:'#d1e7d7',success:'#16845b',warning:'#f39c12',danger:'#c43d3d'},
+    printers: {brand:'#0053a5',sidebar:'#003972',accent:'#2786c8',background:'#f8f9fa',surface:'#ffffff',text:'#24364b',muted:'#667788',border:'#dfe7ef',success:'#27ae60',warning:'#e74c3c',danger:'#e74c3c'},
+    oceano: {brand:'#075985',sidebar:'#082f49',accent:'#0891b2',background:'#f0f9ff',surface:'#ffffff',text:'#163247',muted:'#567184',border:'#cfe4ef',success:'#27ae60',warning:'#e74c3c',danger:'#e74c3c'},
+    grafite: {brand:'#374151',sidebar:'#111827',accent:'#64748b',background:'#f3f4f6',surface:'#ffffff',text:'#1f2937',muted:'#6b7280',border:'#d1d5db',success:'#27ae60',warning:'#e74c3c',danger:'#e74c3c'},
+    floresta: {brand:'#166534',sidebar:'#14532d',accent:'#16a34a',background:'#f0fdf4',surface:'#ffffff',text:'#1f3b2d',muted:'#5f7669',border:'#d1e7d7',success:'#27ae60',warning:'#e74c3c',danger:'#e74c3c'},
 
-    roxo: {brand:'#6b21a8', sidebar:'#3b0764', accent:'#7e22ce', background:'#faf5ff', surface:'#ffffff', text:'#2e1065', muted:'#6b5b7d', border:'#e9d5ff', success:'#16845b', warning:'#f39c12', danger:'#c43d3d'},
-    amarelo: {brand:'#8a6d00', sidebar:'#594700', accent:'#8a6d00', background:'#fffdf2', surface:'#ffffff', text:'#3d3518', muted:'#746c48', border:'#eadfae', success:'#16845b', warning:'#f39c12', danger:'#c43d3d'},
-    laranja: {brand:'#b93800', sidebar:'#6f2200', accent:'#b93800', background:'#fff7ed', surface:'#ffffff', text:'#431407', muted:'#8c5a3c', border:'#fed7aa', success:'#16845b', warning:'#f39c12', danger:'#c43d3d'},
+    roxo: {brand:'#6b21a8', sidebar:'#3b0764', accent:'#7e22ce', background:'#faf5ff', surface:'#ffffff', text:'#2e1065', muted:'#6b5b7d', border:'#e9d5ff', success:'#27ae60', warning:'#e74c3c', danger:'#e74c3c'},
+    amarelo: {brand:'#8a6d00', sidebar:'#594700', accent:'#8a6d00', background:'#fffdf2', surface:'#ffffff', text:'#3d3518', muted:'#746c48', border:'#eadfae', success:'#27ae60', warning:'#e74c3c', danger:'#e74c3c'},
+    laranja: {brand:'#b93800', sidebar:'#6f2200', accent:'#b93800', background:'#fff7ed', surface:'#ffffff', text:'#431407', muted:'#8c5a3c', border:'#fed7aa', success:'#27ae60', warning:'#e74c3c', danger:'#e74c3c'},
   };
   const $ = id => document.getElementById(id);
   const presetInput = $('themePreset');

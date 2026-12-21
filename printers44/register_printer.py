@@ -84,9 +84,18 @@ def create_printer_record(values, existing, root=None):
     ids = [printer.get("id") for printer in existing if isinstance(printer.get("id"), int)]
     printer_id = max(ids, default=0) + 1
     base_url = printer_base_url({"ip": ip, "baseUrl": values.get("baseUrl")})
+    # TLS/auth como dado da impressora (Fase 4): exceção explícita ou CA.
+    tls_verify = values.get("tlsVerify")
+    if tls_verify is not None and not isinstance(tls_verify, (bool, str)):
+        raise ValueError("tlsVerify precisa ser booleano ou caminho de CA.")
+    tls_ca_path = str(values.get("tlsCaPath") or "").strip()
+    auth_scheme = str(values.get("authScheme") or "").strip().casefold()
+    if auth_scheme and auth_scheme not in ("form", "basic", "digest"):
+        raise ValueError("authScheme precisa ser form, basic ou digest.")
     return {
         "id": printer_id,
         "name": name,
+        "shortName": str(values.get("shortName") or "").strip(),
         "assetTag": str(values.get("assetTag", "")).strip(),
         "serial": serial,
         "model": str(values.get("model", "")).strip(),
@@ -100,6 +109,9 @@ def create_printer_record(values, existing, root=None):
         "maintenanceAuthRequired": bool(values.get("maintenanceAuthRequired", False)),
         "printerPoolId": str(values.get("printerPoolId") or "").strip(),
         "printerPoolName": str(values.get("printerPoolName") or "").strip(),
+        **({"tlsVerify": tls_verify} if tls_verify is not None else {}),
+        **({"tlsCaPath": tls_ca_path} if tls_ca_path else {}),
+        **({"authScheme": auth_scheme} if auth_scheme else {}),
     }
 
 
@@ -197,6 +209,7 @@ def main():
     print("Informe o nome, serial, modelo, local e endereço usado para acessar a impressora.\n")
     ip = _validate_ip(_prompt("IP ou nome de host"))
     name = _prompt("Nome exibido no painel")
+    short_name = _prompt("Nome curto (opcional, para gráficos)", required=False)
     serial = _prompt("Número de série")
     model = _prompt("Modelo", required=False)
     location = _prompt("Localização", default=name, required=False)
@@ -213,7 +226,7 @@ def main():
             print(f"  · {pool.get('name')} ({len(pool.get('printerSerials', []))} impressora(s))")
     pool_name = input("Pool compartilhado (nome existente ou novo; vazio para deixar sem pool): ").strip()
     values = {
-        "ip": ip, "name": name, "serial": serial, "model": model,
+        "ip": ip, "name": name, "shortName": short_name, "serial": serial, "model": model,
         "location": location, "assetTag": asset_tag, "macAddress": mac_address,
         "baseUrl": base_url, "maintenancePath": maintenance_path,
         "maintenanceAuthRequired": auth_required,

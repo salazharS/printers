@@ -37,6 +37,11 @@ def _legacy_toner_path(root, printer):
 
 
 def monitored_consumables(root, printer):
+    """Consumíveis monitorados: leituras + catálogo declarado do perfil.
+
+    Itens de manutenção pré-coleta vêm do catálogo como dado (perfil ou
+    seed do perfil correspondente) — nunca injetados para toda impressora.
+    """
     folder = printer_folder(root, printer.get("serial", ""))
     readings = os.path.join(folder, "readings")
     items = []
@@ -44,23 +49,52 @@ def monitored_consumables(root, printer):
         for filename in sorted(os.listdir(readings)):
             if not filename.lower().endswith(".json"):
                 continue
-            data = read_json(os.path.join(readings, filename), {})
+            try:
+                data = read_json(os.path.join(readings, filename), {})
+            except (OSError, ValueError):
+                # Quarentena (Fase 2/7): leitura corrompida fica no disco,
+                # fora do catálogo/análise, sem derrubar a frota.
+                continue
+            if not isinstance(data, dict):
+                continue
             consumable = data.get("consumable", {})
             key = str(consumable.get("key") or os.path.splitext(filename)[0])
             name = str(consumable.get("name") or key)
-            items.append({"key": key, "name": name})
-    # Maintenance supplies are valid inventory categories even before the
-    # first successful collection has produced a reading file for them.
+            item = {"key": key, "name": name}
+            for field in ("type", "color"):
+                if consumable.get(field):
+                    item[field] = consumable[field]
+            items.append(item)
+    catalog = _profile_catalog(root, printer)
+    from .consumable_catalog import with_catalog_fields
+    items = [with_catalog_fields(item, catalog) for item in items]
     known = {item["key"] for item in items}
-    for key, name in (
-        ("laser unit", "Unidade laser"),
-        ("paper feeding kit mp", "Kit de alimentação de papel MF"),
-        ("paper feeding kit 1", "Kit de alimentação de papel 1"),
-        ("fuser unit", "Unidade do fusor"),
-    ):
-        if key not in known:
-            items.append({"key": key, "name": name})
+    for entry in catalog:
+        key = str(entry.get("key") or "")
+        if key and key not in known:
+            items.append(with_catalog_fields(
+                {"key": key, "name": str(entry.get("name") or key),
+                 **({"type": entry["type"]} if entry.get("type") else {}),
+                 **({"color": entry["color"]} if entry.get("color") else {})}, catalog))
     return items
+
+
+def _profile_catalog(root, printer):
+    profile_id = str(printer.get("manufacturer") or printer.get("profileId") or "").strip()
+    if not profile_id:
+        return []
+    profile = None
+    try:
+        from .printer_profiles import get_profile, profile_consumables, profile_path
+        # Leitura de catálogo não semeia arquivo: sem config, vale o seed.
+        if os.path.isfile(profile_path(root)):
+            profile = get_profile(profile_id, root)
+    except Exception:
+        profile = None
+    if profile:
+        return profile_consumables(profile)
+    from .seeds import catalog_seed_for
+    return catalog_seed_for(profile_id)
 
 
 def load_purchases(root, printer, consumables=None):

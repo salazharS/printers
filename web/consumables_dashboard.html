@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Relatórios · Printers 4.4</title>
   <link rel="stylesheet" href="app_theme.css">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <link rel="stylesheet" href="icons.css">
   <style>
     .chart-filter-current-scope{margin:.2rem 0 0;color:#667788;font-size:.87rem}
     .chart-comparison-grid{display:grid;grid-template-columns:minmax(0,1fr) 0fr;gap:0;transition:grid-template-columns .38s cubic-bezier(.2,.75,.25,1),gap .38s ease}
@@ -165,7 +165,6 @@
     const numberFormat = new Intl.NumberFormat('pt-BR', {maximumFractionDigits: 0});
     const currencyFormat = new Intl.NumberFormat('pt-BR', {style:'currency',currency:'BRL'});
     const monthFormat = new Intl.DateTimeFormat('pt-BR', {month: 'short', year: '2-digit'});
-    // Ordem alfabética do catálogo: ALMOXERIFADO, ALMOXERIFADO 2ºANDAR, FATURAMENTO, FINANCEIRO, PCP, RH, VENDAS.
     const BASE_CHART_COLORS = ['#f19a28','#8252a4','#587f93','#d55255','#159d8b','#2f78d0','#b76896','#4f9f68'];
     function chartColorFromHsl(hue,saturation,lightness) {
       const chroma=(1-Math.abs(2*lightness-1))*saturation;const segment=hue/60;const secondary=chroma*(1-Math.abs(segment%2-1));
@@ -865,7 +864,7 @@
       const state=chartInteractions.get(id);if(state)state.entryFrame=requestAnimationFrame(tick);
       chartEntryTimers.set(id,setTimeout(finish,duration+180));
     }
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden)[...chartEntryFinishes.values()].forEach(finish=>finish())});
+    PrintersShell.on(document,'visibilitychange',()=>{if(!document.hidden)[...chartEntryFinishes.values()].forEach(finish=>finish())});
     function renderAccessibleTable(bodyId,captionId,headers,rows,captionText){
       const body=$(bodyId),table=body.closest('table'),caption=$(captionId),head=table.querySelector('thead');
       caption.textContent=captionText;
@@ -921,7 +920,7 @@
       $('chartFilterFooter').style.setProperty('--compare-period-height',`${periodHeight}px`);
     }
     let comparisonAlignFrame=0;
-    window.addEventListener('resize',()=>{if(comparisonAlignFrame)return;comparisonAlignFrame=requestAnimationFrame(()=>{comparisonAlignFrame=0;alignComparisonCharts()})});
+    PrintersShell.on(window,'resize',()=>{if(comparisonAlignFrame)return;comparisonAlignFrame=requestAnimationFrame(()=>{comparisonAlignFrame=0;alignComparisonCharts()})});
     const primaryChartTarget={title:'chartTitle',description:'chartDescription',canvas:'reportChart',legend:'chartLegend',empty:'chartEmpty',hover:'chartHoverValue',tableBody:'chartDataTableBody',tableCaption:'chartDataTableCaption'};
     const compareChartTarget={title:'compareChartTitle',description:'compareChartDescription',canvas:'compareChart',legend:'compareChartLegend',empty:'compareChartEmpty',hover:'compareChartHoverValue',tableBody:'compareDataTableBody',tableCaption:'compareDataTableCaption'};
     function radarComparisonActive() { return comparisonEnabled&&$('chartType').value==='radar'&&$('compareType').value==='radar'; }
@@ -1032,7 +1031,7 @@
     document.querySelectorAll('[data-summary]').forEach(button=>button.addEventListener('click',()=>openReportDetail(button.dataset.summary,button)));
     $('closeReportDetail').addEventListener('click',closeReportDetail);
     $('reportDetailModal').addEventListener('click',event=>{if(event.target.matches('[data-close-report-detail]'))closeReportDetail()});
-    document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('reportDetailModal').hidden)closeReportDetail()});
+    PrintersShell.on(document,'keydown',event=>{if(event.key==='Escape'&&!$('reportDetailModal').hidden)closeReportDetail()});
     $('periodPresets').addEventListener('click',event=>{const button=event.target.closest('button[data-period]');if(!button)return;setPeriod(button.dataset.period);if(button.dataset.period!=='custom')applyReportFilters();else if($('globalFrom').value&&$('globalTo').value)applyReportFilters()});
     ['globalFrom','globalTo'].forEach(id=>$(id).addEventListener('change',()=>{if($('periodPresets').querySelector('button.active')?.dataset.period==='custom'&&$('globalFrom').value&&$('globalTo').value)applyReportFilters()}));
     $('chartMetric').addEventListener('change',renderChart);
@@ -1043,7 +1042,7 @@
     $('comparePeriodPresets').addEventListener('click',event=>{const button=event.target.closest('button[data-period]');if(!button)return;setComparePeriod(button.dataset.period);if(button.dataset.period!=='custom')applyCompareFilters();else if($('compareFrom').value&&$('compareTo').value)applyCompareFilters()});
     ['compareFrom','compareTo'].forEach(id=>$(id).addEventListener('change',()=>{if($('comparePeriodPresets').querySelector('button.active')?.dataset.period==='custom'&&$('compareFrom').value&&$('compareTo').value)applyCompareFilters()}));
     ['compareMetric','compareGrouping','compareType','compareSortOrder'].forEach(id=>$(id).addEventListener('change',renderCompareChart));
-    document.addEventListener('pointerdown',event=>{document.querySelectorAll('details.check-picker[open]').forEach(picker=>{if(!picker.contains(event.target))picker.open=false})});
+    PrintersShell.on(document,'pointerdown',event=>{document.querySelectorAll('details.check-picker[open]').forEach(picker=>{if(!picker.contains(event.target))picker.open=false})});
     const observationFiltersModal=$('observationFiltersModal');
     const closeObservationFilters=()=>{observationFiltersModal.style.display='none';observationFiltersModal.setAttribute('aria-hidden','true')};
     $('openObservationFilters').addEventListener('click',()=>{observationFiltersModal.style.display='block';observationFiltersModal.setAttribute('aria-hidden','false');$('observationFrom').focus()});
@@ -1053,10 +1052,10 @@
     $('clearObservationFilters').addEventListener('click',()=>{['observationFrom','observationTo','observationSearch'].forEach(id=>$(id).value='');$('observationPrinter').value='';$('observationSupply').value='';observationPage=1;renderObservations();closeObservationFilters()});
     $('observationSearch').addEventListener('input',()=>{observationPage=1;renderObservations()});
     $('observationsRowsPerPage').addEventListener('change',event=>{observationPageSize=Number(event.target.value)||20;observationPage=1;renderObservations()});
-    document.addEventListener('keydown',event=>{if(event.key==='Escape')closeObservationFilters()});
+    PrintersShell.on(document,'keydown',event=>{if(event.key==='Escape')closeObservationFilters()});
     $('observationsPrev').addEventListener('click',()=>{observationPage=Math.max(1,observationPage-1);renderObservations()});$('observationsNext').addEventListener('click',()=>{observationPage++;renderObservations()});
 
-    window.addEventListener('resize',renderChart);
+    PrintersShell.on(window,'resize',renderChart);
     $('chartComparisonGrid').addEventListener('transitionend',event=>{if(event.target===event.currentTarget&&event.propertyName==='grid-template-columns'&&comparisonEnabled)renderChart()});
     $('reportChart').addEventListener('pointermove',event=>showChartHoverValue(event,'reportChart','chartHoverValue'));
     $('reportChart').addEventListener('pointerleave',()=>hideChartHoverValue('chartHoverValue','reportChart'));

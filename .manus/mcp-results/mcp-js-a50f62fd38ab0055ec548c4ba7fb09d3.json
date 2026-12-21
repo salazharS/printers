@@ -1,0 +1,21 @@
+Computer Use JS state was preserved. Completed actions were not rolled back; refresh stale UI handles and continue only the remaining work.
+{"location":"at <anonymous> (computer-use.js:2:13)"}
+output.write requires a JSON-serializable value
+## Identify apps and windows
+
+Use `computer_use_status` when native helper readiness or permissions are uncertain. Use `list_apps` to obtain canonical application identities and targetable windows.
+
+Choose the narrowest reliable selector:
+
+1. **`window_id`:** target one exact native `HWND` returned by current state. Prefer it for multi-window apps and dialogs.
+2. **`process_id`:** target a known running process when it has one relevant window.
+3. **`app_user_model_id`:** target a canonical installed or packaged app identity returned by `list_apps`.
+4. **`executable_path`:** target a specific desktop executable.
+5. **`window_title`:** use only when the exact case-insensitive title matches one visible window.
+6. **Display name:** use only when unambiguous; refine ambiguous names before acting.
+
+Do not combine `window_id` with another target selector when the schema forbids it. Do not guess an AUMID, executable path, PID, or HWND.
+
+At workflow start, record the canonical app identity, PID, exact HWND, window title, screenshot ID, screenshot dimensions, and current visible state. Reacquire them after a dialog, modal, tab tear-out, window recreation, app restart, or navigation that changes the surface.
+
+`open_app` normally activates its target. Use it only when opening or foregrounding the app is allowed. If the user requires an already-running app to remain backgrounded, do not call it as a convenience.

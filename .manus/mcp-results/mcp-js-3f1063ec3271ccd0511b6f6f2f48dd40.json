@@ -1,0 +1,8 @@
+Computer Use JS state was preserved. Completed actions were not rolled back; refresh stale UI handles and continue only the remaining work.
+{"code":"APP_NOT_FOUND_OR_AMBIGUOUS","method":"get_app_state","callIndex":1,"nextAction":"refresh_apps_or_open_app","progress":{"completedPhaseCount":0,"budget":{"limit":64,"used":1,"remaining":63,"pending":0},"phase":null,"lastCompletedCall":{},"completedCallCount":0,"completedPhases":[],"completedCallIndices":[]}}
+get_app_state (call 1): [computer_use.meta/v1] {"code":"APP_NOT_FOUND_OR_AMBIGUOUS","nextAction":"refresh_apps_or_open_app","sameCallRetryable":false,"status":"error","tool":"get_app_state","type":"computer_use.error"}
+App window match is ambiguous (2 visible windows); provide window_id or a more specific window_title.
+Next action: refresh_apps_or_open_app.
+[computer_use.meta/v1] {"code":"APP_NOT_FOUND_OR_AMBIGUOUS","nextAction":"refresh_apps_or_open_app","sameCallRetryable":false,"status":"error","tool":"get_app_state","type":"computer_use.error"}
+App window match is ambiguous (2 visible windows); provide window_id or a more specific window_title.
+Next action: refresh_apps_or_open_app.

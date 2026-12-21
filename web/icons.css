@@ -1,0 +1,83 @@
+/* Ícones locais (Fase 5): substitui a fonte de ícones via CDN.
+   Painel de LAN não busca rede externa; as classes fa-* usadas nas
+   páginas são mapeadas para glifos Unicode do sistema. Aparência é
+   aproximada de propósito — sem fonte/binário de terceiro no bundle.
+   Ícone novo na página exige entrada aqui (teste de contrato confere). */
+.fas,.fa-solid,.fa-regular,.far,.fab{
+  display:inline-block;min-width:1.25em;text-align:center;
+  font-style:normal;font-weight:400;line-height:1;
+  font-family:"Segoe UI Symbol","Noto Sans Symbols 2","Apple Symbols",sans-serif;
+}
+.fas::before,.fa-solid::before,.fa-regular::before,.far::before,.fab::before{content:"•"}
+.fa-arrow-left::before{content:"←"}
+.fa-arrow-right-from-bracket::before{content:"⇥"}
+.fa-arrows-rotate::before{content:"⟳"}
+.fa-bars::before{content:"☰"}
+.fa-bell::before{content:"🔔"}
+.fa-box::before{content:"📦"}
+.fa-box-open::before{content:"📂"}
+.fa-boxes::before{content:"🗃️"}
+.fa-boxes-stacked::before{content:"🗄️"}
+.fa-calendar-check::before{content:"📅"}
+.fa-calendar-xmark::before{content:"🗓️✕"}
+.fa-cart-shopping::before{content:"🛒"}
+.fa-certificate::before{content:"📜"}
+.fa-chart-bar::before{content:"📊"}
+.fa-chart-column::before{content:"▥"}
+.fa-chart-line::before{content:"📈"}
+.fa-chart-simple::before{content:"▤"}
+.fa-check::before{content:"✓"}
+.fa-check-circle::before{content:"✅"}
+.fa-chevron-down::before{content:"▾"}
+.fa-chevron-left::before{content:"‹"}
+.fa-chevron-right::before{content:"›"}
+.fa-chevron-up::before{content:"▴"}
+.fa-cloud::before{content:"☁️"}
+.fa-code::before{content:"</>"}
+.fa-code-compare::before{content:"⇄"}
+.fa-coins::before{content:"🪙"}
+.fa-download::before{content:"⬇"}
+.fa-droplet::before{content:"💧"}
+.fa-exclamation-triangle::before{content:"⚠️"}
+.fa-external-link-alt::before{content:"↗"}
+.fa-file-alt::before{content:"📄"}
+.fa-file-csv::before{content:"🧾"}
+.fa-file-lines::before{content:"📃"}
+.fa-file-signature::before{content:"✒️"}
+.fa-filter::before{content:"▼"}
+.fa-floppy-disk::before{content:"💾"}
+.fa-gauge-high::before{content:"⏱️"}
+.fa-gear::before{content:"⚙️"}
+.fa-home::before{content:"⌂"}
+.fa-leaf::before{content:"🍃"}
+.fa-list::before{content:"≣"}
+.fa-lock::before{content:"🔒"}
+.fa-minus::before{content:"−"}
+.fa-network-wired::before{content:"🌐"}
+.fa-palette::before{content:"🎨"}
+.fa-pause::before{content:"❚❚"}
+.fa-pen::before{content:"✎"}
+.fa-pen-to-square::before{content:"📝"}
+.fa-play::before{content:"▶"}
+.fa-plug::before{content:"🔌"}
+.fa-plus::before{content:"+"}
+.fa-print::before{content:"🖨️"}
+.fa-right-left::before{content:"⇆"}
+.fa-right-to-bracket::before{content:"⇤"}
+.fa-save::before{content:"💾"}
+.fa-search::before{content:"🔍"}
+.fa-seedling::before{content:"🌱"}
+.fa-server::before{content:"🖥️"}
+.fa-shield-halved::before{content:"🛡️"}
+.fa-sliders::before{content:"🎚️"}
+.fa-sync-alt::before{content:"↻"}
+.fa-table-columns::before{content:"🗂️"}
+.fa-times::before{content:"✕"}
+.fa-times-circle::before{content:"⊗"}
+.fa-trash::before{content:"🗑️"}
+.fa-tree::before{content:"🌳"}
+.fa-triangle-exclamation::before{content:"⚠️"}
+.fa-user-check::before{content:"👤"}
+.fa-user-shield::before{content:"🛡️"}
+.fa-users-gear::before{content:"👥"}
+.fa-xmark::before{content:"✕"}

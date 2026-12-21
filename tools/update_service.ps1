@@ -1,91 +1,243 @@
+# Atualizacao com rollback que restaura (Fase 6 do roadmap 4.5).
+#
+# Fluxo: build reprodutivel em staging (servico intocado; testes do
+# build abortam antes de qualquer parada) -> confere SHA256 do exe
+# staged -> backup datado do exe + codigo em .build\recovery\update-*
+# -> para o servico (se rodando) -> troca o exe -> install_service.ps1
+# (ACL, segredo, binPath, health) com -NoBackup, porque o backup e
+# deste script.
+#
+# Falha em qualquer ponto apos a troca: para o servico, restaura exe e
+# codigo do backup datado, restaura binPath/conta lidos via CIM
+# (Win32_Service.PathName, caminho com espacos entre aspas) e religa
+# SOMENTE se estava rodando. Servico parado pelo operador continua
+# parado apos update falho e apos update com sucesso.
+# config/ e data/ nunca sao tocados aqui.
+#
+# Uso (elevado): tools\compilar_printers44.bat
+#   ou .\tools\update_service.ps1 [-Root <pasta>] [-ServiceName <nome>]
+param(
+    [string]$Root = '',
+    [string]$ServiceName = 'printers'
+)
 $ErrorActionPreference = 'Stop'
-$root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
-$exe = Join-Path $root 'printers44.exe'
-$staging = Join-Path $root '.build\deployment'
+if (-not $Root) { $Root = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path) }
+$Root = [System.IO.Path]::GetFullPath($Root).TrimEnd('\')
+$exe = Join-Path $Root 'printers44.exe'
+$staging = Join-Path $Root '.build\deployment'
 $stagedExe = Join-Path $staging 'printers44.exe'
-$buildScript = Join-Path $root 'tools\build_printers44.ps1'
-$installScript = Join-Path $root 'tools\install_service.ps1'
-$serviceName = 'printers'
-$serviceExisted = $false
-$serviceProcessId = 0
+$buildScript = Join-Path $Root 'tools\build_printers44.ps1'
+$installScript = Join-Path $Root 'tools\install_service.ps1'
 
-$identity = [Security.Principal.WindowsIdentity]::GetCurrent()
-$principal = [Security.Principal.WindowsPrincipal]::new($identity)
+function Copy-WithRetry($from, $to, [int]$tries = 30) {
+    for ($i = 1; $i -le $tries; $i++) {
+        try { Copy-Item -LiteralPath $from -Destination $to -Force -ErrorAction Stop; return }
+        catch {
+            if ($i -eq $tries) { throw }
+            Start-Sleep -Seconds 1
+        }
+    }
+}
+function Get-ServiceInfo([string]$name) {
+    $escaped = $name.Replace("'", "''")
+    $cim = Get-CimInstance Win32_Service -Filter "Name='$escaped'" -ErrorAction SilentlyContinue
+    if (-not $cim) { return $null }
+    $pathName = [string]$cim.PathName
+    $exePath = ''; $arguments = ''
+    if ($pathName -match '^\s*"([^"]+)"\s*(.*)$') {
+        $exePath = $Matches[1]; $arguments = $Matches[2].Trim()
+    }
+    elseif ($pathName -match '^\s*(.+?\.exe)\s*(.*)$') {
+        $exePath = $Matches[1].Trim(); $arguments = $Matches[2].Trim()
+    }
+    return @{
+        PathName = $pathName; ExePath = $exePath; Arguments = $arguments
+        Account = [string]$cim.StartName; ProcessId = [int]$cim.ProcessId
+        State = [string]$cim.State
+    }
+}
+function Sync-CodeDirectory([string]$sourceDir, [string]$destinationDir) {
+    $leaf = Split-Path -Leaf $destinationDir
+    if ($leaf -notin @('web', 'printers44', 'tools', 'tests')) {
+        throw "Espelho recusado fora de web/printers44/tools/tests: $destinationDir"
+    }
+    if (-not (Test-Path -LiteralPath $sourceDir -PathType Container)) { return $false }
+    New-Item -ItemType Directory -Path $destinationDir -Force | Out-Null
+    & robocopy $sourceDir $destinationDir /MIR /XD __pycache__ /NFL /NDL /NJH /NP /R:2 /W:2 | Out-Null
+    if ($LASTEXITCODE -ge 8) { throw "Falha ao restaurar $leaf (robocopy $LASTEXITCODE)." }
+    return $true
+}
+function Stop-ServiceAndWait([string]$name, [int]$processId) {
+    $service = Get-Service -Name $name -ErrorAction SilentlyContinue
+    if (-not $service -or $service.Status -eq 'Stopped') { return }
+    Stop-Service -Name $name -Force
+    (Get-Service -Name $name).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(90))
+    # O SCM pode dizer Stopped um instante antes de o processo liberar
+    # a imagem do exe; aguardar o PID exato sair antes de copiar.
+    if ($processId -gt 0) {
+        $deadline = (Get-Date).AddSeconds(45)
+        while ((Get-Process -Id $processId -ErrorAction SilentlyContinue) -and (Get-Date) -lt $deadline) {
+            Start-Sleep -Milliseconds 500
+        }
+        if (Get-Process -Id $processId -ErrorAction SilentlyContinue) {
+            throw "O servico parou, mas o processo $processId ainda nao encerrou. Troca cancelada para nao corromper o executavel."
+        }
+    }
+}
+
+$principal = [Security.Principal.WindowsPrincipal]::new([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     throw 'Execute tools/compilar_printers44.bat como administrador.'
 }
 
-try {
-    $service = Get-Service -Name $serviceName -ErrorAction SilentlyContinue
-    $serviceExisted = $null -ne $service
+$previousInfo = Get-ServiceInfo $ServiceName
+$serviceExisted = $null -ne $previousInfo
+$serviceWasRunning = $serviceExisted -and $previousInfo.State -eq 'Running'
+$stamp = (Get-Date -Format 'yyyyMMdd-HHmmss') + "-$PID"
+$backupDir = Join-Path $Root ".build\recovery\update-$stamp"
+$backupMade = $false
+$backedUpDirs = @()
+$exeExisted = Test-Path -LiteralPath $exe
+$replaced = $false
+$weStopped = $false
 
-    # Compile away from the live path. This avoids PyInstaller deleting an EXE
-    # that Windows or the service still has open.
+try {
+    # 1. Build em staging, longe do caminho vivo. Inclui testes: falha
+    #    aqui nao para o servico nem toca no exe atual.
     & $buildScript -OutputDirectory $staging
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $stagedExe)) {
-        throw 'A compilação do executável em staging falhou.'
+        throw 'A compilacao do executavel em staging falhou; servico nao foi tocado.'
     }
-
-    if ($serviceExisted) {
-        $service = Get-Service -Name $serviceName
-        if ($service.Status -ne 'Stopped') {
-            $serviceProcessId = [int](Get-CimInstance Win32_Service -Filter "Name='$serviceName'").ProcessId
-            Stop-Service -Name $serviceName -Force
-            (Get-Service -Name $serviceName).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(90))
+    # 2. Conferir o hash publicado pelo build antes de parar qualquer coisa.
+    $hashFile = "$stagedExe.sha256"
+    if (Test-Path -LiteralPath $hashFile) {
+        $expected = ((Get-Content -LiteralPath $hashFile -TotalCount 1) -split '\s+')[0].ToLowerInvariant()
+        $actual = (Get-FileHash -LiteralPath $stagedExe -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($expected -ne $actual) {
+            throw "SHA256 do exe em staging diverge do publicado ($expected != $actual); atualizacao abortada sem parar o servico."
         }
+        Write-Host "SHA256 do novo executavel conferido: $actual"
+    }
 
-        # SCM can report Stopped just before the service process releases its
-        # executable image. Wait for that exact process to exit before copying.
-        if ($serviceProcessId -gt 0) {
-            $deadline = (Get-Date).AddSeconds(45)
-            while ((Get-Process -Id $serviceProcessId -ErrorAction SilentlyContinue) -and (Get-Date) -lt $deadline) {
-                Start-Sleep -Milliseconds 500
-            }
-            if (Get-Process -Id $serviceProcessId -ErrorAction SilentlyContinue) {
-                throw "O serviço parou, mas o processo $serviceProcessId ainda não encerrou. A troca foi cancelada para evitar corromper o executável."
-            }
+    # 3. Backup datado do exe + codigo atuais (config/data fora).
+    New-Item -ItemType Directory -Path $backupDir -Force | Out-Null
+    if ($exeExisted) { Copy-WithRetry $exe (Join-Path $backupDir 'printers44.exe') }
+    foreach ($dir in 'web', 'printers44', 'tools', 'tests') {
+        if (Test-Path -LiteralPath (Join-Path $Root $dir) -PathType Container) {
+            Copy-Item -LiteralPath (Join-Path $Root $dir) -Destination $backupDir -Recurse -Force
+            $backedUpDirs += $dir
         }
     }
-
-    $backupDirectory = Join-Path $root '.build\recovery'
-    New-Item -ItemType Directory -Path $backupDirectory -Force | Out-Null
-    if (Test-Path -LiteralPath $exe) {
-        Copy-Item -LiteralPath $exe -Destination (Join-Path $backupDirectory 'printers44.previous.exe') -Force
+    if (Test-Path -LiteralPath (Join-Path $Root 'printers44_main.py')) {
+        Copy-WithRetry (Join-Path $Root 'printers44_main.py') (Join-Path $backupDir 'printers44_main.py')
     }
-    # Verify the destination is no longer held open before the replacement.
+    $manifest = @(
+        "carimbo=$stamp", "raiz=$Root", "servico=$ServiceName",
+        "existia=$serviceExisted", "rodando=$serviceWasRunning",
+        "binPathAnterior=$(if ($previousInfo) { $previousInfo.PathName })",
+        "contaAnterior=$(if ($previousInfo) { $previousInfo.Account })",
+        "exeExistia=$exeExisted", "pastas=$($backedUpDirs -join ',')"
+    )
+    [System.IO.File]::WriteAllText((Join-Path $backupDir 'manifest.txt'),
+        (($manifest -join "`r`n") + "`r`n"),
+        (New-Object System.Text.UTF8Encoding($false)))
+    $backupMade = $true
+    Write-Host "Backup do estado anterior em $backupDir"
+
+    # 4. Parar (se rodando), trocar o exe, instalar/configurar.
+    if ($serviceWasRunning) {
+        Stop-ServiceAndWait $ServiceName $previousInfo.ProcessId
+        $weStopped = $true
+    }
     if (Test-Path -LiteralPath $exe) {
-        $fileCheck = [System.IO.File]::Open($exe, [System.IO.FileMode]::Open, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+        $fileCheck = [System.IO.File]::Open($exe, [System.IO.FileMode]::Open,
+            [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
         $fileCheck.Dispose()
     }
-    Copy-Item -LiteralPath $stagedExe -Destination $exe -Force
+    Copy-WithRetry $stagedExe $exe
+    $replaced = $true
 
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $installScript -Root $root -Source $staging -ServiceName $serviceName
+    $installArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $installScript,
+                     '-Root', $Root, '-Source', $staging,
+                     '-ServiceName', $ServiceName, '-NoBackup')
+    if ($serviceWasRunning -or -not $serviceExisted) { $installArgs += '-StartAfterInstall' }
+    & powershell.exe @installArgs
     if ($LASTEXITCODE -ne 0) {
-        throw "O instalador retornou código de saída $LASTEXITCODE."
+        throw "O instalador retornou codigo de saida $LASTEXITCODE."
     }
-    Write-Host 'Atualização concluída; serviço printers ativo.'
+
+    $buildInfoPath = Join-Path $staging 'build-info.json'
+    if (Test-Path -LiteralPath $buildInfoPath) {
+        $info = Get-Content -LiteralPath $buildInfoPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        Write-Host "Versao instalada: $($info.version) (commit $($info.commit), SHA256 $($info.exeSha256))"
+    }
+    if ($serviceWasRunning -or -not $serviceExisted) {
+        Write-Host "Atualizacao concluida; servico $ServiceName ativo. Backup anterior em $backupDir"
+    }
+    else {
+        Write-Host "Atualizacao concluida; servico $ServiceName permanece parado, como estava. Backup anterior em $backupDir"
+    }
 }
 catch {
     $failure = $_
-    Write-Host "FALHA NA ATUALIZAÇÃO: $($failure.Exception.Message)" -ForegroundColor Red
-    if (Test-Path -LiteralPath $exe) {
-        $holders = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.ExecutablePath -and $_.ExecutablePath -ieq $exe } | Select-Object ProcessId, CommandLine)
-        if ($holders.Count -gt 0) {
-            Write-Host 'Processos que ainda usam o executável:' -ForegroundColor Yellow
-            $holders | Format-Table -AutoSize | Out-Host
+    Write-Host "FALHA NA ATUALIZACAO: $($failure.Exception.Message)" -ForegroundColor Red
+    try {
+        if ($replaced -and $backupMade) {
+            # Rollback que restaura: servico parado, exe/codigo do
+            # backup datado, binPath/conta anteriores via CIM.
+            $currentInfo = Get-ServiceInfo $ServiceName
+            $currentPid = if ($currentInfo) { $currentInfo.ProcessId } else { 0 }
+            Stop-ServiceAndWait $ServiceName $currentPid
+            $backupExe = Join-Path $backupDir 'printers44.exe'
+            if (Test-Path -LiteralPath $backupExe) { Copy-WithRetry $backupExe $exe }
+            elseif (-not $exeExisted -and (Test-Path -LiteralPath $exe)) {
+                Remove-Item -LiteralPath $exe -Force
+            }
+            $backupMain = Join-Path $backupDir 'printers44_main.py'
+            if (Test-Path -LiteralPath $backupMain) {
+                Copy-WithRetry $backupMain (Join-Path $Root 'printers44_main.py')
+            }
+            foreach ($dir in $backedUpDirs) {
+                [void](Sync-CodeDirectory (Join-Path $backupDir $dir) (Join-Path $Root $dir))
+            }
+            if ($previousInfo -and $previousInfo.ExePath) {
+                if ($previousInfo.Account) {
+                    & sc.exe config $ServiceName obj= $previousInfo.Account | Out-Null
+                    if ($LASTEXITCODE -ne 0) { Write-Warning 'Nao foi possivel restaurar a conta anterior.' }
+                }
+                $binValue = "`"$($previousInfo.ExePath)`""
+                if ($previousInfo.Arguments) { $binValue += " $($previousInfo.Arguments)" }
+                & sc.exe config $ServiceName binPath= $binValue | Out-Null
+                if ($LASTEXITCODE -ne 0) { Write-Warning 'Nao foi possivel restaurar o binPath anterior.' }
+            }
+            Write-Warning "Executavel/codigo anteriores restaurados de $backupDir"
+        }
+        elseif ($weStopped) {
+            Write-Warning 'Falha antes da troca: executavel anterior intacto.'
+        }
+        # Religa somente se estava rodando; parado continua parado.
+        if ($serviceWasRunning) {
+            $service = Get-Service -Name $ServiceName -ErrorAction SilentlyContinue
+            if ($service -and $service.Status -ne 'Running') {
+                Start-Service -Name $ServiceName
+                (Get-Service -Name $ServiceName).WaitForStatus('Running', [TimeSpan]::FromSeconds(90))
+            }
+            Write-Warning "Servico $ServiceName restaurado e iniciado apos a falha."
+        }
+        elseif ($serviceExisted) {
+            Write-Warning "Servico $ServiceName permanece parado, como estava antes da tentativa."
         }
     }
-    if ($serviceExisted) {
-        try {
-            $service = Get-Service -Name $serviceName
-            if ($service.Status -ne 'Running') {
-                Start-Service -Name $serviceName
-                (Get-Service -Name $serviceName).WaitForStatus('Running', [TimeSpan]::FromSeconds(90))
-                Write-Warning 'O serviço printers foi restaurado após a falha.'
+    catch {
+        Write-Warning "Rollback incompleto; verifique o servico manualmente (backup em $backupDir). Detalhe: $($_.Exception.Message)"
+        if (Test-Path -LiteralPath $exe) {
+            $holders = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+                Where-Object { $_.ExecutablePath -and $_.ExecutablePath -ieq $exe } |
+                Select-Object ProcessId, CommandLine)
+            if ($holders.Count -gt 0) {
+                Write-Host 'Processos que ainda usam o executavel:' -ForegroundColor Yellow
+                $holders | Format-Table -AutoSize | Out-Host
             }
-        }
-        catch {
-            Write-Warning "Não foi possível restaurar printers automaticamente. No PowerShell elevado, execute: Start-Service printers. Detalhe: $($_.Exception.Message)"
         }
     }
     exit 1

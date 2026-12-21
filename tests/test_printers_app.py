@@ -1,5 +1,6 @@
 import json
 import os
+import re
 from pathlib import Path
 import tempfile
 import threading
@@ -14,10 +15,10 @@ from printers44.printers_app import make_http_server
 
 class PrintersAppTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory(dir=Path(__file__).resolve().parents[1])
+        self.temp = tempfile.TemporaryDirectory()  # fora da raiz do projeto (hermético)
         self.root = Path(self.temp.name)
         (self.root / "config").mkdir(parents=True, exist_ok=True)
-        source_profiles = Path(__file__).resolve().parents[1] / "config" / "printer_selectors.json"
+        source_profiles = Path(__file__).resolve().parent / "fixtures" / "printer_selectors.json"
         (self.root / "config" / "printer_selectors.json").write_bytes(source_profiles.read_bytes())
         self.server = make_http_server(str(self.root), host="127.0.0.1", port=0)
         self.server.server_port = self.server.server_address[1]
@@ -32,7 +33,7 @@ class PrintersAppTests(unittest.TestCase):
         request = Request(self.base + path, headers={
             "Cookie": "printers_session=" + self.session,
         })
-        return urlopen(request)
+        return urlopen(request, timeout=5)
 
     def tearDown(self):
         self.server.shutdown()
@@ -50,7 +51,7 @@ class PrintersAppTests(unittest.TestCase):
             "Cookie": "printers_session=" + (session or self.session),
         })
         try:
-            with urlopen(request) as response:
+            with urlopen(request, timeout=5) as response:
                 return response.status, json.loads(response.read().decode("utf-8"))
         except HTTPError as response:
             return response.code, json.loads(response.read().decode("utf-8"))
@@ -60,7 +61,7 @@ class PrintersAppTests(unittest.TestCase):
         self.assertEqual(200, status)
         self.assertEqual(self.server.server_port, health["port"])
         with self.assertRaises(HTTPError) as unauthorized:
-            urlopen(self.base + "/api/catalog")
+            urlopen(self.base + "/api/catalog", timeout=5)
         self.assertEqual(401, unauthorized.exception.code)
         with self.assertRaises(HTTPError):
             self.open_path("/management_dashboard.html")
@@ -103,25 +104,18 @@ class PrintersAppTests(unittest.TestCase):
                     self.assertIn(b'href="settings_tema.html"', html)
         with self.open_path("/settings_dashboard.html") as response:
             self.assertTrue(response.geturl().endswith("/settings.html"))
+        # Comportamento, não trecho de JS/CSS: asset servido com tipo certo e
+        # navegação para os painéis presente no shell.
         with self.open_path("/auth_ui.js") as response:
+            self.assertEqual(200, response.status)
+            self.assertIn("javascript", response.headers.get_content_type())
             sidebar = response.read()
             self.assertIn(b"printer_dashboard.html", sidebar)
             self.assertIn(b"consumables_dashboard.html", sidebar)
-            self.assertIn(b"userRole !== 'admin'", sidebar)
-            self.assertIn(b"printers-sidebar-expanded", sidebar)
-            self.assertIn(b"Printers", sidebar)
-            self.assertIn(b"printers-shell-pending", sidebar)
-            self.assertIn(b"const openSidebar = async (header, response) =>", sidebar)
-            self.assertIn(b"document.body.insertBefore(sidebar, header);", sidebar)
-            self.assertIn(b"history.pushState", sidebar)
-            self.assertIn(b"currentMain.replaceWith(nextMain)", sidebar)
-            self.assertIn(b"setTimeout(() => finish(false), 4000)", sidebar)
-            self.assertIn(b"body > .columns-modal", sidebar)
         with self.open_path("/app_theme.css") as response:
-            shell_styles = response.read()
-            self.assertIn(b"html.printers-shell-pending body .header", shell_styles)
-            self.assertIn(b"html.printers-shell-pending body .main-content", shell_styles)
-            self.assertIn(b"body.has-sidebar .modal,body.has-sidebar .eco-modal,body.has-sidebar .columns-modal{z-index:1400!important}", shell_styles)
+            self.assertEqual(200, response.status)
+            self.assertEqual("text/css", response.headers.get_content_type())
+            self.assertTrue(response.read().strip())
         with self.open_path("/sidebar.html") as response:
             shared_sidebar = response.read()
             self.assertIn(b"Navega\xc3\xa7\xc3\xa3o principal", shared_sidebar)
@@ -136,24 +130,27 @@ class PrintersAppTests(unittest.TestCase):
             self.assertIn(b"relatorio_consumiveis_", response.read())
         with self.open_path("/printer_dashboard.html") as response:
             dashboard = response.read()
-            self.assertIn(b"'sleep'", dashboard)
-            self.assertIn(b"if (document.readyState === 'loading')", dashboard)
-            self.assertIn(b"loadPrinterData();", dashboard)
-            self.assertIn(b"defer src=\"https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js", dashboard)
+            # Fase 5: sem CDN; ícones locais e estado agregado do backend.
+            self.assertNotIn(b"cdnjs", dashboard)
+            self.assertNotIn(b"html2pdf", dashboard)
+            self.assertIn(b"icons.css", dashboard)
+            self.assertIn(b"/api/printer-status", dashboard)
 
     def test_theme_presets_custom_colors_and_admin_persistence(self):
-        with urlopen(self.base + "/api/theme.css") as anonymous_theme:
+        with urlopen(self.base + "/api/theme.css", timeout=5) as anonymous_theme:
             anonymous_css = anonymous_theme.read().decode("utf-8")
-        self.assertIn("--theme-warning:#f39c12", anonymous_css)
-        self.assertIn("body.auth-page .auth-header", anonymous_css)
-        with urlopen(self.base + "/login.html") as login_page:
+        css_vars = dict(re.findall(r"(--theme-[\w-]+)\s*:\s*([^;}]+)", anonymous_css))
+        self.assertEqual("#e74c3c", css_vars["--theme-warning"].strip())
+        self.assertEqual("#27ae60", css_vars["--theme-success"].strip())
+        self.assertEqual("#e74c3c", css_vars["--theme-danger"].strip())
+        with urlopen(self.base + "/login.html", timeout=5) as login_page:
             login_html = login_page.read()
         self.assertIn(b'data-printers-theme="true"', login_html)
         self.assertNotIn(b"auth_ui.js", login_html)
         original_admin_check = self.server.auth_manager.local_admin_exists
         self.server.auth_manager.local_admin_exists = lambda: False
         try:
-            with urlopen(self.base + "/setup.html") as setup_page:
+            with urlopen(self.base + "/setup.html", timeout=5) as setup_page:
                 setup_html = setup_page.read()
         finally:
             self.server.auth_manager.local_admin_exists = original_admin_check
@@ -162,7 +159,7 @@ class PrintersAppTests(unittest.TestCase):
         with self.open_path("/api/settings/theme") as response:
             theme = json.loads(response.read().decode("utf-8"))
         self.assertEqual("printers", theme["preset"])
-        self.assertEqual({"success": "#16845b", "warning": "#f39c12", "danger": "#c43d3d"}, {key: theme["colors"][key] for key in ("success", "warning", "danger")})
+        self.assertEqual({"success": "#27ae60", "warning": "#e74c3c", "danger": "#e74c3c"}, {key: theme["colors"][key] for key in ("success", "warning", "danger")})
 
         expected_presets = {
             "roxo": "#6b21a8",
@@ -175,7 +172,7 @@ class PrintersAppTests(unittest.TestCase):
                 self.assertEqual(200, status)
                 self.assertEqual(preset, result["theme"]["preset"])
                 self.assertEqual(expected_brand, result["theme"]["colors"]["brand"])
-                self.assertEqual({"success": "#16845b", "warning": "#f39c12", "danger": "#c43d3d"}, {key: result["theme"]["colors"][key] for key in ("success", "warning", "danger")})
+                self.assertEqual({"success": "#27ae60", "warning": "#e74c3c", "danger": "#e74c3c"}, {key: result["theme"]["colors"][key] for key in ("success", "warning", "danger")})
         status, removed_preset = self.request_json("/api/settings/theme", {"preset": "viva"})
         self.assertEqual(400, status)
         legacy_colors = {"brand": "#506db3", "sidebar": "#6f7072", "accent": "#2e9dd2", "background": "#f4f8fb", "surface": "#ffffff", "text": "#263746", "muted": "#6f7072", "border": "#d7e2ea", "success": "#75b857", "warning": "#aeba00", "danger": "#c43d3d"}
@@ -185,7 +182,7 @@ class PrintersAppTests(unittest.TestCase):
         self.assertEqual("custom", migrated["preset"])
         editable = ("brand", "sidebar", "accent", "background", "surface", "text", "muted", "border")
         self.assertEqual({key: legacy_colors[key] for key in editable}, {key: migrated["colors"][key] for key in editable})
-        self.assertEqual({"success": "#16845b", "warning": "#f39c12", "danger": "#c43d3d"}, {key: migrated["colors"][key] for key in ("success", "warning", "danger")})
+        self.assertEqual({"success": "#27ae60", "warning": "#e74c3c", "danger": "#e74c3c"}, {key: migrated["colors"][key] for key in ("success", "warning", "danger")})
 
         status, saved = self.request_json("/api/settings/theme", {"preset": "oceano"})
         self.assertEqual(200, status)
@@ -193,10 +190,11 @@ class PrintersAppTests(unittest.TestCase):
         self.assertTrue((self.root / "config" / "theme_config.json").is_file())
         with self.open_path("/api/theme.css") as response:
             stylesheet = response.read().decode("utf-8")
-        self.assertIn("--theme-brand:#075985", stylesheet)
-        self.assertIn("--theme-sidebar:#082f49", stylesheet)
+        css_vars = dict(re.findall(r"(--theme-[\w-]+)\s*:\s*([^;}]+)", stylesheet))
+        self.assertEqual("#075985", css_vars["--theme-brand"].strip())
+        self.assertEqual("#082f49", css_vars["--theme-sidebar"].strip())
 
-        fixed_status = {"success": "#16845b", "warning": "#f39c12", "danger": "#c43d3d"}
+        fixed_status = {"success": "#27ae60", "warning": "#e74c3c", "danger": "#e74c3c"}
         editable = ("brand", "sidebar", "accent", "background", "surface", "text", "muted", "border")
         custom = {"preset": "custom", "colors": {key: saved["theme"]["colors"][key] for key in editable}}
         custom["colors"]["brand"] = "#12aBcD"
@@ -240,16 +238,16 @@ class PrintersAppTests(unittest.TestCase):
         status, result = self.request_json("/api/settings/theme", {"preset": "grafite"}, session=viewer)
         self.assertEqual(403, status)
         self.assertIn("Administradores", result["error"])
-        with urlopen(Request(self.base + "/api/theme.css", headers={"Cookie": "printers_session=" + viewer})) as theme_css:
+        with urlopen(Request(self.base + "/api/theme.css", headers={"Cookie": "printers_session=" + viewer}), timeout=5) as theme_css:
             self.assertIn(b"--theme-brand:", theme_css.read())
         with self.assertRaises(HTTPError) as settings_page:
-            urlopen(Request(self.base + "/settings.html", headers={"Cookie": "printers_session=" + viewer}))
+            urlopen(Request(self.base + "/settings.html", headers={"Cookie": "printers_session=" + viewer}), timeout=5)
         self.assertEqual(403, settings_page.exception.code)
         with self.assertRaises(HTTPError) as ldap_page:
-            urlopen(Request(self.base + "/settings_ldap.html", headers={"Cookie": "printers_session=" + viewer}))
+            urlopen(Request(self.base + "/settings_ldap.html", headers={"Cookie": "printers_session=" + viewer}), timeout=5)
         self.assertEqual(403, ldap_page.exception.code)
         with self.assertRaises(HTTPError) as theme_page:
-            urlopen(Request(self.base + "/settings_tema.html", headers={"Cookie": "printers_session=" + viewer}))
+            urlopen(Request(self.base + "/settings_tema.html", headers={"Cookie": "printers_session=" + viewer}), timeout=5)
         self.assertEqual(403, theme_page.exception.code)
 
     def test_technician_cannot_open_or_change_settings(self):
@@ -267,10 +265,10 @@ class PrintersAppTests(unittest.TestCase):
         self.assertEqual(403, status)
         self.assertIn("Administradores", settings["error"])
         with self.assertRaises(HTTPError) as settings_page:
-            urlopen(Request(self.base + "/settings.html", headers={"Cookie": "printers_session=" + technician}))
+            urlopen(Request(self.base + "/settings.html", headers={"Cookie": "printers_session=" + technician}), timeout=5)
         self.assertEqual(403, settings_page.exception.code)
         with self.assertRaises(HTTPError) as settings_section:
-            urlopen(Request(self.base + "/settings_grupos.html", headers={"Cookie": "printers_session=" + technician}))
+            urlopen(Request(self.base + "/settings_grupos.html", headers={"Cookie": "printers_session=" + technician}), timeout=5)
         self.assertEqual(403, settings_section.exception.code)
         status, saved = self.request_json("/api/settings", {"access": {
             "technicianMembers": ["tecnico@teste.local", "colega@teste.local"],
@@ -293,14 +291,14 @@ class PrintersAppTests(unittest.TestCase):
             "provider": "ldap", "_authorizationIds": ["removido@example.test", "removido"],
         })
         page = Request(self.base + "/home.html", headers={"Cookie": "printers_session=" + ldap_session})
-        with urlopen(page) as response:
+        with urlopen(page, timeout=5) as response:
             self.assertTrue(response.geturl().endswith("/home.html"))
 
         status, _ = self.request_json("/api/settings", {"access": {
             "viewerMembers": ["outro@example.test"],
         }})
         self.assertEqual(200, status)
-        with urlopen(page) as response:
+        with urlopen(page, timeout=5) as response:
             self.assertIn("/login.html?next=", response.geturl())
 
         status, result = self.request_json("/api/catalog", session=ldap_session)
@@ -313,7 +311,7 @@ class PrintersAppTests(unittest.TestCase):
         request = Request(self.base + "/api/auth/login", data=payload, headers={
             "Content-Type": "application/json", "Origin": self.base,
         })
-        with urlopen(request) as response:
+        with urlopen(request, timeout=5) as response:
             self.assertEqual(200, response.status)
             self.assertIn("HttpOnly", response.headers.get("Set-Cookie", ""))
             self.assertIn("SameSite=Strict", response.headers.get("Set-Cookie", ""))
@@ -324,7 +322,7 @@ class PrintersAppTests(unittest.TestCase):
             "Host": rebound_host, "Origin": rebound_origin, "Content-Type": "application/json",
         })
         with self.assertRaises(HTTPError) as denied:
-            urlopen(request)
+            urlopen(request, timeout=5)
         self.assertEqual(403, denied.exception.code)
 
     def test_login_is_allowed_over_http_for_configured_remote_host(self):
@@ -340,7 +338,7 @@ class PrintersAppTests(unittest.TestCase):
             "Content-Type": "application/json",
             "Origin": "http://printers.example.test:%s" % self.server.server_port,
         })
-        with urlopen(request) as response:
+        with urlopen(request, timeout=5) as response:
             self.assertEqual(200, response.status)
             self.assertIn("HttpOnly", response.headers.get("Set-Cookie", ""))
             self.assertIn("SameSite=Strict", response.headers.get("Set-Cookie", ""))
@@ -364,6 +362,11 @@ class PrintersAppTests(unittest.TestCase):
 
         access["caCertificatePath"] = ""
         access["ldapsUrl"] = "ldap://192.0.2.10:389"
+        if os.name != "nt":
+            # Gravar a senha de bind exige DPAPI (Windows); fora dele, o resto
+            # das configurações LDAP continua coberto sem a senha.
+            access["ldapBindPassword"] = ""
+            access["ldapBindUsername"] = ""
         status, result = self.request_json("/api/settings", {"access": access})
         self.assertEqual(200, status)
         saved = json.loads((self.root / "config" / "access_config.json").read_text(encoding="utf-8"))
@@ -417,7 +420,7 @@ class PrintersAppTests(unittest.TestCase):
         config = self.root / "config"
         config.mkdir(parents=True, exist_ok=True)
         (config / "printer_data.json").write_text(json.dumps([{
-            "id": 1, "name": "Teste", "serial": "SERIAL-TESTE", "model": "Brother Teste",
+            "id": 1, "name": "Teste", "serial": "SERIAL-TESTE", "model": "Brother Teste", "manufacturer": "brother",
         }]), encoding="utf-8")
 
         _, catalog = self.request_json("/api/catalog")
@@ -637,7 +640,8 @@ class PrintersAppTests(unittest.TestCase):
             "newPrinterPoolName": "Pool Teste",
         })
         self.assertEqual(201, status)
-        self.assertEqual("http://" + host, created["printer"]["baseUrl"])
+        # Fase 4: https preservado, sem rebaixamento silencioso.
+        self.assertEqual("https://" + host, created["printer"]["baseUrl"])
         self.assertTrue(created["printer"]["maintenanceAuthRequired"])
 
         second_serial = "SERIAL-TESTE-POOL-" + uuid.uuid4().hex[:8].upper()

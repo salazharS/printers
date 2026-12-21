@@ -23,16 +23,13 @@ def _cryptography():
 
 
 def _protect_private_key(path):
-    path = str(path)
-    if os.name == "nt":
-        result = subprocess.run(
-            ["icacls", path, "/inheritance:r", "/grant:r", "*S-1-5-18:(F)", "*S-1-5-32-544:(F)"],
-            capture_output=True, text=True, timeout=10, check=False,
-        )
-        if result.returncode:
-            raise ValueError("Não foi possível restringir a chave privada ao serviço e aos administradores.")
-    else:
-        os.chmod(path, 0o600)
+    # Mesmo helper dos demais arquivos sensíveis: inclui a conta do serviço,
+    # que a versão anterior excluía da própria chave que precisa ler.
+    from .secret_storage import restrict_sensitive_file
+    try:
+        restrict_sensitive_file(str(path))
+    except (OSError, RuntimeError) as exc:
+        raise ValueError("Não foi possível restringir a chave privada ao serviço e aos administradores.") from exc
 
 
 def _safe_request(root, request_id):

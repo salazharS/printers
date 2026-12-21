@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ECO · Printers 4.4</title>
   <link rel="stylesheet" href="app_theme.css">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <link rel="stylesheet" href="icons.css">
   <style>
     .eco-page{--eco-forest:#145b48;--eco-green:#21855f;--eco-muted:#687c72;--eco-line:#dfeae4;--eco-wash:#f3f8f4}
     .eco-page .page-heading{align-items:center}
@@ -141,10 +141,10 @@
           <li>Em “Todo o período”, usa-se a leitura mais recente de cada impressora. Em períodos delimitados, soma-se a variação entre leituras observadas no intervalo.</li>
           <li>Água: 7,5 L por folha como referência de produção do papel; não significa água consumida pela impressora ou pela pela empresa</li>
           <li>CO₂e: 4,64 g por folha A4; a estimativa considera o papel, não energia da impressora ou toner.</li>
-          <li>Custo: R$ 0,06 por folha, hipótese de resma com 500 folhas por cerca de R$ 30; sem toner, energia ou mão de obra.</li>
+          <li>Custo por folha: fator ECO configurado na política (seed editável); sem toner, energia ou mão de obra.</li>
           <li>Equivalente em árvores usa massa estimada do papel e a referência de 17 árvores por tonelada curta economizada. É uma equivalência, não uma contagem de árvores abatidas.</li>
         </ul>
-        <div class="eco-sources">Referências: <a href="https://www.sciencedirect.com/science/article/abs/pii/S0959652611004409" target="_blank" rel="noopener noreferrer">estudo de ciclo de vida do papel</a>, <a href="https://research.utwente.nl/en/publications/the-green-and-blue-water-footprint-of-paper-products-methodologic/" target="_blank" rel="noopener noreferrer">Universidade de Twente</a> e <a href="https://19january2017snapshot.epa.gov/sites/production/files/2015-09/documents/tesol.pdf" target="_blank" rel="noopener noreferrer">EPA</a>.</div>
+        <div class="eco-sources">Referências: estudo de ciclo de vida do papel (ScienceDirect), Universidade de Twente e EPA — endereços completos no README do projeto.</div>
       </details>
     </section>
   </main>
@@ -152,8 +152,9 @@
   <script>
     (()=>{
       const $=id=>document.getElementById(id);
-      const numberFormat=new Intl.NumberFormat('pt-BR');
-      const factors={water:7.5,co2:0.00464,paper:0.06,trees:(0.06237*0.08*17)/907.185};
+      let regionalLocale=document.documentElement.lang||regionalLocale,regionalCurrency='BRL';
+      const numberFormat={format:value=>new Intl.NumberFormat(regionalLocale).format(value)};
+      let factors={water:0,co2:0,paper:0,trees:0};
       let period='all',applied={period:'all',from:'',to:'',printer:''},printers=[],observations=[],latestCounters=new Map(),spotlightMetrics=[],spotlightIndex=0;
       const spotlightIcon=$('ecoSpotlightIcon'),spotlightValue=$('ecoSpotlightValue');
       function showSpotlightMetric(index,animate=false){
@@ -172,6 +173,7 @@
       async function json(path){const response=await fetch(`${path}${path.includes('?')?'&':'?'}t=${Date.now()}`,{cache:'no-store'});if(!response.ok)throw new Error(`HTTP ${response.status}`);return response.json()}
       async function load(){
         try{
+          try{const policy=await json('api/policy');if(policy.regional){regionalLocale=policy.regional.locale||regionalLocale;regionalCurrency=policy.regional.currency||regionalCurrency}const eco=policy.ecoFactors||{};factors={water:eco.waterLitersPerPage||0,co2:eco.co2KgPerPage||0,paper:eco.paperCostPerPage||0,trees:eco.treesPerPage||0}}catch(policyError){console.error(policyError)}
           const index=await json('data/history/index.json');
           const records=await Promise.all((index.printers||[]).map(async meta=>{
             const snapshotFile=meta.snapshotFile||(meta.replacementsFile||'').replace('replacements.json','latest.json');
@@ -184,7 +186,7 @@
             if(counter===null&&readings.length)counter=parseCounter(readings[readings.length-1].pageCounter);
             return {serial,name:snapshot?.name||snapshot?.printerName||meta.name||serial,counter,readings};
           }));
-          printers=records.filter(item=>item.serial).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
+          printers=records.filter(item=>item.serial).sort((a,b)=>a.name.localeCompare(b.name,regionalLocale));
           printers.forEach(printer=>{if(printer.counter!==null)latestCounters.set(printer.serial,printer.counter);observations.push(...printer.readings)});
           const select=$('ecoPrinter');printers.forEach(printer=>select.add(new Option(printer.name,printer.serial)));
           $('ecoApply').disabled=false;renderMainPanel();render();
@@ -195,15 +197,15 @@
         if(applied.period==='all')return selected.map(item=>({printer:item,pages:latestCounters.has(item.serial)?latestCounters.get(item.serial):null}));
         return selected.map(item=>{const readings=item.readings;let total=0,measured=false;for(let i=1;i<readings.length;i++){const before=parseCounter(readings[i-1].pageCounter),after=parseCounter(readings[i].pageCounter),date=readings[i].collectedAt;if(before!==null&&after!==null&&after>=before&&inRange(date,applied.from,applied.to)){total+=after-before;measured=true}}return {printer:item,pages:measured?total:null}});
       }
-      const compact=value=>{if(value>=1e6)return `${new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1}).format(value/1e6)} mi`;if(value>=1e3)return `${new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1}).format(value/1e3)} mil`;return numberFormat.format(value)};
-      const currency=value=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(value);
-      const co2=value=>{const kg=value*factors.co2;return kg>=1000?`${new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1}).format(kg/1000)} t`:`${new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(kg)} kg`};
+      const compact=value=>{if(value>=1e6)return `${new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:1}).format(value/1e6)} mi`;if(value>=1e3)return `${new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:1}).format(value/1e3)} mil`;return numberFormat.format(value)};
+      const currency=value=>new Intl.NumberFormat(regionalLocale,{style:'currency',currency:regionalCurrency}).format(value);
+      const co2=value=>{const kg=value*factors.co2;return kg>=1000?`${new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:1}).format(kg/1000)} t`:`${new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:2}).format(kg)} kg`};
       function renderMainPanel(){
         const allTimeRows=printers.map(printer=>({printer,pages:latestCounters.has(printer.serial)?latestCounters.get(printer.serial):null}));
         const allTimeKnown=allTimeRows.filter(item=>item.pages!==null),allTimeTotal=allTimeKnown.reduce((sum,item)=>sum+item.pages,0),hasAllTime=allTimeKnown.length>0;
         $('ecoPages').textContent=hasAllTime?compact(allTimeTotal):'—';
         spotlightMetrics=[
-          {label:'Equivalente em árvores',value:hasAllTime?`${new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(allTimeTotal*factors.trees)} eq.`:'—',note:'Estimativa equivalente, não contagem de árvores abatidas.',icon:'fa-tree'},
+          {label:'Equivalente em árvores',value:hasAllTime?`${new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:2}).format(allTimeTotal*factors.trees)} eq.`:'—',note:'Estimativa equivalente, não contagem de árvores abatidas.',icon:'fa-tree'},
           {label:'Custo estimado do papel',value:hasAllTime?currency(allTimeTotal*factors.paper):'—',note:'Todo o período; papel A4, sem toner, energia ou mão de obra.',icon:'fa-coins'},
           {label:'Água associada',value:hasAllTime?`${compact(allTimeTotal*factors.water)} L`:'—',note:'Todo o período; referência de produção do papel.',icon:'fa-droplet'},
           {label:'CO₂e emitido pelo papel',value:hasAllTime?co2(allTimeTotal):'—',note:'Todo o período; estimativa associada ao papel.',icon:'fa-cloud'},
@@ -215,11 +217,11 @@
         const periodLabels={all:'Todo o período',today:'Hoje',month:'Este mês',sixMonths:'Últimos 6 meses',year:'Último ano',custom:'Período personalizado'};
         const label=period==='custom'?`${applied.from||'início'} a ${applied.to||'hoje'}`:periodLabels[period];
         $('ecoScopeLabel').textContent=label;
-        $('ecoWater').textContent=has?`${compact(total*factors.water)} L`:'—';$('ecoCo2').textContent=has?co2(total):'—';$('ecoTrees').textContent=has?`${new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(total*factors.trees)} eq.`:'—';$('ecoCost').textContent=has?currency(total*factors.paper):'—';
+        $('ecoWater').textContent=has?`${compact(total*factors.water)} L`:'—';$('ecoCo2').textContent=has?co2(total):'—';$('ecoTrees').textContent=has?`${new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:2}).format(total*factors.trees)} eq.`:'—';$('ecoCost').textContent=has?currency(total*factors.paper):'—';
         $('ecoCoverage').textContent=`Contadores disponíveis para ${known.length} de ${rows.length} impressoras`;
         const body=$('ecoPrinterRows'),foot=$('ecoPrinterFoot');body.replaceChildren();foot.replaceChildren();
         if(!rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=5;td.className='eco-empty';td.textContent='Nenhuma impressora disponível para os filtros.';tr.append(td);body.append(tr);return}
-        rows.sort((a,b)=>(b.pages??-1)-(a.pages??-1)||a.printer.name.localeCompare(b.printer.name,'pt-BR')).forEach(item=>{
+        rows.sort((a,b)=>(b.pages??-1)-(a.pages??-1)||a.printer.name.localeCompare(b.printer.name,regionalLocale)).forEach(item=>{
           const tr=document.createElement('tr'),name=document.createElement('td');name.className='eco-printer-cell';
           const identity=document.createElement('div');identity.className='eco-printer-identity';
           const copy=document.createElement('span');copy.className='eco-printer-copy';const printerName=document.createElement('strong');printerName.textContent=item.printer.name;const serial=document.createElement('small');serial.textContent=item.printer.serial;copy.append(printerName,serial);identity.append(copy);name.append(identity);
@@ -227,8 +229,8 @@
           if(item.pages===null){pageValue.textContent='—';share.textContent='sem contador no período';pages.append(pageValue,share)}
           else {
             const ratio=total?item.pages/total*100:0,treeEstimate=item.pages*factors.trees,displayedTrees=Math.round(treeEstimate*2)/2,completeTrees=Math.floor(displayedTrees),hasHalfTree=displayedTrees-completeTrees>=.5;
-            const treeCountText=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1}).format(displayedTrees);
-            pageValue.textContent=numberFormat.format(item.pages);share.textContent=`${new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1}).format(ratio)}% do total · ${treeCountText} eq. em árvores`;
+            const treeCountText=new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:1}).format(displayedTrees);
+            pageValue.textContent=numberFormat.format(item.pages);share.textContent=`${new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:1}).format(ratio)}% do total · ${treeCountText} eq. em árvores`;
             const grove=document.createElement('span');grove.className='eco-tree-grove';grove.setAttribute('role','img');grove.setAttribute('aria-label',`Aproximadamente ${treeCountText} árvores equivalentes ao papel. Cada ícone inteiro representa uma árvore e o último pode representar meia árvore; não é contagem real de árvores abatidas.`);grove.title='Cada árvore inteira equivale a 1 unidade estimada; a meia árvore final equivale a 0,5. Não representa árvores efetivamente abatidas.';
             for(let index=0;index<completeTrees;index++){const tree=document.createElement('i');tree.className='fas fa-tree eco-tree-full';tree.setAttribute('aria-hidden','true');grove.append(tree)}
             if(hasHalfTree){const tree=document.createElement('span');tree.className='fas fa-tree eco-tree-half';tree.setAttribute('aria-hidden','true');const fill=document.createElement('i');fill.className='fas fa-tree eco-tree-half-fill';fill.setAttribute('aria-hidden','true');tree.append(fill);grove.append(tree)}
@@ -248,7 +250,7 @@
       $('ecoPeriodOptions').addEventListener('click',event=>{const button=event.target.closest('button[data-period]');if(!button)return;period=button.dataset.period;$('ecoPeriodOptions').querySelectorAll('button').forEach(item=>{const active=item===button;item.classList.toggle('active',active);item.setAttribute('aria-pressed',String(active))});$('ecoDateRange').hidden=period!=='custom'});
       $('ecoApply').addEventListener('click',()=>{const range=periodRange(period);if(period==='custom'&&!range.from){$('ecoNotice').textContent='Informe a data inicial para usar o período personalizado.';$('ecoNotice').classList.add('show');return}if(period==='custom'&&range.from&&range.to&&range.from>range.to){$('ecoNotice').textContent='A data inicial precisa ser anterior à data final.';$('ecoNotice').classList.add('show');return}$('ecoNotice').classList.remove('show');applied={period,from:range.from,to:range.to,printer:$('ecoPrinter').value};render();updateEcoFilterStatus()});
       $('ecoClear').addEventListener('click',()=>{period='all';applied={period:'all',from:'',to:'',printer:''};$('ecoPrinter').value='';$('ecoFrom').value='';$('ecoTo').value='';$('ecoDateRange').hidden=true;$('ecoPeriodOptions').querySelectorAll('button').forEach(button=>{const active=button.dataset.period==='all';button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active))});$('ecoNotice').classList.remove('show');render();updateEcoFilterStatus()});
-      setInterval(()=>{if(spotlightMetrics.length)showSpotlightMetric(spotlightIndex+1,true)},5000);
+      PrintersShell.every(5000,()=>{if(spotlightMetrics.length)showSpotlightMetric(spotlightIndex+1,true)});
       load();
     })();
   </script>

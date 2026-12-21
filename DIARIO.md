@@ -4,6 +4,20 @@ Os módulos Python foram agrupados em `printers44/`, as páginas e o tema em `we
 
 # Diário de alterações do Printers 4.4
 
+## Redesenho do painel da home (2026-12-21; branch `printers44-home-dashboard`)
+
+A área abaixo dos quatro indicadores passou a uma grade de 12 colunas: “Folhas impressas” (8 colunas) ao lado de “Saúde da frota” (4); “Toners por impressora” em largura total; “Impacto ambiental” (5) ao lado de “Atenção à frota” (7); “Atividade recente” e “Últimas trocas” (6 + 6) em linha do tempo. O cabeçalho mostra hora da última coleta, conectividade e suprimentos monitorados, e cada indicador ganhou uma linha de apoio com o contexto persistido (impressoras conectadas, cobertura do dia, nomes em alerta ou críticos) e uma faixa de cor por tom.
+
+Os toners deixaram a rotação de um anel por vez e aparecem todos simultaneamente, do menor para o maior, em anéis SVG com `stroke-dashoffset` animado por JavaScript; o ECO deixou a rotação e mostra os quatro indicadores ao mesmo tempo. `printers44/home_summary.py` passou a derivar `fleetStatus` (operating, alert, critical, noResponse, `monitorStatuses` e `lastCollectionAt`) a partir dos snapshots, com novo teste em `tests/test_home_summary.py`; o navegador não recalcula classificações nem datas. Os estilos usam as variáveis `--theme-*`, com âmbar fixo para alerta e vermelho para crítico.
+
+Validação: suíte completa (75 testes) OK; prévia local somente leitura por servidor Node temporário, sem coleta, renderizada no Edge headless em 1600, 900 e 420 px. Observado que, em telas estreitas, o shell da barra lateral recua o conteúdo e estoura à direita também em páginas não alteradas; o comportamento é anterior e fica para o redesenho global.
+
+Revisão pela orientação do usuário: removidas as pílulas de última coleta/conectividade/suprimentos do topo e o painel “Saúde da frota” do primeiro desenho, que repetia os indicadores; removidos os textos explicativos e as linhas de apoio dos cards, deixando títulos curtos e subtítulos de uma linha. Layout final: Folhas impressas (8) + Pendências (4), Toners (12), Impacto ambiental (5) + Últimas trocas (7). A palavra “frota” foi substituída nos textos da home e também nos textos visíveis de exchange_add, printer_dashboard, exchange_add.js e panel_management.js.
+
+O painel “Pendências” agora combina um anel SVG compacto para críticas e alertas com suas listas detalhadas. As fatias e contagens vêm exclusivamente de `criticalItems` e `alertPrinters` persistidos; quando a análise de estoque está incompleta, as críticas e o total recebem `+`, sem converter ausência em zero. O anel tem rótulo acessível, estados explícitos de carregamento/indisponibilidade e respeita movimento reduzido.
+
+O total de “Páginas hoje” e o gráfico “Folhas impressas” da home agora usam o mesmo cálculo do período Hoje em Relatórios: somam deltas válidos consecutivos com leitura final no dia, inclusive a primeira leitura de hoje contra o baseline anterior. KPI e gráfico compartilham os mesmos dados gerados no backend; se faltar intervalo válido em alguma impressora ou houver conflito no dia/baseline, o total completo permanece indisponível. Os cards e o cabeçalho da home também foram alinhados às classes compartilhadas dos demais painéis.
+
 ## Correção do build e atualização do serviço — Printers 4.4 (2026-12-18)
 
 `tools/update_service.ps1` agora passa `.build/deployment` explicitamente como origem ao instalador e verifica o código de saída antes de exibir sucesso. `tools/install_service.ps1` ignora a cópia de arquivos quando a origem já é a raiz da instalação, evitando copiar `printers44.exe` para si mesmo e recursar sobre as próprias pastas. A compilação continua sendo feita em staging; nenhuma configuração ou dado operacional é substituído pelo build.
@@ -689,3 +703,36 @@ Validação: `git diff --check` sem erros de whitespace. A suíte Python não in
 - Removida a Paleta Viva do seletor e do catálogo; configurações antigas desse modelo são carregadas como Personalizado sem perder as oito cores de identidade salvas.
 - O tema alcança login/configuração inicial por uma folha CSS pública que contém somente cores validadas. Removido o status “Cores aplicadas” junto ao retorno e ajustado o espaçamento do botão.
 - Os estados de sucesso, atenção e erro não são editáveis e ficam fixos em #16845b, #f39c12 e #c43d3d, inclusive na API; testes e documentação atualizados.
+
+## 2026-12-21 — Cores semânticas de status
+- Sucesso passa a #27ae60 (RGB 39, 174, 96); alerta, erro e problemas usam #e74c3c (RGB 231, 76, 60).
+- Atualizados os presets, a validação do tema, os testes e a documentação corrente.
+
+## 2026-12-21 — Fase 2 do roadmap 4.5: fonte canônica (sem cutover)
+
+- Novos `printers44/domain_types.py` (dataclasses + validação), `printers44/canonical_store.py` (SQLite WAL, schema versionado, transações, entidades completas, credencial só como referência de cofre) e `printers44/migrate_json.py` (dry-run com relatório, backup datado, quarentena, conferência contagem/hash, exportação JSON legada).
+- Integração mínima: `home_summary` espelha `derived_state` carimbado apenas se a base canônica já existir; caminho quente do serviço inalterado. Cutover total fica para o gate.
+- Testes novos em `tests/test_canonical_store.py` e `tests/test_migrate_json.py` com fixture sintética completa do formato legado.
+
+## 2026-12-21 — Fase 5 do roadmap 4.5: API e frontend sem regra duplicada
+
+- God module quebrado em `app_config`/`app_auth`/`app_services`/`app_routes`/`worker`/`service_host`, com `printers_app` como shim de re-export; coletor recebe sink (fim de `redirect_stdout`/monkey-patch).
+- Novos agregados `GET /api/home` (série mensal calculada no backend) e `GET /api/printer-status` (`displayStatus`/`tone`); catálogo enriquecido; taxonomia de erros `{error,errorKind,errorCode}`; estoque por `poolRef` opaco.
+- Decisão MPA × shell: shell mantido com ciclo de vida (`PrintersShell.on/every/after/onCleanup`, limpeza ao navegar), sem monkey-patch de `fetch`/`addEventListener` e sem `new Function` (script element + blob).
+- CDN vendorado/removido: `web/icons.css` local, html2pdf e código morto (`generateCharts`) fora, nenhuma referência `http(s)://` em `web/`; CSP enforce (com `unsafe-inline` documentado), `web/escape.js` compartilhado, `baseUrl` validada antes de abrir.
+- Testes novos em `tests/test_fase5_api_frontend.py` (16). Sem validação visual (sem navegador): ícones, SPA/blob e CSP precisam de conferência antes do gate.
+
+## 2026-12-21 — Fase 6 do roadmap 4.5: build, instalador e release confiáveis
+
+- Build reprodutível: `tools/build_printers44.ps1` assert Python 3.12.x 64-bit, venv isolada em `.build/venv`, `tools/requirements-lock.txt` com versões exatas + SHA256 (22 pacotes win_amd64/cp312) instalado com `--require-hashes`, suíte completa antes do PyInstaller com log em `.build/logs/`, carimbo de versão/commit/data/Python em `printers44/version.py` restaurado no `finally` e exposto em `/api/health`. Saída com `printers44.exe.sha256` + `build-info.json`; assinatura de código pendente [D] (sem certificado).
+- Manifesto único de assets (`printers44/asset_manifest.py`: `web/` + `printers44/seeds/` derivados das pastas); `tools/printers44.spec` consome o manifesto e o build compila do spec, sem flags paralelas; UPX desligado.
+- Rollback que restaura em `update_service.ps1`/`install_service.ps1`: backup datado do exe + código com manifesto, restauração com serviço parado, binPath/conta via CIM `Win32_Service.PathName` (caminho com espaço), serviço parado pelo operador continua parado, espelho `/MIR` só de `web/`/`printers44/`/`tools/` (nunca `config/`/`data/`) e `-MigrateFrom` com backup prévio e `-ForceMigrate` para destino não-vazio.
+- Tarefa SYSTEM de migração de segredo fora de pasta gravável pelo serviço (`%ProgramData%` com ACL restrita) e cleanup em `finally`; ACL do instalador cobre `data/printers.sqlite3`/`-wal`/`-shm`.
+- Testes novos em `tests/test_fase6_build.py`. Sem validação em Windows/VM nesta fase: ensaio de update/rollback com falha forçada fica para antes do gate (Fase 7).
+
+## 2026-12-21 — Fase 7 do roadmap 4.5: ensaio sintético e gate (sem promoção)
+
+- Novo `tests/test_fase7_ensaio.py`: raiz legada sintética rica (2 perfis de formatos diferentes, 4 impressoras ativas + 1 órfã, 15 observações, 4 trocas, 4 pools/8 unidades de estoque, análises/home, duplicatas, nível/preço inválidos, JSON quebrado) → dry-run sem escrever → migração com backup datado e conferência por contagem/hash/saldos em centavos → exportação JSON relida com as mesmas contagens → ciclo de coleta simulado pelo pipeline real com sessão fake (5 leituras novas, fora do ar como erro de conexão) → API em raiz temporária (`/api/health`, `/api/catalog`, `/api/home`, `/api/printer-status`) → ensaio de volta (backup restaurado byte a byte, remigração com o mesmo hash) e rollback de arquivos com falha forçada, sem serviço/exe/rede/dados reais.
+- Correção encontrada pelo ensaio: JSON quebrado em `readings/` derrubava `ensure_history_structure` e o catálogo; agora fica em quarentena no disco, fora de índice/catálogo/análise, sem derrubar a frota (`history_storage._rebuild_index`, `register_toner.monitored_consumables`).
+- Gate em `docs/gate-4.5.md`, critério a critério: perfil novo só com dados atendido no sintético; os demais parciais. **O cutover SQLite do caminho quente NÃO aconteceu** (JSON segue quente, banco preparado com espelhos/leituras pontuais), o ensaio foi sintético (não com cópia dos dados atuais) e não houve VM Windows nem validação visual. Veredito: NÃO promover a 4.5 a main/release; segue `4.5.0-dev`, 4.4 em produção. Passo restante registrado no gate.
+- README/CHANGELOG/AGENTS alinhados a esse estado; Fases 3 e 4, sem entrada própria neste diário, estão resumidas no CHANGELOG `4.5.0-dev` e nas seções próprias do AGENTS.md.

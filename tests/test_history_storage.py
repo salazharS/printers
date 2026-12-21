@@ -318,7 +318,7 @@ class PartitionedHistoryTests(unittest.TestCase):
     def test_registration_updates_inventory_partitioned_snapshot_and_history(self):
         (self.root / "config").mkdir(parents=True, exist_ok=True)
         (self.root / "config" / "printer_data.json").write_text("[]", encoding="utf-8")
-        source_profiles = Path(__file__).resolve().parents[1] / "config" / "printer_selectors.json"
+        source_profiles = Path(__file__).resolve().parent / "fixtures" / "printer_selectors.json"
         (self.root / "config" / "printer_selectors.json").write_bytes(source_profiles.read_bytes())
         (self.root / "collected_data.json").write_text("[]", encoding="utf-8")
         values = {"name": "Nova", "serial": "S-NEW", "model": "M", "manufacturer": "brother", "location": "Sala", "ip": "192.0.2.10"}

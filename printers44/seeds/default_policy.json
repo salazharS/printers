@@ -1,0 +1,34 @@
+{
+  "kind": "policy",
+  "name": "default",
+  "values": {
+    "criticalLevel": 10,
+    "alertLevel": 10,
+    "displayWarningLevel": 20,
+    "nonTonerPurchaseLevel": 20,
+    "tonerPurchaseWorkdays": 20,
+    "alertExcludedTypes": [
+      "kit"
+    ],
+    "regional": {
+      "locale": "pt-BR",
+      "currency": "BRL"
+    },
+    "collection": {
+      "workers": 4,
+      "connectTimeoutSeconds": 3,
+      "readTimeoutSeconds": 10,
+      "printerBudgetSeconds": 45,
+      "attempts": 2,
+      "retryBackoffSeconds": 0.5,
+      "maxResponseBytes": 2000000,
+      "retentionDays": 0
+    },
+    "ecoFactors": {
+      "waterLitersPerPage": 7.5,
+      "co2KgPerPage": 0.00464,
+      "paperCostPerPage": 0.06,
+      "treesPerPage": 9.35015459911705e-05
+    }
+  }
+}

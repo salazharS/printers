@@ -2,12 +2,17 @@ __pycache__/
 *.py[cod]
 *.tmp
 .env
-config/*.json
-config/*.dpapi
-config/*.txt
-config/*.key
-config/*.pem
+# Dados operacionais e segredos nunca entram no git.
+# (arquivos já rastreados, como exemplos, não são afetados)
+config/
 data/
+logs/
+*.log
+*.dpapi
+*.key
+*.pem
+*.pfx
+*.crt
 .build/
 *.exe
 *.zip

@@ -1,10 +1,13 @@
 import json
 from pathlib import Path
+import re
+import tempfile
 import unittest
 
 from bs4 import BeautifulSoup
 
-from printers44.printer_profiles import SELECTOR_FIELDS, default_brother_profile, extract_profile, load_profiles, validate_profiles
+from printers44.printer_profiles import SELECTOR_FIELDS, extract_profile, load_profiles, validate_profiles
+from printers44.seeds import initial_profile_seed as default_brother_profile
 from printers44.printer_info_collector import extract_printer_info
 from printers44.consumables_collector import extract_consumables
 from printers44.ping_checker import monitor_status_is_alert
@@ -12,8 +15,9 @@ from printers44.ping_checker import monitor_status_is_alert
 
 class PrinterProfileTests(unittest.TestCase):
     def setUp(self):
-        path = Path(__file__).resolve().parents[1] / "config" / "printer_selectors.json"
-        self.payload = json.loads(path.read_text(encoding="utf-8"))
+        # Fixture própria (gerada do seed de perfil); nada de config/ real.
+        self.fixtures = Path(__file__).resolve().parent / "fixtures"
+        self.payload = json.loads((self.fixtures / "printer_selectors.json").read_text(encoding="utf-8"))
         self.profile = self.payload["manufacturers"][0]
 
     def test_brother_profile_contains_all_configurable_selectors(self):
@@ -25,20 +29,19 @@ class PrinterProfileTests(unittest.TestCase):
         }
         expected_paths = {field[0] for field in SELECTOR_FIELDS}
         self.assertTrue(expected_paths.issubset(selector_paths))
-        self.assertEqual("brother", load_profiles()[0]["id"])
+        with tempfile.TemporaryDirectory() as root:
+            config = Path(root) / "config"
+            config.mkdir()
+            (config / "printer_selectors.json").write_bytes(
+                (self.fixtures / "printer_selectors.json").read_bytes())
+            self.assertEqual("brother", load_profiles(root)[0]["id"])
+        # Contrato editor x schema: todo campo configurável aparece no editor.
         editor = (Path(__file__).resolve().parents[1] / "web" / "settings_selectors.js").read_text(encoding="utf-8")
-        for path, _, _ in SELECTOR_FIELDS:
-            self.assertIn(f"['{path}'", editor)
+        editor_fields = set(re.findall(r"\['([\w.]+)'", editor))
+        self.assertTrue(expected_paths.issubset(editor_fields))
 
     def test_brother_profile_extracts_supplies_monitor_maintenance_errors_and_counters(self):
-        html = '''
-        <div id="moni_data"><span class="moni">Pronta</span></div>
-        <div class="tonerremain"><img alt="Black" height="28"></div>
-        <main id="pageContents">
-          <h3>Remaining Life</h3><dl><dt>Toner</dt><dd>2,500 pages</dd><dt>Life Remaining</dt><dd>42%</dd></dl>
-          <h3>Total Pages Printed</h3><dl><dt>Total</dt><dd>12,345</dd></dl>
-          <table class="list errorHistory"><tr><th>No.</th><th>Error</th><th>Page</th></tr><tr><td>1</td><td>Paper Jam</td><td>25</td></tr></table>
-        </main>'''
+        html = (self.fixtures / "brother_home.html").read_text(encoding="utf-8")
         result = extract_profile(self.profile, BeautifulSoup(html, "html.parser"))
         self.assertEqual("Pronta", result["monitorStatus"])
         self.assertFalse(monitor_status_is_alert(result["monitorStatus"], self.profile["selectors"]["home"]["normalMonitorStatusPattern"]))

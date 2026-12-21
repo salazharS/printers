@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0759a3">
   <title>Início · Printers 4.4</title>
   <link rel="stylesheet" href="app_theme.css">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <link rel="stylesheet" href="icons.css">
   <style>
     /* ---------- Tokens da home (seguem a paleta do tema) ---------- */
     .home-dashboard{--h-surface:var(--theme-surface,#fff);--h-border:var(--theme-border,#dfe7ef);--h-text:var(--theme-text,#24364b);--h-muted:var(--theme-muted,#667788);--h-accent:var(--theme-accent,#2786c8);--h-brand:var(--theme-brand,#0053a5);--h-success:var(--theme-success,#27ae60);--h-danger:var(--theme-danger,#e74c3c);--h-warning:#e09b24;--h-radius:12px;--h-shadow:0 2px 10px #0000000d;max-width:1760px;color:var(--h-text)}
@@ -35,8 +35,8 @@
     .home-link:hover{background:color-mix(in srgb,var(--h-accent) 8%,white);border-color:color-mix(in srgb,var(--h-accent) 35%,white)}
     .home-link:focus-visible{outline:3px solid color-mix(in srgb,var(--h-accent) 70%,white);outline-offset:2px}
     .home-empty{display:flex;align-items:center;gap:.5rem;min-height:0;padding:.85rem 1rem;color:var(--h-muted);background:color-mix(in srgb,var(--h-border) 35%,var(--h-surface));border:1px dashed var(--h-border);border-radius:12px;font-size:.83rem}
-    .home-empty::before{content:"\f058";font-family:"Font Awesome 6 Free";font-weight:900;color:var(--h-success)}
-    .home-empty.is-error::before{content:"\f071";color:var(--h-warning)}
+    .home-empty::before{content:"✓";font-weight:900;color:var(--h-success)}
+    .home-empty.is-error::before{content:"⚠";color:var(--h-warning)}
     .home-empty.is-error{min-height:84px;justify-content:center;text-align:center}
 
     /* ---------- Gráficos rotativos de produção ---------- */
@@ -70,10 +70,7 @@
 
     /* ---------- Autonomia ---------- */
     .home-autonomy-card{min-height:410px}
-    .home-autonomy-select{display:grid;gap:.22rem;width:min(170px,44%);min-width:110px;color:var(--h-muted)}
-    .home-autonomy-select span{font-size:.65rem;font-weight:680}
-    .home-autonomy-select select{width:100%;min-width:0;height:34px;padding:0 .55rem;border:1px solid var(--h-border);border-radius:8px;background:var(--h-surface);color:var(--h-text);font:inherit;font-size:.74rem}
-    .home-autonomy-select select:focus-visible{outline:3px solid color-mix(in srgb,var(--h-accent) 60%,white);outline-offset:2px}
+    .home-autonomy-printer{display:inline-flex;align-items:center;max-width:min(190px,42vw);overflow:hidden;padding:.45rem .65rem;border:1px solid color-mix(in srgb,var(--h-accent) 22%,white);border-radius:9px;background:color-mix(in srgb,var(--h-accent) 8%,var(--h-surface));color:var(--h-accent);font-size:.74rem;font-weight:680;text-overflow:ellipsis;white-space:nowrap}
     .home-autonomy-display{position:relative;display:grid;flex:1;min-height:260px;max-height:390px;width:100%;max-width:390px;aspect-ratio:1;place-items:center;margin:.1rem auto 0}
     .home-autonomy-display svg{position:absolute;inset:50% auto auto 50%;width:min(75%,290px);height:auto;overflow:visible;transform:translate(-50%,-50%) rotate(-90deg)}
     .home-autonomy-track{fill:none;stroke:color-mix(in srgb,var(--h-border) 88%,white);stroke-width:17}
@@ -128,7 +125,7 @@
     @media(max-width:1240px){.home-span-8{grid-column:span 7}.home-span-4{grid-column:span 5}}
     @media(max-width:1050px){.home-dashboard>.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.home-span-4,.home-span-5,.home-span-7,.home-span-8{grid-column:span 6}.home-toner-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}}
     @media(max-width:820px){.home-span-4,.home-span-5,.home-span-7,.home-span-8,.home-span-12{grid-column:span 12}}
-    @media(max-width:600px){.home-grid{gap:.75rem}.home-card{padding:1rem}.home-card-head{flex-wrap:wrap}.home-card-tools{margin-left:auto}.home-chart-mode{flex:1;padding-inline:.35rem;font-size:.68rem}.home-chart{min-height:340px}.home-production-svg{min-height:330px}.home-autonomy-card{min-height:360px}.home-autonomy-display{min-height:230px}.home-autonomy-select{width:min(190px,100%)}.home-toner-grid{grid-template-columns:repeat(auto-fill,minmax(124px,1fr))}.home-eco-tile strong{font-size:1.15rem}.home-summary-modal .eco-modal-dialog{width:100%;max-height:99vh}.home-summary-modal .eco-modal-body{padding:1rem}.home-summary-modal .report-detail-list{max-height:72vh}.home-summary-modal .report-detail-row{grid-template-columns:34px minmax(0,1fr) auto;padding:.7rem;gap:.55rem}.home-summary-modal .report-detail-value{grid-column:auto;text-align:right;white-space:nowrap}}
+    @media(max-width:600px){.home-grid{gap:.75rem}.home-card{padding:1rem}.home-card-head{flex-wrap:wrap}.home-card-tools{margin-left:auto}.home-chart-mode{flex:1;padding-inline:.35rem;font-size:.68rem}.home-chart{min-height:340px}.home-production-svg{min-height:330px}.home-autonomy-card{min-height:360px}.home-autonomy-display{min-height:230px}.home-toner-grid{grid-template-columns:repeat(auto-fill,minmax(124px,1fr))}.home-eco-tile strong{font-size:1.15rem}.home-summary-modal .eco-modal-dialog{width:100%;max-height:99vh}.home-summary-modal .eco-modal-body{padding:1rem}.home-summary-modal .report-detail-list{max-height:72vh}.home-summary-modal .report-detail-row{grid-template-columns:34px minmax(0,1fr) auto;padding:.7rem;gap:.55rem}.home-summary-modal .report-detail-value{grid-column:auto;text-align:right;white-space:nowrap}}
     @media(prefers-reduced-motion:reduce){.home-dashboard .home-metric,.home-toner,.home-production-mark,.home-production-bar,.home-production-line,.home-production-point,.home-autonomy-arc,.home-link,.home-chart-mode,.home-summary-modal .report-detail-row{transition:none!important;animation:none!important}}
   </style>
 </head>
@@ -146,6 +143,14 @@
     </section>
 
     <div class="home-grid" aria-label="Resumo operacional">
+      <article class="home-card home-span-12" aria-labelledby="tonerHeading">
+        <header class="home-card-head">
+          <div class="home-card-title"><h2 id="tonerHeading">Toners</h2><p>Do menor para o maior</p></div>
+          <div class="home-card-tools"><span class="home-badge" id="lowestCount">—</span></div>
+        </header>
+        <div class="home-toner-grid" id="tonerLevels" role="group" aria-label="Níveis atuais dos toners"><div class="home-empty" role="status">Carregando…</div></div>
+      </article>
+
       <article class="home-card home-span-8" aria-labelledby="productionHeading">
         <header class="home-card-head">
           <div class="home-card-title"><h2 id="productionHeading">Folhas impressas</h2><p id="productionSubtitle">Hoje · ranking por impressora</p></div>
@@ -165,7 +170,7 @@
       <article class="home-card home-span-4 home-autonomy-card" aria-labelledby="autonomyHeading">
         <header class="home-card-head">
           <div class="home-card-title"><h2 id="autonomyHeading">Autonomia do toner</h2><p>Último ciclo · comparação com o maior</p></div>
-          <label class="home-autonomy-select"><span>Impressora</span><select id="autonomyPrinter" aria-describedby="autonomyContext"><option value="">Carregando…</option></select></label>
+          <span class="home-autonomy-printer" id="autonomyPrinterName" aria-label="Impressora atual">Carregando…</span>
         </header>
         <div class="home-autonomy-display" id="autonomyDisplay" role="img" aria-label="Autonomia do toner indisponível"><svg viewBox="0 0 220 220" aria-hidden="true" focusable="false"><circle class="home-autonomy-track" cx="110" cy="110" r="88"></circle><circle class="home-autonomy-arc" id="autonomyArc" cx="110" cy="110" r="88" stroke-dasharray="0 552.92" stroke-dashoffset="0"></circle></svg><div class="home-autonomy-center"><strong id="autonomyPages">—</strong><span>páginas no ciclo</span></div></div>
         <p class="home-autonomy-context" id="autonomyContext" role="status">Carregando ciclos registrados…</p>
@@ -187,13 +192,6 @@
         <ul class="home-timeline" id="recentReplacements"><li class="home-empty">Carregando…</li></ul>
       </article>
 
-      <article class="home-card home-span-12" aria-labelledby="tonerHeading">
-        <header class="home-card-head">
-          <div class="home-card-title"><h2 id="tonerHeading">Toners</h2><p>Do menor para o maior</p></div>
-          <div class="home-card-tools"><span class="home-badge" id="lowestCount">—</span></div>
-        </header>
-        <div class="home-toner-grid" id="tonerLevels" role="group" aria-label="Níveis atuais dos toners"><div class="home-empty" role="status">Carregando…</div></div>
-      </article>
     </div>
   </main>
   <div class="eco-modal home-summary-modal" id="homeSummaryModal" aria-hidden="true" hidden>
@@ -217,7 +215,8 @@
     function replacementMeta(record){const date=record.date?new Date(record.date):null,valid=date&&!Number.isNaN(date.getTime()),when=record.dateStatus==='unknown'?`data não informada${valid?` · registrada ${dateFmt.format(date)}`:''}`:valid?dateFmt.format(date):'data não informada';return `${record.manualEntry?'Manual':'Automática'} · ${when}`}
     function counterInterval(item){const start=parseDate(item.baselineAt),end=parseDate(item.measuredAt);return start&&end?`${summaryDateFmt.format(start)} → ${summaryDateFmt.format(end)}`:'intervalo não disponível'}
     function addEmpty(list,message,isError){const modalList=list.getAttribute('role')==='list',inList=list.tagName==='UL'||modalList,empty=el(inList?'li':'div',`${modalList?'report-detail-empty':'home-empty'}${isError?' is-error':''}`,message);if(!inList)empty.setAttribute('role','status');if(modalList)empty.setAttribute('role','listitem');list.append(empty)}
-    function svgNode(name,attrs={},text){const node=document.createElementNS('http://www.w3.org/2000/svg',name);Object.entries(attrs).forEach(([key,value])=>node.setAttribute(key,String(value)));if(text!==undefined)node.textContent=text;return node}
+    const svgNamespace=new DOMParser().parseFromString('<svg></svg>','image/svg+xml').documentElement.namespaceURI;
+    function svgNode(name,attrs={},text){const node=document.createElementNS(svgNamespace,name);Object.entries(attrs).forEach(([key,value])=>node.setAttribute(key,String(value)));if(text!==undefined)node.textContent=text;return node}
 
     /* Indicadores */
     function renderOverview(summary){const fleet=Number(summary.printerCount)||0,stockPartial=Number(summary.analysisFreshPrinterCount||0)<fleet,complete=known(summary.pagesPrintedToday),coverage=Number(summary.pagesTodayCoverage),hasKnownSubtotal=known(summary.pagesTodayKnownSubtotal),partial=!complete&&hasKnownSubtotal&&Number.isFinite(coverage)&&coverage>0,note=$('pagesTodayNote');$('printerCount').textContent=count(fleet);$('pagesToday').textContent=complete?count(summary.pagesPrintedToday):partial?count(summary.pagesTodayKnownSubtotal):'—';note.hidden=!partial;note.textContent=partial?`Subtotal conhecido · ${count(coverage)} de ${count(fleet)} impressoras`:'';$('alertCount').textContent=count((summary.alertPrinters||[]).length);$('criticalCount').textContent=stockPartial?`${(summary.criticalItems||[]).length}+`:count((summary.criticalItems||[]).length)}
@@ -227,11 +226,10 @@
     function chartColorFromHsl(hue,saturation,lightness){const chroma=(1-Math.abs(2*lightness-1))*saturation,segment=hue/60,secondary=chroma*(1-Math.abs(segment%2-1));let red=0,green=0,blue=0;if(segment<1){red=chroma;green=secondary}else if(segment<2){red=secondary;green=chroma}else if(segment<3){green=chroma;blue=secondary}else if(segment<4){green=secondary;blue=chroma}else if(segment<5){red=secondary;blue=chroma}else{red=chroma;blue=secondary}const offset=lightness-chroma/2;return '#'+[red,green,blue].map(value=>Math.round((value+offset)*255).toString(16).padStart(2,'0')).join('')}
     function buildHomeChartPalette(count=1000){const colors=BASE_CHART_COLORS.slice(0,count),used=new Set(colors),bands=[{saturation:.62,lightness:.48},{saturation:.54,lightness:.55},{saturation:.66,lightness:.40},{saturation:.48,lightness:.62}];for(let index=0;colors.length<count;index++){const band=bands[Math.floor(index/360)%bands.length],color=chartColorFromHsl((index*137.50776405003785)%360,band.saturation,band.lightness);if(!used.has(color)){used.add(color);colors.push(color)}}return colors}
     const HOME_CHART_COLORS=buildHomeChartPalette(1000),homeMonthFormat=new Intl.DateTimeFormat('pt-BR',{month:'short'});
-    let productionMode='ranking',productionHistoryState='idle',productionRotationEnabled=false,productionHistory={observations:[],monthlyPartial:false};
+    let productionMode='ranking',productionHistoryState='idle',productionRotationEnabled=false,productionMonthly={months:[],valuesBySerial:{},partial:false};
     function productionColor(serial,fallbackIndex=0){const key=String(serial||''),index=printerCatalog.findIndex(printer=>String(printer.serial||'')===key);if(index>=0)return HOME_CHART_COLORS[index%HOME_CHART_COLORS.length];let hash=2166136261;for(let i=0;i<key.length;i++){hash^=key.charCodeAt(i);hash=Math.imul(hash,16777619)}return HOME_CHART_COLORS[(key?Math.abs(hash):fallbackIndex)%HOME_CHART_COLORS.length]}
-    function shortProductionName(value,maxLength){const name=String(value||'Impressora').replace(/^ALMOXERIFADO 2ºANDAR$/i,'ALMOX. 2ºANDAR');return name.length>maxLength?`${name.slice(0,Math.max(1,maxLength-1))}…`:name}
-    function productionMonths(observations,rankedRows){const serials=new Set(rankedRows.map(row=>String(row.serial||'')).filter(Boolean)),months=new Set();(observations||[]).forEach(observation=>{if(!serials.has(String(observation.serial||'')))return;const stamp=String(observation.collectedAt||''),match=stamp.match(/^(\d{4})-(\d{2})-\d{2}/);if(!match||Number(match[2])<1||Number(match[2])>12||!Number.isFinite(Date.parse(stamp)))return;months.add(`${match[1]}-${match[2]}`)});return[...months].sort().slice(-3)}
-    function monthlyPagesByPrinter(observations,allowedMonths){const selectedMonths=new Set(allowedMonths),snapshots=new Map();(observations||[]).forEach(observation=>{const serial=String(observation.serial||''),stamp=String(observation.collectedAt||''),moment=Date.parse(stamp),counter=Number(observation.pageCounter);if(!serial||!Number.isFinite(moment)||observation.pageCounter===null||observation.pageCounter===undefined||!Number.isInteger(counter)||counter<0)return;const key=`${serial}|${moment}`,existing=snapshots.get(key);if(!existing)snapshots.set(key,{...observation,serial,pageCounter:counter,moment});else if(existing.pageCounter!==counter)existing.conflict=true});const groups=new Map();snapshots.forEach(observation=>{if(!groups.has(observation.serial))groups.set(observation.serial,[]);groups.get(observation.serial).push(observation)});const byPrinter=new Map();groups.forEach((records,serial)=>{records.sort((a,b)=>a.moment-b.moment);const monthly=new Map();for(let index=1;index<records.length;index++){const previous=records[index-1],current=records[index];if(previous.conflict||current.conflict)continue;const delta=current.pageCounter-previous.pageCounter,month=String(current.collectedAt||'').slice(0,7);if(delta>=0&&selectedMonths.has(month))monthly.set(month,(monthly.get(month)||0)+delta)}if(monthly.size)byPrinter.set(serial,monthly)});return byPrinter}
+    function shortProductionName(value,maxLength,shortName){const name=String(shortName||value||'Impressora');return name.length>maxLength?`${name.slice(0,Math.max(1,maxLength-1))}…`:name}
+    /* Série mensal vem agregada de /api/home (monthlyProduction); a tela não baixa histórico nem recalcula delta/conflito. */
     function productionMonthLabel(month){const date=new Date(`${month}-01T12:00:00`);return Number.isNaN(date.getTime())?month:homeMonthFormat.format(date).replace('.','')}
     function niceProductionScale(maxValue){const max=Math.max(1,maxValue),rawStep=max/4,power=10**Math.floor(Math.log10(rawStep)),fraction=rawStep/power,nice=fraction<=1?1:fraction<=2?2:fraction<=5?5:10,step=nice*power,axisMax=Math.ceil(max/step)*step;return{axisMax,step,tickCount:Math.max(1,Math.round(axisMax/step)),format:new Intl.NumberFormat('pt-BR',{maximumFractionDigits:step<1?2:step%1?1:0})}}
     function addProductionSvg(host,width,height,label,title){const svg=svgNode('svg',{class:'home-production-svg',viewBox:`0 0 ${width} ${height}`,role:'img','aria-label':label,'data-production-svg':'true'});svg.append(svgNode('title',{},title));host.append(svg);return svg}
@@ -239,7 +237,7 @@
       const width=Math.max(360,host.clientWidth||900),rowHeight=40,height=Math.max(430,rows.length*rowHeight+80),margin={top:42,right:82,bottom:24,left:Math.min(250,Math.max(150,width*.28))},plotWidth=Math.max(90,width-margin.left-margin.right),maxValue=Math.max(0,...rows.map(item=>Number(item.pages)||0)),scale=niceProductionScale(maxValue),svg=addProductionSvg(host,width,height,`Ranking das ${rows.length} impressoras com mais páginas hoje`,'Ranking de páginas impressas hoje');
       for(let tick=0;tick<=scale.tickCount;tick++){const value=scale.step*tick,x=margin.left+plotWidth*value/scale.axisMax;svg.append(svgNode('line',{x1:x,y1:margin.top-14,x2:x,y2:height-margin.bottom,class:'home-production-grid'}),svgNode('text',{x,y:margin.top-21,'text-anchor':'middle',class:'home-production-axis'},scale.format.format(value)))}
       rows.forEach((item,index)=>{const value=Number(item.pages),y=margin.top+index*rowHeight,rowY=y+5,barHeight=27,barWidth=plotWidth*value/scale.axisMax,color=productionColor(item.serial,index),name=String(item.printer||'Impressora'),serial=String(item.serial||''),group=svgNode('g',{class:'home-production-mark','data-printer-key':serial,style:`--mark-index:${index}`,role:'group',tabindex:'0','aria-label':`${index+1}. ${name}: ${fmt.format(value)} páginas hoje; ${counterInterval(item)}`});
-        group.append(svgNode('title',{},`${index+1}. ${name}: ${fmt.format(value)} páginas · ${counterInterval(item)}`),svgNode('text',{x:14,y:rowY+barHeight/2+5,'text-anchor':'start',class:'home-production-axis'},`#${index+1}`),svgNode('text',{x:margin.left-12,y:rowY+barHeight/2+5,'text-anchor':'end',class:'home-production-name'},shortProductionName(name,Math.max(8,Math.floor((margin.left-26)/7)))));
+        group.append(svgNode('title',{},`${index+1}. ${name}: ${fmt.format(value)} páginas · ${counterInterval(item)}`),svgNode('text',{x:14,y:rowY+barHeight/2+5,'text-anchor':'start',class:'home-production-axis'},`#${index+1}`),svgNode('text',{x:margin.left-12,y:rowY+barHeight/2+5,'text-anchor':'end',class:'home-production-name'},shortProductionName(name,Math.max(8,Math.floor((margin.left-26)/7)),item.shortName)));
         if(barWidth>0)group.append(svgNode('rect',{x:margin.left,y:rowY,width:barWidth,height:barHeight,rx:8,fill:color,class:'home-production-bar'}));
         const valueX=Math.min(width-8,margin.left+barWidth+9),anchor=valueX>=width-34?'end':'start';group.append(svgNode('text',{x:valueX,y:rowY+barHeight/2+5,'text-anchor':anchor,class:'home-production-value'},fmt.format(value)));svg.append(group)
       })
@@ -247,9 +245,9 @@
     function renderMonthlyChart(host,rankedRows){
       if(productionHistoryState==='idle'||productionHistoryState==='loading'){addEmpty(host,'Carregando histórico mensal…');return}
       if(productionHistoryState==='error'){addEmpty(host,'Histórico mensal indisponível.',true);return}
-      const months=productionMonths(productionHistory.observations,rankedRows);
+      const months=productionMonthly.months||[];
       if(!months.length){addEmpty(host,'Sem mês com coleta registrada entre as impressoras selecionadas.');return}
-      const byPrinter=monthlyPagesByPrinter(productionHistory.observations,months),rows=rankedRows.map(row=>({...row,values:byPrinter.get(String(row.serial||''))||new Map()})),hasValues=rows.some(row=>row.values.size);
+      const rows=rankedRows.map(row=>({...row,values:new Map(Object.entries(productionMonthly.valuesBySerial?.[String(row.serial||'')]||{}))})),hasValues=rows.some(row=>row.values.size);
       if(!hasValues){addEmpty(host,'Ainda não há dois contadores válidos para calcular páginas por mês.');return}
       const width=Math.max(360,host.clientWidth||900),height=430,margin={top:34,right:196,bottom:54,left:68},plotWidth=Math.max(105,width-margin.left-margin.right),plotHeight=height-margin.top-margin.bottom,allValues=rows.flatMap(row=>months.filter(month=>row.values.has(month)).map(month=>Number(row.values.get(month)))),scale=niceProductionScale(Math.max(0,...allValues)),svg=addProductionSvg(host,width,height,`Páginas impressas por mês nas ${rows.length} impressoras do ranking; ${months.map(productionMonthLabel).join(', ')}`,'Páginas impressas por mês');
       for(let tick=0;tick<=scale.tickCount;tick++){const value=scale.step*tick,y=margin.top+plotHeight-plotHeight*value/scale.axisMax;svg.append(svgNode('line',{x1:margin.left,y1:y,x2:width-margin.right,y2:y,class:'home-production-grid'}),svgNode('text',{x:margin.left-9,y:y+4,'text-anchor':'end',class:'home-production-axis'},scale.format.format(value)))}
@@ -262,10 +260,10 @@
         const accessibleValues=months.filter(month=>row.values.has(month)).map(month=>`${productionMonthLabel(month)}: ${fmt.format(row.values.get(month))} páginas`).join('; ');group.setAttribute('aria-label',accessibleValues?`${name}; ${accessibleValues}`:`${name}; sem intervalo mensal válido`);
         segments.filter(segment=>segment.length>1).forEach(segment=>{const pathData=segment.map((point,index)=>`${index?'L':'M'}${xAt(point.index).toFixed(2)},${yAt(point.value).toFixed(2)}`).join(' '),length=segment.slice(1).reduce((sum,point,index)=>sum+Math.hypot(xAt(point.index)-xAt(segment[index].index),yAt(point.value)-yAt(segment[index].value)),0),path=svgNode('path',{d:pathData,stroke:color,class:'home-production-line','data-printer-key':serial});path.style.setProperty('--line-length',String(Math.max(1,length)));group.append(path)});
         segments.flat().forEach((point,index)=>{const marker=svgNode('circle',{cx:xAt(point.index),cy:yAt(point.value),r:5,fill:color,class:'home-production-point','data-printer-key':serial,style:`--mark-index:${seriesIndex*months.length+point.index}`});marker.append(svgNode('title',{},`${name} · ${productionMonthLabel(point.month)}: ${fmt.format(point.value)} páginas`));group.append(marker)});
-        svg.append(group);const last=[...segments].reverse().find(segment=>segment.length)?.at(-1);if(last)labels.push({name,serial,color,x:xAt(last.index),y:yAt(last.value),value:last.value,month:last.month,index:seriesIndex})
+        svg.append(group);const last=[...segments].reverse().find(segment=>segment.length)?.at(-1);if(last)labels.push({name,shortName:row.shortName,serial,color,x:xAt(last.index),y:yAt(last.value),value:last.value,month:last.month,index:seriesIndex})
       });
       labels.sort((a,b)=>a.y-b.y);const labelGap=19,firstY=margin.top+5,lastY=height-margin.bottom-3;labels.forEach((item,index)=>{item.labelY=Math.max(item.y,firstY,index?labels[index-1].labelY+labelGap:firstY)});if(labels.length&&labels[labels.length-1].labelY>lastY){const shift=labels[labels.length-1].labelY-lastY;labels.forEach(item=>item.labelY-=shift)}
-      labels.forEach(item=>{const group=svgNode('g',{class:'home-production-direct-label','data-printer-key':item.serial,style:`--mark-index:${item.index}`}),labelX=width-margin.right+14,name=shortProductionName(item.name,Math.max(8,Math.floor((margin.right-28)/7)));if(Math.abs(item.labelY-item.y)>3)group.append(svgNode('path',{d:`M${(item.x+5).toFixed(1)},${item.y.toFixed(1)} L${(labelX-6).toFixed(1)},${item.labelY.toFixed(1)}`,stroke:item.color,class:'home-production-label-connector'}));group.append(svgNode('circle',{cx:labelX-5,cy:item.labelY-4,r:3.2,fill:item.color}),svgNode('text',{x:labelX+3,y:item.labelY,'text-anchor':'start',class:'home-production-name'},name),svgNode('title',{},`${item.name}: ${fmt.format(item.value)} páginas em ${productionMonthLabel(item.month)}`));svg.append(group)})
+      labels.forEach(item=>{const group=svgNode('g',{class:'home-production-direct-label','data-printer-key':item.serial,style:`--mark-index:${item.index}`}),labelX=width-margin.right+14,name=shortProductionName(item.name,Math.max(8,Math.floor((margin.right-28)/7)),item.shortName);if(Math.abs(item.labelY-item.y)>3)group.append(svgNode('path',{d:`M${(item.x+5).toFixed(1)},${item.y.toFixed(1)} L${(labelX-6).toFixed(1)},${item.labelY.toFixed(1)}`,stroke:item.color,class:'home-production-label-connector'}));group.append(svgNode('circle',{cx:labelX-5,cy:item.labelY-4,r:3.2,fill:item.color}),svgNode('text',{x:labelX+3,y:item.labelY,'text-anchor':'start',class:'home-production-name'},name),svgNode('title',{},`${item.name}: ${fmt.format(item.value)} páginas em ${productionMonthLabel(item.month)}`));svg.append(group)})
     }
     function updateProductionModeControls(){const host=$('dailyChart'),buttons=[...document.querySelectorAll('[data-production-mode]')],current=buttons.find(button=>button.dataset.productionMode===productionMode);buttons.forEach(button=>{const active=button===current;button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1});host.setAttribute('aria-labelledby',current?.id||'productionModeRanking')}
     function renderProduction(summary=homeSummary){
@@ -277,49 +275,34 @@
         if(!ranked.length){addEmpty(host,'Sem leitura válida hoje.');return}renderRankingChart(host,ranked);
         if(missing.length){foot.hidden=false;foot.append(el('strong','','Sem leitura:'),el('span','',missing.map(item=>item.printer||'Impressora').join(' · ')))}return
       }
-      const months=productionHistoryState==='ready'?productionMonths(productionHistory.observations,ranked):[];$('productionSubtitle').textContent=months.length?`Últimos ${months.length} meses · mesmas impressoras`:'Meses com coleta registrada';$('productionTotalLabel').textContent='páginas conhecidas';
-      if(productionHistoryState==='ready'){const monthly=monthlyPagesByPrinter(productionHistory.observations,months),hasKnown=ranked.some(row=>monthly.get(String(row.serial||''))?.size),sum=ranked.reduce((total,row)=>total+[...(monthly.get(String(row.serial||''))?.values()||[])].reduce((subtotal,value)=>subtotal+Number(value),0),0);$('productionTotal').textContent=hasKnown?count(sum):'—'}else $('productionTotal').textContent='—';
-      renderMonthlyChart(host,ranked);if(productionHistoryState==='ready'&&productionHistory.monthlyPartial){foot.hidden=false;foot.textContent='Histórico parcial · alguns arquivos de leitura indisponíveis.'}
-    }
-    async function readHistoryJson(relativePath){const value=String(relativePath||'').replace(/^\/+/,''),segments=value.split('/');if(!value||segments.some(segment=>!segment||segment==='.'||segment==='..'))throw new Error('Caminho histórico inválido');const safePath=segments.map(encodeURIComponent).join('/'),base=new URL('data/history/',window.location.href),response=await fetch(new URL(safePath,base),{cache:'no-store'});if(!response.ok)throw new Error('Arquivo de histórico indisponível');return response.json()}
-    async function loadProductionHistory(){
-      if(!homeDataAvailable)return;productionHistoryState='loading';if(productionMode==='monthly')renderProduction(homeSummary);
-      try{
-        const response=await fetch(`data/history/index.json?t=${Date.now()}`,{cache:'no-store'});if(!response.ok)throw new Error('Índice indisponível');const index=await response.json();if(!Array.isArray(index.printers))throw new Error('Índice de histórico inválido');
-        const rankedSerials=new Set((homeSummary?.productionByPrinter||[]).filter(item=>known(item.pages)&&Number(item.pages)>=0).sort((a,b)=>Number(b.pages)-Number(a.pages)).slice(0,10).map(item=>String(item.serial||'')).filter(Boolean));let monthlyPartial=false;
-        const partitions=await Promise.all(index.printers.filter(printer=>rankedSerials.has(String(printer.serial||''))).map(async printer=>{
-          const serial=String(printer.serial||''),readingPaths=(printer.consumables||[]).map(item=>item.file).filter(Boolean),results=await Promise.allSettled(readingPaths.map(path=>readHistoryJson(path))),observations=[];
-          results.forEach(result=>{if(result.status==='fulfilled'&&Array.isArray(result.value?.observations))result.value.observations.forEach(item=>observations.push({...item,serial:String(item.serial||serial)}));else monthlyPartial=true});if(!readingPaths.length)monthlyPartial=true;
-          return{serial,observations}
-        }));
-        const indexedSerials=new Set(index.printers.map(item=>String(item.serial||'')));rankedSerials.forEach(serial=>{if(!indexedSerials.has(serial))monthlyPartial=true});productionHistory={observations:partitions.flatMap(partition=>partition.observations),monthlyPartial};productionHistoryState='ready'
-      }catch(error){productionHistoryState='error';productionHistory={observations:[],monthlyPartial:true}}
-      renderProduction(homeSummary)
+      const months=productionHistoryState==='ready'?(productionMonthly.months||[]):[];$('productionSubtitle').textContent=months.length?`Últimos ${months.length} meses · mesmas impressoras`:'Meses com coleta registrada';$('productionTotalLabel').textContent='páginas conhecidas';
+      if(productionHistoryState==='ready'){const valuesOf=row=>Object.values(productionMonthly.valuesBySerial?.[String(row.serial||'')]||{}),hasKnown=ranked.some(row=>valuesOf(row).length),sum=ranked.reduce((total,row)=>total+valuesOf(row).reduce((subtotal,value)=>subtotal+Number(value),0),0);$('productionTotal').textContent=hasKnown?count(sum):'—'}else $('productionTotal').textContent='—';
+      renderMonthlyChart(host,ranked);if(productionHistoryState==='ready'&&productionMonthly.partial){foot.hidden=false;foot.textContent='Histórico parcial · alguns arquivos de leitura indisponíveis.'}
     }
     function setProductionMode(mode){if(!['ranking','monthly'].includes(mode)||mode===productionMode)return;productionMode=mode;renderProduction(homeSummary)}
     const reducedMotionQuery=window.matchMedia?.('(prefers-reduced-motion: reduce)');
     function setProductionRotation(enabled){const button=$('productionRotationToggle'),reduced=Boolean(reducedMotionQuery?.matches);productionRotationEnabled=Boolean(enabled)&&!reduced;button.disabled=reduced;button.setAttribute('aria-pressed',String(productionRotationEnabled));button.setAttribute('aria-label',reduced?'Rotação automática desativada pela preferência de movimento reduzido':productionRotationEnabled?'Pausar rotação automática':'Retomar rotação automática');button.title=button.getAttribute('aria-label');button.replaceChildren(icon(productionRotationEnabled?'fa-pause':'fa-play'))}
     let autonomySelectedSerial='';
     function renderAutonomy(summary=homeSummary){
-      const select=$('autonomyPrinter'),display=$('autonomyDisplay'),arc=$('autonomyArc'),pagesNode=$('autonomyPages'),context=$('autonomyContext'),entries=Array.isArray(summary?.tonerCycleAutonomy)?summary.tonerCycleAutonomy.slice():[],keyOf=entry=>String(entry.serial||entry.printer||''),valid=entry=>entry.cycleStatus==='complete'&&known(entry.pages)&&Number(entry.pages)>=0;
-      entries.sort((a,b)=>String(a.printer||'').localeCompare(String(b.printer||''),'pt-BR'));select.replaceChildren();
-      if(!entries.length){const option=el('option','','Indisponível');option.value='';select.append(option);select.disabled=true;autonomySelectedSerial='';pagesNode.textContent='—';context.textContent='Dados dos ciclos indisponíveis.';arc.setAttribute('stroke-dasharray','0 552.92');arc.style.setProperty('--autonomy-color','var(--h-accent)');display.setAttribute('aria-label','Autonomia do toner indisponível');return}
-      entries.forEach(entry=>{const option=el('option','',String(entry.printer||'Impressora'));option.value=keyOf(entry);select.append(option)});select.disabled=false;
-      const chosen=entries.find(entry=>keyOf(entry)===autonomySelectedSerial)||entries.find(valid)||entries[0];autonomySelectedSerial=keyOf(chosen);select.value=autonomySelectedSerial;
+      const printerName=$('autonomyPrinterName'),display=$('autonomyDisplay'),arc=$('autonomyArc'),pagesNode=$('autonomyPages'),context=$('autonomyContext'),entries=Array.isArray(summary?.tonerCycleAutonomy)?summary.tonerCycleAutonomy.slice():[],keyOf=entry=>String(entry.serial||entry.printer||''),valid=entry=>entry.cycleStatus==='complete'&&known(entry.pages)&&Number(entry.pages)>=0;
+      entries.sort((a,b)=>String(a.printer||'').localeCompare(String(b.printer||''),'pt-BR'));
+      if(!entries.length){printerName.textContent='Indisponível';printerName.title='Dados dos ciclos indisponíveis';autonomySelectedSerial='';pagesNode.textContent='—';context.textContent='Dados dos ciclos indisponíveis.';arc.setAttribute('stroke-dasharray','0 552.92');arc.style.setProperty('--autonomy-color','var(--h-accent)');display.setAttribute('aria-label','Autonomia do toner indisponível');return}
+      const chosen=entries.find(entry=>keyOf(entry)===autonomySelectedSerial)||entries.find(valid)||entries[0];autonomySelectedSerial=keyOf(chosen);printerName.textContent=String(chosen.printer||'Impressora');printerName.title=String(chosen.printer||'Impressora');
       const measured=valid(chosen),value=measured?Number(chosen.pages):null,maxPages=Math.max(0,...entries.filter(valid).map(entry=>Number(entry.pages))),fraction=measured&&maxPages>0?Math.min(1,value/maxPages):0,circumference=2*Math.PI*88,color=productionColor(autonomySelectedSerial,entries.indexOf(chosen));
       pagesNode.textContent=measured?count(value):'—';arc.setAttribute('stroke-dasharray',`${(circumference*fraction).toFixed(2)} ${(circumference*(1-fraction)).toFixed(2)}`);arc.style.setProperty('--autonomy-color',color);
       let detail;if(chosen.cycleStatus==='no_cycle')detail='Nenhuma troca de toner registrada.';else if(chosen.cycleStatus==='counter_reset')detail='Contador reiniciado; ciclo não mensurável.';else if(!measured)detail='Ciclo sem contador-base confiável.';else detail=`${chosen.consumable||'Toner'} · ${chosen.dateStatus==='unknown'?'data da troca desconhecida':'último ciclo registrado'}`;
       context.textContent=detail;display.setAttribute('aria-label',`Autonomia de ${chosen.printer||'Impressora'}: ${measured?`${count(value)} páginas no último ciclo`:'desconhecida'}; ${detail}`)
     }
+    function advanceAutonomy(){if(document.hidden)return;const entries=Array.isArray(homeSummary?.tonerCycleAutonomy)?homeSummary.tonerCycleAutonomy.slice():[];if(entries.length<2)return;entries.sort((a,b)=>String(a.printer||'').localeCompare(String(b.printer||''),'pt-BR'));const current=entries.findIndex(entry=>String(entry.serial||entry.printer||'')===autonomySelectedSerial),next=entries[(current+1+entries.length)%entries.length];autonomySelectedSerial=String(next.serial||next.printer||'');renderAutonomy(homeSummary)}
     function initProductionControls(){
       const modeButtons=[...document.querySelectorAll('[data-production-mode]')],modeTabs=$('productionModes'),motionReduced=Boolean(reducedMotionQuery?.matches);setProductionRotation(!motionReduced);
       modeButtons.forEach(button=>button.addEventListener('click',()=>{setProductionRotation(false);setProductionMode(button.dataset.productionMode)}));
       modeTabs.addEventListener('keydown',event=>{if(!['ArrowRight','ArrowLeft','Home','End'].includes(event.key))return;event.preventDefault();const current=Math.max(0,modeButtons.findIndex(button=>button.dataset.productionMode===productionMode)),next=event.key==='Home'?0:event.key==='End'?modeButtons.length-1:(current+(event.key==='ArrowRight'?1:-1)+modeButtons.length)%modeButtons.length;modeButtons[next].focus();setProductionRotation(false);setProductionMode(modeButtons[next].dataset.productionMode)});
       $('productionRotationToggle').addEventListener('click',()=>setProductionRotation(!productionRotationEnabled));if(reducedMotionQuery?.addEventListener)reducedMotionQuery.addEventListener('change',event=>setProductionRotation(!event.matches&&productionRotationEnabled));
-      setInterval(()=>{const host=$('dailyChart');if(!productionRotationEnabled||document.hidden||host.matches(':hover')||modeTabs.contains(document.activeElement)||host.contains(document.activeElement))return;setProductionMode(productionMode==='ranking'?'monthly':'ranking')},12000);
+      PrintersShell.every(12000,()=>{const host=$('dailyChart');if(!productionRotationEnabled||document.hidden||host.matches(':hover')||modeTabs.contains(document.activeElement)||host.contains(document.activeElement))return;setProductionMode(productionMode==='ranking'?'monthly':'ranking')});
+      PrintersShell.every(10000,advanceAutonomy);
       const host=$('dailyChart'),setHighlight=key=>host.querySelectorAll('[data-printer-key]').forEach(item=>item.dataset.muted=Boolean(key&&item.dataset.printerKey!==key));
       host.addEventListener('pointerover',event=>{const item=event.target.closest?.('[data-printer-key]');if(item&&host.contains(item))setHighlight(item.dataset.printerKey)});host.addEventListener('pointerout',event=>{const item=event.target.closest?.('[data-printer-key]'),next=event.relatedTarget?.closest?.('[data-printer-key]');if(item&&item.dataset.printerKey!==next?.dataset.printerKey)setHighlight(next?.dataset.printerKey||'')});host.addEventListener('focusin',event=>{const item=event.target.closest?.('[data-printer-key]');if(item)setHighlight(item.dataset.printerKey)});host.addEventListener('focusout',event=>{const item=event.target.closest?.('[data-printer-key]'),next=event.relatedTarget?.closest?.('[data-printer-key]');if(item&&item.dataset.printerKey!==next?.dataset.printerKey)setHighlight(next?.dataset.printerKey||'')});
-      $('autonomyPrinter').addEventListener('change',event=>{autonomySelectedSerial=event.currentTarget.value;renderAutonomy(homeSummary)})
     }
 
     /* Toners */
@@ -329,14 +312,14 @@
       host.replaceChildren();$('lowestCount').textContent=count(valid.length);
       if(!valid.length){addEmpty(host,'Sem níveis válidos.');return}
       const circumference=2*Math.PI*52;
-      valid.forEach((item,index)=>{const level=Math.min(100,Math.max(0,Number(item.level))),tone=level<=10?'danger':level<=20?'alert':'ok',card=el('article','home-toner'),ring=el('div','home-toner-ring'),copy=el('div','home-toner-copy'),forecast=formatForecast(item.replacementDate),printerName=item.printer||'Impressora',label=`${item.consumable||'Toner'} · ${pct.format(level)}%`;card.dataset.tone=tone;ring.setAttribute('role','img');ring.setAttribute('aria-label',`${printerName}: ${pct.format(level)}%${forecast?`, troca prevista ${forecast}`:''}`);const svg=svgNode('svg',{viewBox:'0 0 120 120','aria-hidden':'true',focusable:'false'}),arc=svgNode('circle',{class:'home-toner-arc',cx:60,cy:60,r:52,'stroke-dasharray':circumference.toFixed(2),'stroke-dashoffset':circumference.toFixed(2)});svg.append(svgNode('circle',{class:'home-toner-track',cx:60,cy:60,r:52}),arc);ring.append(svg,el('strong','',`${pct.format(level)}%`));copy.append(el('strong','',printerName));copy.append(forecast?el('small','',`Troca ${forecast}`):el('small','unknown','Sem previsão'));card.append(ring,copy);card.title=`${printerName} · ${label}${forecast?` · troca prevista ${forecast}`:''}`;host.append(card);animateArc(arc,circumference,circumference*(1-level/100),80+index*70)});
+      valid.forEach((item,index)=>{const level=Math.min(100,Math.max(0,Number(item.level))),tone=['danger','alert','ok'].includes(item.tone)?item.tone:'ok',card=el('article','home-toner'),ring=el('div','home-toner-ring'),copy=el('div','home-toner-copy'),forecast=formatForecast(item.replacementDate),printerName=item.printer||'Impressora',label=`${item.consumable||'Toner'} · ${pct.format(level)}%`;card.dataset.tone=tone;ring.setAttribute('role','img');ring.setAttribute('aria-label',`${printerName}: ${pct.format(level)}%${forecast?`, troca prevista ${forecast}`:''}`);const svg=svgNode('svg',{viewBox:'0 0 120 120','aria-hidden':'true',focusable:'false'}),arc=svgNode('circle',{class:'home-toner-arc',cx:60,cy:60,r:52,'stroke-dasharray':circumference.toFixed(2),'stroke-dashoffset':circumference.toFixed(2)});svg.append(svgNode('circle',{class:'home-toner-track',cx:60,cy:60,r:52}),arc);ring.append(svg,el('strong','',`${pct.format(level)}%`));copy.append(el('strong','',printerName));copy.append(forecast?el('small','',`Troca ${forecast}`):el('small','unknown','Sem previsão'));card.append(ring,copy);card.title=`${printerName} · ${label}${forecast?` · troca prevista ${forecast}`:''}`;host.append(card);animateArc(arc,circumference,circumference*(1-level/100),80+index*70)});
     }
 
     /* Impacto ambiental */
-    const ecoFactors={water:7.5,co2:0.00464,paper:0.06,trees:(0.06237*0.08*17)/907.185};
+    /* Fatores ECO e regional vêm do resumo (policy como dado no backend). */
     function renderEco(lifetime){
       const host=$('homeEcoCopy'),value=Number(lifetime),valid=known(lifetime);host.replaceChildren();
-      const metrics=[{label:'Árvores',icon:'fa-tree',value:`${new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(value*ecoFactors.trees)} eq.`},{label:'Papel',icon:'fa-coins',value:new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(value*ecoFactors.paper)},{label:'Água',icon:'fa-droplet',value:`${fmt.format(value*ecoFactors.water)} L`},{label:'CO₂e',icon:'fa-cloud',value:`${pct.format(value*ecoFactors.co2)} kg`}];
+      const eco=homeSummary?.ecoFactors||{},regional=homeSummary?.regional||{},locale=regional.locale||document.documentElement.lang||'pt-BR',metrics=[{label:'Árvores',icon:'fa-tree',value:`${new Intl.NumberFormat(locale,{maximumFractionDigits:2}).format(value*(eco.treesPerPage||0))} eq.`},{label:'Papel',icon:'fa-coins',value:new Intl.NumberFormat(locale,{style:'currency',currency:regional.currency||'BRL'}).format(value*(eco.paperCostPerPage||0))},{label:'Água',icon:'fa-droplet',value:`${fmt.format(value*(eco.waterLitersPerPage||0))} L`},{label:'CO₂e',icon:'fa-cloud',value:`${pct.format(value*(eco.co2KgPerPage||0))} kg`}];
       metrics.forEach(metric=>{const tile=el('div','home-eco-tile'),head=el('div','home-eco-tile-head');head.append(icon(metric.icon),el('span','',metric.label));tile.append(head,el('strong','',valid?metric.value:'—'));host.append(tile)});
     }
 
@@ -359,8 +342,28 @@
 
     function render(summary){homeDataAvailable=true;homeSummary=summary;renderOverview(summary);renderProduction(summary);renderAutonomy(summary);renderToners(summary.tonerLevels||[]);renderEco(summary.lifetimePages);renderReplacements(summary)}
     function renderUnavailable(){homeDataAvailable=false;homeSummary=null;['printerCount','pagesToday','alertCount','criticalCount','lowestCount','productionTotal'].forEach(id=>$(id).textContent='—');$('pagesTodayNote').hidden=true;$('productionTotalLabel').textContent='páginas';renderAutonomy(null);$('homeEcoCopy').replaceChildren();$('productionMissing').hidden=true;[['dailyChart','Produção indisponível.'],['tonerLevels','Toners indisponíveis.'],['recentReplacements','Trocas indisponíveis.']].forEach(([id,message])=>{$(id).replaceChildren();addEmpty($(id),message,true)})}
-    async function loadHome(){const results=await Promise.allSettled([fetch(`data/home_summary.json?t=${Date.now()}`,{cache:'no-store'}).then(response=>{if(!response.ok)throw Error('summary');return response.json()}),fetch('api/catalog',{cache:'no-store'}).then(response=>{if(!response.ok)throw Error('catalog');return response.json()})]),summaryReady=results[0].status==='fulfilled'&&isHomeSummary(results[0].value),catalogReady=results[1].status==='fulfilled'&&Array.isArray(results[1].value?.printers);printerCatalog=catalogReady?results[1].value.printers:[];if(summaryReady){render(results[0].value);loadProductionHistory()}else{$('homeNotice').textContent='Não foi possível carregar o resumo. Verifique se o serviço está ativo.';$('homeNotice').classList.add('show');renderUnavailable()}if(summaryReady&&!catalogReady){$('homeNotice').textContent='Resumo carregado, mas o catálogo de impressoras está indisponível.';$('homeNotice').classList.add('show')}}
-    initProductionControls();document.querySelectorAll('[data-summary]').forEach(button=>button.addEventListener('click',()=>openSummary(button.dataset.summary,button)));$('ecoLink').addEventListener('click',()=>{location.href='eco_dashboard.html'});$('replacementsLink').addEventListener('click',()=>{location.href='trocas_dashboard.html'});$('closeHomeSummary').addEventListener('click',closeSummary);$('homeSummaryModal').addEventListener('click',event=>{if(event.target.matches('[data-close-home-summary]'))closeSummary()});document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!$('homeSummaryModal').hidden)closeSummary()});loadHome();
+    async function loadHome(){
+      try{
+        const response=await PrintersShell.fetch('/api/home',{cache:'no-store'});
+        if(!response.ok)throw Error('home');
+        const payload=await response.json();
+        printerCatalog=Array.isArray(payload.printers)?payload.printers:[];
+        productionMonthly=payload.monthlyProduction||{months:[],valuesBySerial:{},partial:false};
+        productionHistoryState='ready';
+        if(isHomeSummary(payload.summary)){
+          render(payload.summary);
+          if(!payload.catalogAvailable){$('homeNotice').textContent='Resumo carregado, mas o catálogo de impressoras está indisponível.';$('homeNotice').classList.add('show')}
+          return;
+        }
+        throw Error('summary');
+      }catch(error){
+        productionHistoryState='error';
+        $('homeNotice').textContent='Não foi possível carregar o resumo. Verifique se o serviço está ativo.';
+        $('homeNotice').classList.add('show');
+        renderUnavailable();
+      }
+    }
+    initProductionControls();document.querySelectorAll('[data-summary]').forEach(button=>button.addEventListener('click',()=>openSummary(button.dataset.summary,button)));$('ecoLink').addEventListener('click',()=>{location.href='eco_dashboard.html'});$('replacementsLink').addEventListener('click',()=>{location.href='trocas_dashboard.html'});$('closeHomeSummary').addEventListener('click',closeSummary);$('homeSummaryModal').addEventListener('click',event=>{if(event.target.matches('[data-close-home-summary]'))closeSummary()});PrintersShell.on(document,'keydown',event=>{if(event.key==='Escape'&&!$('homeSummaryModal').hidden)closeSummary()});loadHome();
   </script>
   </body>
 </html>

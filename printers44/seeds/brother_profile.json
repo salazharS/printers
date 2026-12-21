@@ -1,0 +1,62 @@
+{
+  "kind": "profile",
+  "profile": {
+    "id": "brother",
+    "name": "Brother",
+    "selectors": {
+      "home": {
+        "tonerItems": ".tonerremain",
+        "levelCandidates": "*",
+        "tonerImage": "img",
+        "tonerName": "img",
+        "tonerMonitorContainer": "#moni_data",
+        "tonerMonitorStatus": ".moni",
+        "normalMonitorStatusPattern": "^(em espera|imprimindo|pronta|sleep)$",
+        "levelAttribute": "height",
+        "levelStylePattern": "height\\s*:\\s*(\\d+)\\s*px?",
+        "levelMaximum": 57,
+        "nameAttributes": [
+          "alt",
+          "title"
+        ],
+        "fallbackName": "Toner"
+      },
+      "login": {
+        "passwordInput": "input[type=\"password\"]",
+        "form": "form",
+        "inputFields": "input",
+        "selectFields": "select",
+        "selectOptions": "option",
+        "selectedOption": "option[selected]",
+        "formActionAttribute": "action",
+        "formMethodAttribute": "method"
+      },
+      "maintenance": {
+        "path": "",
+        "navigationLinks": "a[href]",
+        "navigationKeywords": [
+          "maintenance",
+          "manutenc",
+          "errorhistory",
+          "error_history"
+        ],
+        "content": "#pageContents",
+        "sectionGroups": "dl",
+        "sectionTitle": "h3",
+        "itemLabels": "dt",
+        "itemValues": "dd",
+        "errorTable": "table.list.errorHistory",
+        "errorRows": "tr",
+        "errorCells": "th, td",
+        "errorHeaderCells": "th",
+        "percentagePattern": "(-?\\d+(?:[.,]\\d+)?)\\s*%",
+        "lifeRemainingPattern": "life remaining",
+        "consumablesSectionPattern": "remaining life|vida.*(?:util|útil)",
+        "counterSectionPattern": "total pages printed|total de paginas impressas",
+        "counterLabelPattern": "page counter|contador de páginas|contador de paginas|^total$",
+        "sectionFallbackTitle": "Manutenção",
+        "emptyMaintenanceMessage": "A página acessível não corresponde ao perfil de seletores configurado."
+      }
+    }
+  }
+}

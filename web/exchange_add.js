@@ -38,7 +38,7 @@
         document.getElementById('exchangeBreadcrumb').textContent='Editar troca';
         document.getElementById('exchangeSubmitLabel').textContent='Salvar alterações';
         if(!catalog.printers.some(printer=>printer.serial===editingEvent.serial)){
-          form.elements.serial.add(new Option(`${editingEvent.printerName||editingEvent.serial} · fora da frota ativa`,editingEvent.serial));
+          form.elements.serial.add(new Option(`${editingEvent.printerName||editingEvent.serial} · fora das impressoras ativas`,editingEvent.serial));
         }
         form.elements.serial.value=editingEvent.serial||'';
       }else{

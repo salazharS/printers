@@ -8,10 +8,9 @@ from datetime import datetime
 
 
 def monitor_status_is_alert(status, normal_status_pattern=None):
-    """Estados normais de atividade não devem gerar alerta no monitor."""
-    normalized = " ".join(str(status or "").split()).casefold()
-    pattern = normal_status_pattern or r"^(em espera|imprimindo|pronta|sleep)$"
-    return bool(normalized and not re.search(pattern, normalized, re.IGNORECASE))
+    """Estados normais vêm do perfil (dado); ver operational_state."""
+    from .operational_state import monitor_is_alert
+    return monitor_is_alert(status, normal_status_pattern)
 
 
 def check_printer(ip, timeout_ms=1500):
