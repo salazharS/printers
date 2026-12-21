@@ -274,19 +274,10 @@ def _item_percentage(item):
 
 def _normal_pattern_for(printer, snapshot, root=None):
     """Estados normais do perfil da impressora (dado), se houver."""
+    from .operational_state import normal_pattern_for
+
     profile_id = str((snapshot or {}).get("manufacturer") or (printer or {}).get("manufacturer") or "")
-    if not profile_id or root is None:
-        return None
-    try:
-        from .printer_profiles import get_profile, profile_path
-        if not (Path(root) / "config" / "printer_selectors.json").is_file():
-            return None
-        profile = get_profile(profile_id, root)
-    except Exception:
-        return None
-    if not profile:
-        return None
-    return ((profile.get("selectors") or {}).get("home") or {}).get("normalMonitorStatusPattern")
+    return normal_pattern_for(root, profile_id)
 
 
 def _printer_dashboard_state(printer, snapshot, policy=None, root=None):
@@ -318,7 +309,9 @@ def _lowest_consumables(root: Path, printers, policy=None):
         if not analysis_time or not snapshot_time or analysis_time<snapshot_time: continue
         fresh_count+=1; valid=[]
         for item in analysis.get("consumables", []):
-            consumable_count+=1; status=item.get("procurementStatus"); level=_number(item.get("currentLevel")); name=item.get("name") or item.get("key") or "Consumível"
+            consumable_count+=1; status=item.get("procurementStatus"); level=_number(item.get("currentLevel"));
+            if level is None: level=_number(item.get("level"))
+            name=item.get("name") or item.get("key") or "Consumível"
             entry={"printer":analysis.get("printer") or printer.get("name") or "Impressora","shortName":printer.get("shortName") or "","serial":printer.get("serial"),"consumable":name,"key":item.get("key"),"type":item.get("type"),"level":level,"tone":level_tone(level, policy) if level is not None and 0<=level<=100 else None,"status":status,"replacementDate":item.get("estimatedReplacementDate")}
             if status=="purchase_recommended": purchase_count+=1
             elif status=="critical_no_stock":
@@ -370,6 +363,21 @@ def build_summary(root=None, today=None):
     policy = load_policy(root)
     index = _read_json(root / "data" / "history" / "index.json", {})
     printers = index.get("printers", []) if isinstance(index, dict) else []
+    # Cadastro é a fonte de nome curto/fabricante; índice antigo pode não
+    # trazê-los e a home mostrava gráfico sem nome curto e estado errado.
+    registry = _read_json(root / "config" / "printer_data.json", [])
+    by_serial = {str(item.get("serial")): item for item in registry
+                 if isinstance(item, dict)} if isinstance(registry, list) else {}
+    merged = []
+    for printer in printers:
+        if isinstance(printer, dict):
+            registered = by_serial.get(str(printer.get("serial")), {})
+            printer = {**registered, **printer}
+            for key in ("shortName", "manufacturer"):
+                if registered.get(key):
+                    printer[key] = registered[key]
+        merged.append(printer)
+    printers = merged
     daily_rows = []
     production_rows = []
     toner_cycle_rows = []

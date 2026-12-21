@@ -35,6 +35,9 @@ class _ServerFixture(unittest.TestCase):
         (self.root / "data" / "home_summary.json").write_text('{"ok": true}', encoding="utf-8")
         (self.root / "data" / "inventory").mkdir(parents=True)
         (self.root / "data" / "inventory" / "index.json").write_text('{"pools": []}', encoding="utf-8")
+        pool = self.root / "data" / "inventory" / "consumables" / "black"
+        pool.mkdir(parents=True)
+        (pool / "pool-a.json").write_text('{"purchases": []}', encoding="utf-8")
         (self.root / "data" / "logs").mkdir(parents=True)
         (self.root / "data" / "logs" / "printers-service.txt").write_text("log interno", encoding="utf-8")
         (self.root / "certs").mkdir()
@@ -68,7 +71,8 @@ class _ServerFixture(unittest.TestCase):
 class Fase0DataRouteTests(_ServerFixture):
     def test_data_allowlist_serves_only_page_jsons(self):
         for path in ("/data/home_summary.json", "/data/history/index.json",
-                     "/data/history/printers/SERIE1/latest.json", "/data/inventory/index.json"):
+                     "/data/history/printers/SERIE1/latest.json", "/data/inventory/index.json",
+                     "/data/inventory/consumables/black/pool-a.json"):
             status, _ = self.get(path, session=self.viewer_session)
             self.assertEqual(200, status, path)
         for path in ("/data/logs/printers-service.txt", "/data/inventory/pools.json",

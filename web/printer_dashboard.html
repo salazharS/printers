@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Impressoras</title>
+    <title>Impressoras · Printers</title>
     <link rel="stylesheet" href="icons.css">
   <script src="escape.js"></script>
     <link rel="stylesheet" href="app_theme.css">
@@ -75,7 +75,7 @@
         <div class="filters-section">
             <div class="filters-grid">
                 <div class="filter-group">
-                    <label>Status</label>
+                    <label for="statusFilter">Status</label>
                     <select id="statusFilter">
                         <option value="">Todos os Status</option>
                         <option value="online">Conectada</option>
@@ -85,7 +85,7 @@
                     </select>
                 </div>
                 <div class="filter-group">
-                    <label>Localização</label>
+                    <label for="locationFilter">Localização</label>
                     <select id="locationFilter">
                         <option value="">Todas as Localizações</option>
                     </select>
@@ -683,7 +683,7 @@
                 });
             });
             if (!consumables.some(item => /toner|cartucho/i.test(item.name))) {
-                (printer.toners || []).forEach(toner => add(translateMaintenanceText(`Toner ${toner.name}`), toner.level));
+                (printer.toners || []).forEach(toner => add(translateMaintenanceText(/^toner\b/i.test(String(toner.name || '')) ? toner.name : `Toner ${toner.name}`), toner.level));
             }
             return consumables;
         }

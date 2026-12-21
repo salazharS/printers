@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ECO · Printers 4.4</title>
+  <title>ECO · Printers</title>
   <link rel="stylesheet" href="app_theme.css">
   <link rel="stylesheet" href="icons.css">
   <style>
@@ -170,10 +170,10 @@
       const inRange=(date,from,to)=>{const key=dateKey(date);return (!from||key>=from)&&(!to||key<=to)};
       const parseCounter=value=>{if(value===null||value===undefined||value==='')return null;if(typeof value==='number')return Number.isFinite(value)?value:null;const match=String(value).replace(/\u00a0/g,' ').match(/\d[\d.,]*/);if(!match)return null;const n=Number(match[0].replace(/\D/g,''));return Number.isFinite(n)?n:null};
       function counterFrom(snapshot){const direct=parseCounter(snapshot?.pageCounter);if(direct!==null)return direct;for(const section of snapshot?.maintenance?.sections||[]){const item=(section.items||[]).find(entry=>entry.dataType==='page_counter');const found=parseCounter(item?.value);if(found!==null)return found}return null}
-      async function json(path){const response=await fetch(`${path}${path.includes('?')?'&':'?'}t=${Date.now()}`,{cache:'no-store'});if(!response.ok)throw new Error(`HTTP ${response.status}`);return response.json()}
+      async function json(path){const response=await (window.PrintersShell?.fetch||fetch)(`${path}${path.includes('?')?'&':'?'}t=${Date.now()}`,{cache:'no-store'});if(!response.ok)throw new Error(`HTTP ${response.status}`);return response.json()}
       async function load(){
         try{
-          try{const policy=await json('api/policy');if(policy.regional){regionalLocale=policy.regional.locale||regionalLocale;regionalCurrency=policy.regional.currency||regionalCurrency}const eco=policy.ecoFactors||{};factors={water:eco.waterLitersPerPage||0,co2:eco.co2KgPerPage||0,paper:eco.paperCostPerPage||0,trees:eco.treesPerPage||0}}catch(policyError){console.error(policyError)}
+          try{const policy=await json('api/policy');if(policy.regional){regionalLocale=policy.regional.locale||regionalLocale;regionalCurrency=policy.regional.currency||regionalCurrency}const eco=policy.ecoFactors||{};factors={water:eco.waterLitersPerPage||0,co2:eco.co2KgPerPage||0,paper:eco.paperCostPerPage||0,trees:eco.treesPerPage||0}}catch(policyError){console.error(policyError);factors=null;$('ecoNotice').textContent='Fatores ambientais indisponíveis; os indicadores estimados não são exibidos como zero.';$('ecoNotice').classList.add('show')}
           const index=await json('data/history/index.json');
           const records=await Promise.all((index.printers||[]).map(async meta=>{
             const snapshotFile=meta.snapshotFile||(meta.replacementsFile||'').replace('replacements.json','latest.json');
@@ -202,8 +202,8 @@
       const co2=value=>{const kg=value*factors.co2;return kg>=1000?`${new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:1}).format(kg/1000)} t`:`${new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:2}).format(kg)} kg`};
       function renderMainPanel(){
         const allTimeRows=printers.map(printer=>({printer,pages:latestCounters.has(printer.serial)?latestCounters.get(printer.serial):null}));
-        const allTimeKnown=allTimeRows.filter(item=>item.pages!==null),allTimeTotal=allTimeKnown.reduce((sum,item)=>sum+item.pages,0),hasAllTime=allTimeKnown.length>0;
-        $('ecoPages').textContent=hasAllTime?compact(allTimeTotal):'—';
+        const allTimeKnown=allTimeRows.filter(item=>item.pages!==null),allTimeTotal=allTimeKnown.reduce((sum,item)=>sum+item.pages,0),hasAllTime=allTimeKnown.length>0&&!!factors;
+        $('ecoPages').textContent=allTimeKnown.length>0?compact(allTimeTotal):'—';
         spotlightMetrics=[
           {label:'Equivalente em árvores',value:hasAllTime?`${new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:2}).format(allTimeTotal*factors.trees)} eq.`:'—',note:'Estimativa equivalente, não contagem de árvores abatidas.',icon:'fa-tree'},
           {label:'Custo estimado do papel',value:hasAllTime?currency(allTimeTotal*factors.paper):'—',note:'Todo o período; papel A4, sem toner, energia ou mão de obra.',icon:'fa-coins'},
@@ -213,7 +213,7 @@
         spotlightIndex=0;showSpotlightMetric(spotlightIndex);
       }
       function render(){
-        const rows=pageRows(),known=rows.filter(item=>item.pages!==null),total=known.reduce((sum,item)=>sum+item.pages,0),has=known.length>0;
+        const rows=pageRows(),known=rows.filter(item=>item.pages!==null),total=known.reduce((sum,item)=>sum+item.pages,0),has=known.length>0&&!!factors;
         const periodLabels={all:'Todo o período',today:'Hoje',month:'Este mês',sixMonths:'Últimos 6 meses',year:'Último ano',custom:'Período personalizado'};
         const label=period==='custom'?`${applied.from||'início'} a ${applied.to||'hoje'}`:periodLabels[period];
         $('ecoScopeLabel').textContent=label;
@@ -228,7 +228,7 @@
           const pages=document.createElement('td');pages.className='eco-pages-cell';const pageValue=document.createElement('strong'),share=document.createElement('small');
           if(item.pages===null){pageValue.textContent='—';share.textContent='sem contador no período';pages.append(pageValue,share)}
           else {
-            const ratio=total?item.pages/total*100:0,treeEstimate=item.pages*factors.trees,displayedTrees=Math.round(treeEstimate*2)/2,completeTrees=Math.floor(displayedTrees),hasHalfTree=displayedTrees-completeTrees>=.5;
+            const ratio=total?item.pages/total*100:0,treeEstimate=factors?item.pages*factors.trees:0,displayedTrees=Math.round(treeEstimate*2)/2,completeTrees=Math.floor(displayedTrees),hasHalfTree=displayedTrees-completeTrees>=.5;
             const treeCountText=new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:1}).format(displayedTrees);
             pageValue.textContent=numberFormat.format(item.pages);share.textContent=`${new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:1}).format(ratio)}% do total · ${treeCountText} eq. em árvores`;
             const grove=document.createElement('span');grove.className='eco-tree-grove';grove.setAttribute('role','img');grove.setAttribute('aria-label',`Aproximadamente ${treeCountText} árvores equivalentes ao papel. Cada ícone inteiro representa uma árvore e o último pode representar meia árvore; não é contagem real de árvores abatidas.`);grove.title='Cada árvore inteira equivale a 1 unidade estimada; a meia árvore final equivale a 0,5. Não representa árvores efetivamente abatidas.';
@@ -236,9 +236,9 @@
             if(hasHalfTree){const tree=document.createElement('span');tree.className='fas fa-tree eco-tree-half';tree.setAttribute('aria-hidden','true');const fill=document.createElement('i');fill.className='fas fa-tree eco-tree-half-fill';fill.setAttribute('aria-hidden','true');tree.append(fill);grove.append(tree)}
             pages.append(pageValue,share,grove)
           }
-          const water=document.createElement('td');water.className='eco-value';const waterValue=document.createElement('strong');waterValue.textContent=item.pages===null?'—':`${compact(item.pages*factors.water)} L`;water.append(waterValue);
-          const carbon=document.createElement('td');carbon.className='eco-value';const carbonValue=document.createElement('strong');carbonValue.textContent=item.pages===null?'—':co2(item.pages);carbon.append(carbonValue);
-          const cost=document.createElement('td');cost.className='eco-value';const costValue=document.createElement('strong');costValue.textContent=item.pages===null?'—':currency(item.pages*factors.paper);cost.append(costValue);
+          const water=document.createElement('td');water.className='eco-value';const waterValue=document.createElement('strong');waterValue.textContent=item.pages===null||!factors?'—':`${compact(item.pages*factors.water)} L`;water.append(waterValue);
+          const carbon=document.createElement('td');carbon.className='eco-value';const carbonValue=document.createElement('strong');carbonValue.textContent=item.pages===null||!factors?'—':co2(item.pages);carbon.append(carbonValue);
+          const cost=document.createElement('td');cost.className='eco-value';const costValue=document.createElement('strong');costValue.textContent=item.pages===null||!factors?'—':currency(item.pages*factors.paper);cost.append(costValue);
           tr.append(name,pages,water,carbon,cost);body.append(tr)
         });
         const totalRow=document.createElement('tr'),totalLabel=document.createElement('th');totalLabel.scope='row';totalLabel.textContent='Total do período';totalRow.append(totalLabel);

@@ -22,6 +22,33 @@ def _seed_normal_pattern():
     return home.get("normalMonitorStatusPattern")
 
 
+def normal_pattern_for(root, profile_id):
+    """Padrão de estados normais do perfil (dado), ou None sem perfil.
+
+    Fonte única para home, catálogo e status: sem isto, telas que
+    recalculam snapshot legado caíam no padrão do seed inicial e uma
+    impressora de outro perfil (ex.: monitor "Ready") virava alerta
+    numa tela e normal em outra.
+    """
+    profile_id = str(profile_id or "").strip()
+    if not profile_id or root is None:
+        return None
+    from pathlib import Path
+
+    if not (Path(root) / "config" / "printer_selectors.json").is_file():
+        return None
+    try:
+        from .printer_profiles import get_profile
+
+        profile = get_profile(profile_id, root)
+    except Exception:
+        return None
+    if not profile:
+        return None
+    home = (profile.get("selectors") or {}).get("home") or {}
+    return home.get("normalMonitorStatusPattern")
+
+
 def monitor_is_alert(status, normal_status_pattern=None):
     """True se o texto do monitor não é um estado normal do perfil.
 

@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Gestão de consumíveis · Printers 4.4</title>
+  <title>Gestão de consumíveis · Printers</title>
   <link rel="stylesheet" href="app_theme.css">
   <link rel="stylesheet" href="icons.css">
   <script src="escape.js"></script>
@@ -165,7 +165,7 @@
         createToast('error','Alerta sem reserva',`${item.printer} · ${item.name||item.key} está em ${number.format(level)}% e não há unidade compatível em estoque.`,10000,alertKey);
       });
     }
-    async function readJson(path){const response=await fetch(path,{cache:'no-store'});if(!response.ok)throw new Error(`Falha HTTP ${response.status}`);return response.json()}
+    async function readJson(path){const response=await (window.PrintersShell?.fetch||fetch)(path,{cache:'no-store'});if(!response.ok)throw new Error(`Falha HTTP ${response.status}`);return response.json()}
     function setDataStatus(message,type=''){const status=$('tonerDataStatus');status.textContent=message;status.classList.toggle('error',type==='error');status.setAttribute('role',type==='error'?'alert':'status');status.hidden=!message}
     function dateValue(value){const found=String(value||'').match(/^(\d{4})-(\d{2})-(\d{2})/);return found?new Date(Number(found[1]),Number(found[2])-1,Number(found[3])):null}
     function normalizedModel(value){return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/gi,'').toLocaleLowerCase('en-US')}
@@ -182,8 +182,8 @@
     function alertItem(item){return item.procurementStatus==='critical_no_stock'}
     async function load(){data.loading=true;try{
       const catalog=await readJson('/api/catalog');if(!Array.isArray(catalog.printers)||!Array.isArray(catalog.printerPools))throw new Error('Catálogo inválido');data.printers=catalog.printers;data.printerPools=catalog.printerPools;data.analysis=[];data.purchases=[];data.pools=[];data.analysisUnavailable=[];
-      const inventoryIndex=await readJson('data/inventory/index.json');if(!Array.isArray(inventoryIndex.pools))throw new Error('Índice de estoque inválido');
-      const poolFiles=await Promise.all(inventoryIndex.pools.map(async summary=>({summary,pool:await readJson(summary.path)})));
+      const inventoryIndex=await readJson('data/inventory/index.json').catch(()=>({pools:[]}));if(!Array.isArray(inventoryIndex.pools))throw new Error('Índice de estoque inválido');
+      const poolFiles=(await Promise.all(inventoryIndex.pools.map(async summary=>{try{return {summary,pool:await readJson(summary.path)}}catch{return null}}))).filter(Boolean);
       for(const entry of poolFiles){const pool=entry.pool;if(!Array.isArray(pool.purchases))throw new Error('Pool de estoque inválido');data.pools.push(pool);for(const item of pool.purchases)data.purchases.push({...item,poolId:pool.poolId,poolName:pool.consumableName,consumableKey:pool.consumableKey,consumableName:pool.consumableName,brand:item.brand||pool.brand,model:item.model||pool.model,compatiblePrinterModels:pool.compatiblePrinterModels||[],allocationType:pool.allocationType||'shared',stockScopeType:pool.stockScopeType||pool.allocationType||'shared',targetPrinterPoolId:pool.targetPrinterPoolId||'',targetPrinterPoolName:pool.targetPrinterPoolName||'',targetPrinterSerial:pool.targetPrinterSerial||'',targetPrinterModel:pool.targetPrinterModel||'',printerName:item.usedByPrinterName||pool.targetPrinterPoolName||'Pool compartilhado',printerSerial:item.usedByPrinterSerial||pool.targetPrinterSerial||''})}
       data.purchases=data.purchases.filter(item=>item.stockStatus!=='discarded');
       for(const printer of data.printers){const folder=`data/history/printers/${printer.serial}`;let fresh;try{fresh=await readJson(`${folder}/consumables_analysis.json`)}catch{data.analysisUnavailable.push(printer.serial);continue}if(!Array.isArray(fresh?.consumables)){data.analysisUnavailable.push(printer.serial);continue}
@@ -210,7 +210,7 @@
         if(modelFilter&&!(item.compatiblePrinterModels||[]).includes(modelFilter))return false;
         if(typeFilter&&item.consumableKey!==typeFilter)return false;
         const compatible=(item.compatiblePrinterModels||[]).join(', ')||'Modelos não informados';
-        const conditions={"Consumível":item.consumableName||item.consumableKey,"Marca / produto":`${item.brand||''} ${item.model||''}`.trim()||'Produto não informado',"Compatibilidade":compatible,"Tipo de estoque":stockScopeLabel(item),"Data da compra":dateText(item.purchaseDate),"Valor unitário":money.format(Number(item.amountPaid)||0)};
+        const conditions={"Consumível":item.consumableName||item.consumableKey,"Marca / produto":`${item.brand||''} ${item.model||''}`.trim()||'Produto não informado',"Compatibilidade":compatible,"Tipo de estoque":stockScopeLabel(item),"Data da compra":dateText(item.purchaseDate),"Valor unitário":Number.isFinite(Number(item.amountPaid))&&item.amountPaid!==''&&item.amountPaid!==null?money.format(Number(item.amountPaid)):'—'};
         if(window.PrintersTableConditions&&!window.PrintersTableConditions.matches('toner-all-table',conditions))return false;
         const haystack=`${item.consumableName||''} ${item.consumableKey||''} ${item.brand||''} ${item.model||''} ${(item.compatiblePrinterModels||[]).join(' ')} ${item.targetPrinterModel||''}`.toLocaleLowerCase('pt-BR');
         return !query||haystack.includes(query);
@@ -224,7 +224,7 @@
         const compatible=(item.compatiblePrinterModels||[]).join(', ')||'Modelos não informados';
         const scope=item.stockScopeType||item.allocationType||'shared';
         const scopeLabel=scope==='printer_pool'?`Pool · ${item.targetPrinterPoolName||'sem nome'}`:scope==='printer_specific'?`Impressora · ${data.printers.find(printer=>printer.serial===item.targetPrinterSerial)?.name||item.targetPrinterSerial||'não identificada'}`:item.allocationType==='model_specific'?`Exclusivo · ${item.targetPrinterModel||compatible}`:'Compartilhado por modelo';
-        row.innerHTML=`<td><strong>${esc(item.consumableName||item.consumableKey)}</strong><small>${esc(item.consumableKey||'')}</small></td><td>${esc(`${item.brand||''} ${item.model||''}`.trim()||'Produto não informado')}</td><td>${esc(compatible)}</td><td>${esc(scopeLabel)}</td><td>${dateText(item.purchaseDate)}</td><td>${money.format(Number(item.amountPaid)||0)}</td>`;
+        row.innerHTML=`<td><strong>${esc(item.consumableName||item.consumableKey)}</strong><small>${esc(item.consumableKey||'')}</small></td><td>${esc(`${item.brand||''} ${item.model||''}`.trim()||'Produto não informado')}</td><td>${esc(compatible)}</td><td>${esc(scopeLabel)}</td><td>${dateText(item.purchaseDate)}</td><td>${Number.isFinite(Number(item.amountPaid))&&item.amountPaid!==''&&item.amountPaid!==null?money.format(Number(item.amountPaid)):'—'}</td>`;
         row.dataset.unitId=item.id||'';row.dataset.poolRef=item.poolId||'';
         const actions=row.insertCell();actions.className='action-buttons';
         const edit=document.createElement('button');edit.type='button';edit.className='btn-icon stock-edit';edit.title='Editar unidade';edit.setAttribute('aria-label',`Editar ${item.consumableName||'consumível'} ${item.brand||''} ${item.model||''}`);edit.innerHTML='<i class="fas fa-pen" aria-hidden="true"></i>';
@@ -234,7 +234,7 @@
     }
     function renderStockPagination(pages){const controls=$('stockPaginationControls');controls.replaceChildren();if(pages<=1)return;const previous=document.createElement('button');previous.type='button';previous.className='page-btn';previous.setAttribute('aria-label','Página anterior');previous.textContent='‹';previous.disabled=stockPage<=1;previous.onclick=()=>{stockPage--;renderAllConsumables()};const next=document.createElement('button');next.type='button';next.className='page-btn';next.setAttribute('aria-label','Próxima página');next.textContent='›';next.disabled=stockPage>=pages;next.onclick=()=>{stockPage++;renderAllConsumables()};controls.append(previous,next)}
     function purchaseStatus(item){return item.stockStatus==='used'?'used':'available'}
-    function purchaseDestination(item){return purchaseStatus(item)==='used'?`Consumido por ${item.usedByPrinterName||'impressora não identificada'}`:stockScopeLabel(item)}
+    function purchaseDestination(item){return purchaseStatus(item)==='used'?`Consumido por ${item.usedByPrinterName||data.printers.find(printer=>printer.serial===item.usedByPrinterSerial)?.name||'impressora não identificada'}`:stockScopeLabel(item)}
     function populatePurchaseFilters(){
       const fill=(id,firstLabel,items)=>{const select=$(id),previous=select.value;select.replaceChildren(new Option(firstLabel,''));items.forEach(item=>select.add(new Option(item.label,item.value)));if(items.some(item=>item.value===previous))select.value=previous};
       const destinations=[...new Set(data.purchases.map(purchaseDestination))].sort((a,b)=>a.localeCompare(b,'pt-BR')).map(value=>({value,label:value}));
@@ -248,7 +248,7 @@
         const date=String(item.purchaseDate||'').slice(0,10),state=purchaseStatus(item);
         if(from&&(!date||date<from))return false;if(to&&(!date||date>to))return false;
         if(destination&&purchaseDestination(item)!==destination)return false;if(supply&&item.consumableKey!==supply)return false;if(status&&state!==status)return false;
-        const conditions={"Disponibilidade / consumo atribuído":purchaseDestination(item),"Consumível":item.consumableName||item.consumableKey,"Marca e modelo":`${item.brand||''} ${item.model||''}`.trim(),"Valor":money.format(Number(item.amountPaid)||0),"Compra":dateText(item.purchaseDate),"Status":state==='used'?`Consumido${item.usedAt?` em ${dateText(item.usedAt)}`:''}`:`Disponível · ${stockScopeLabel(item)}`};
+        const conditions={"Disponibilidade / consumo atribuído":purchaseDestination(item),"Consumível":item.consumableName||item.consumableKey,"Marca e modelo":`${item.brand||''} ${item.model||''}`.trim(),"Valor":Number.isFinite(Number(item.amountPaid))&&item.amountPaid!==''&&item.amountPaid!==null?money.format(Number(item.amountPaid)):'—',"Compra":dateText(item.purchaseDate),"Status":state==='used'?`Consumido${item.usedAt?` em ${dateText(item.usedAt)}`:''}`:`Disponível · ${stockScopeLabel(item)}`};
         if(window.PrintersTableConditions&&!window.PrintersTableConditions.matches('toner-purchase-table',conditions))return false;
         const haystack=[purchaseDestination(item),item.consumableName,item.consumableKey,item.brand,item.model,item.amountPaid,item.purchaseDate,item.usedByPrinterName,item.usedByPrinterSerial,state].join(' ').toLocaleLowerCase('pt-BR');
         return !query||haystack.includes(query);
@@ -256,7 +256,7 @@
       const pages=Math.max(1,Math.ceil(rows.length/purchasePageSize));purchasePage=Math.min(purchasePage,pages);const start=(purchasePage-1)*purchasePageSize;
       $('purchasePageInfo').textContent=rows.length?`Mostrando ${start+1}–${Math.min(start+purchasePageSize,rows.length)} de ${rows.length}`:'0 compras';renderPurchasePagination(pages);
       if(!rows.length){const row=body.insertRow(),cell=row.insertCell();cell.colSpan=6;cell.className='toner-purchase-empty';cell.textContent=data.purchases.length?'Nenhuma compra corresponde aos filtros.':'Nenhuma compra cadastrada.';return}
-      rows.slice(start,start+purchasePageSize).forEach(item=>{const row=body.insertRow();const used=purchaseStatus(item)==='used';[purchaseDestination(item),item.consumableName,`${item.brand||''} ${item.model||''}`.trim(),money.format(Number(item.amountPaid)||0),dateText(item.purchaseDate),used?`Consumido${item.usedAt?` em ${dateText(item.usedAt)}`:''}`:`Disponível · ${stockScopeLabel(item)}`].forEach(value=>row.insertCell().textContent=value)});
+      rows.slice(start,start+purchasePageSize).forEach(item=>{const row=body.insertRow();const used=purchaseStatus(item)==='used';[purchaseDestination(item),item.consumableName,`${item.brand||''} ${item.model||''}`.trim(),Number.isFinite(Number(item.amountPaid))&&item.amountPaid!==''&&item.amountPaid!==null?money.format(Number(item.amountPaid)):'—',dateText(item.purchaseDate),used?`Consumido${item.usedAt?` em ${dateText(item.usedAt)}`:''}`:`Disponível · ${stockScopeLabel(item)}`].forEach(value=>row.insertCell().textContent=value)});
     }
     function renderPurchasePagination(pages){const controls=$('purchasePaginationControls');controls.replaceChildren();if(pages<=1)return;const previous=document.createElement('button');previous.type='button';previous.className='page-btn';previous.setAttribute('aria-label','Página anterior');previous.textContent='‹';previous.disabled=purchasePage<=1;previous.onclick=()=>{purchasePage--;renderPurchaseTable()};const next=document.createElement('button');next.type='button';next.className='page-btn';next.setAttribute('aria-label','Próxima página');next.textContent='›';next.disabled=purchasePage>=pages;next.onclick=()=>{purchasePage++;renderPurchaseTable()};controls.append(previous,next)}
     function purchaseDisplayName(item){const rawName=String(item.name||'Consumível'),name=(String(item.key||'').toLowerCase()==='black'||rawName.toLowerCase()==='black')?'Toner':rawName,latest=item.purchaseRecords?.filter(record=>String(record.model||'').trim()).sort((a,b)=>String(b.purchaseDate||'').localeCompare(String(a.purchaseDate||'')))[0],model=String(latest?.model||'').trim();return `${name} · ${model||'modelo não cadastrado'}`}

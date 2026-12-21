@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Relatórios · Printers 4.4</title>
+  <title>Relatórios · Printers</title>
   <link rel="stylesheet" href="app_theme.css">
   <link rel="stylesheet" href="icons.css">
   <style>
@@ -64,7 +64,7 @@
     <nav class="breadcrumb" aria-label="Você está em"><a href="home.html"><i class="fas fa-home" aria-hidden="true"></i> Início</a><i class="fas fa-chevron-right" aria-hidden="true"></i><span>Relatórios</span></nav>
     <header class="page-heading report-page-heading">
       <div><h1>Consumo e durabilidade</h1><p>Trocas de suprimentos, páginas impressas e gasto estimado.</p></div>
-      <div class="button-row"><button class="btn btn-primary" id="openCsvReport" type="button" disabled><i class="fas fa-file-csv" aria-hidden="true"></i> Gerar Relatório</button></div>
+      <div class="button-row"><button class="btn btn-primary" id="openCsvReport" type="button" disabled><i class="fas fa-file-csv" aria-hidden="true"></i> Gerar relatório</button></div>
     </header>
 
     <div class="notice" id="notice" role="status"></div>
@@ -1006,7 +1006,7 @@
     }
     function renderObservations() {
       const rows=tableRows();const pages=Math.max(1,Math.ceil(rows.length/observationPageSize));observationPage=Math.min(observationPage,pages);const start=(observationPage-1)*observationPageSize;const body=$('observationsBody');body.replaceChildren();
-      rows.slice(start,start+observationPageSize).forEach(observation=>appendTableRow(body,[formatDate(observation.collectedAt),observation.printerName||observation.serial||'—',displaySupply(observation.name||observation.key),`${numberFormat.format(Number(observation.level)||0)}%`,observation.pageCounter==null?'—':numberFormat.format(Number(observation.pageCounter))]));
+      rows.slice(start,start+observationPageSize).forEach(observation=>appendTableRow(body,[formatDate(observation.collectedAt),observation.printerName||observation.serial||'—',displaySupply(observation.name||observation.key),Number.isFinite(Number(observation.level))&&Number(observation.level)>=0&&Number(observation.level)<=100?`${numberFormat.format(Number(observation.level))}%`:'—',observation.pageCounter==null?'—':numberFormat.format(Number(observation.pageCounter))]));
       $('observationsEmpty').hidden=rows.length>0;$('observationsPageInfo').textContent=rows.length?`Mostrando ${start+1}–${Math.min(start+observationPageSize,rows.length)} de ${rows.length}`:'0 resultados';$('observationsPrev').disabled=observationPage<=1;$('observationsNext').disabled=observationPage>=pages;
     }
     function renderTables() { renderObservations(); }
@@ -1066,14 +1066,14 @@
       const base = new URL('data/history/', window.location.href);
       const jsonAt = async relativePath => {
         const safePath = String(relativePath || '').split('/').map(encodeURIComponent).join('/');
-        const response = await fetch(new URL(safePath, base), {cache:'no-store'});
+        const response = await (window.PrintersShell?.fetch||fetch)(new URL(safePath, base), {cache:'no-store'});
         if(!response.ok) throw new Error(`Histórico HTTP ${response.status}: ${relativePath}`);
         return response.json();
       };
       const printers = index.printers || [];
       const partitions = await Promise.all(printers.map(async printer => {
-        const readings = await Promise.all((printer.consumables || []).map(item => jsonAt(item.file)));
-        const replacements = await jsonAt(printer.replacementsFile);
+        const readings = await Promise.all((printer.consumables || []).map(item => jsonAt(item.file).catch(() => ({observations: []}))));
+        const replacements = printer.replacementsFile ? await jsonAt(printer.replacementsFile).catch(() => ({events: []})) : {events: []};
         const analysisFile=printer.replacementsFile.replace(/replacements\.json$/,'consumables_analysis.json');
         const analysis=await jsonAt(analysisFile).catch(()=>null);
         return {readings,replacements,analysis};
@@ -1086,29 +1086,42 @@
           if(serial&&Number.isFinite(price)&&price>0)averagePrices.set(`${serial}|${item.key}`,price);
         });
       });
-      return {
-        schemaVersion:index.schemaVersion || 2,
-        observations:partitions.flatMap(partition=>partition.readings.flatMap(reading=>reading.observations || [])),
-        events:partitions.flatMap(partition=>partition.replacements.events || [])
-      };
+      // Duplicata legada (mesmo eventId/leitura) é um registro só, igual
+      // à tela de Trocas; nome da impressora vem do índice, não do serial.
+      const names=new Map(printers.map(printer=>[String(printer.serial||''),printer.name||'']));
+      const seenEvents=new Set(),events=[];
+      partitions.flatMap(partition=>partition.replacements.events || []).forEach(event=>{
+        const id=String(event.eventId||'');
+        if(id&&seenEvents.has(id))return;
+        seenEvents.add(id);
+        events.push({...event,printerName:event.printerName||names.get(String(event.serial||''))||''});
+      });
+      const seenReadings=new Set(),observations=[];
+      partitions.flatMap(partition=>partition.readings.flatMap(reading=>reading.observations || [])).forEach(observation=>{
+        const key=[observation.serial,observation.key||observation.consumableKey,observation.collectedAt,observation.level,observation.pageCounter].join('|');
+        if(seenReadings.has(key))return;
+        seenReadings.add(key);
+        observations.push({...observation,printerName:observation.printerName||names.get(String(observation.serial||''))||''});
+      });
+      return {schemaVersion:index.schemaVersion || 2,observations,events};
     }
 
     async function loadLatestSnapshots(index) {
       const snapshots = await Promise.all((index.printers || []).map(async printer => {
         const snapshotFile = printer.snapshotFile || (printer.replacementsFile || '').replace('replacements.json', 'latest.json');
         if (!snapshotFile) return null;
-        const response = await fetch(`data/history/${snapshotFile}?t=${Date.now()}`, {cache:'no-store'});
+        const response = await (window.PrintersShell?.fetch||fetch)(`data/history/${snapshotFile}?t=${Date.now()}`, {cache:'no-store'});
         return response.ok ? response.json() : null;
       }));
       const available = snapshots.filter(Boolean);
       if (available.length) return available;
-      const legacy = await fetch(`collected_data.json?t=${Date.now()}`, {cache:'no-store'});
+      const legacy = await (window.PrintersShell?.fetch||fetch)(`collected_data.json?t=${Date.now()}`, {cache:'no-store'});
       return legacy.ok ? legacy.json() : [];
     }
 
     async function init() {
       try {
-        const indexResponse=await fetch(`data/history/index.json?t=${Date.now()}`,{cache:'no-store'});
+        const indexResponse=await (window.PrintersShell?.fetch||fetch)(`data/history/index.json?t=${Date.now()}`,{cache:'no-store'});
         if(!indexResponse.ok)throw new Error(`Índice do histórico HTTP ${indexResponse.status}`);
         const index=await indexResponse.json();
         const [loadedHistory,loadedSnapshots]=await Promise.all([loadPartitionedHistory(index),loadLatestSnapshots(index)]);
@@ -1119,9 +1132,9 @@
         appliedFilters={period:'consolidated',from:'',to:'',printers:printerCatalog.map(item=>item.value),supplies:supplyCatalog.map(item=>item.value)};
         updateCards();renderChart();renderTables();
         $('appliedScope').textContent=chartPeriodLabel(appliedFilters);
-        if(!historyData.observations.length){$('notice').textContent='O histórico ainda está vazio. Execute consumables_collector.py para registrar os suprimentos.';$('notice').classList.add('show')}
+        if(!historyData.observations.length){$('notice').textContent='O histórico ainda está vazio. Aguarde a primeira coleta para registrar os suprimentos.';$('notice').classList.add('show')}
       } catch(error) {
-        $('notice').textContent='Não foi possível carregar os dados. Abra pelo servidor local; se o índice do histórico ainda não existir, execute initialize_history.py.';$('notice').classList.add('show');
+        $('notice').textContent='Não foi possível carregar os dados. Abra pelo servidor local e tente novamente; se persistir, verifique se a coleta já gerou o histórico.';$('notice').classList.add('show');
         console.error(error);
       }
     }

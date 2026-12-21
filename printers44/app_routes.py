@@ -30,7 +30,7 @@ from .version import APP_VERSION, build_info
 # JSONs de data/ que as páginas realmente buscam. Qualquer outro arquivo
 # (logs, temporários, futuros dados internos) não é servido pela rota data/.
 DATA_FILE_ALLOWLIST = ("home_summary.json", "inventory/index.json")
-DATA_DIRECTORY_ALLOWLIST = ("history/",)
+DATA_DIRECTORY_ALLOWLIST = ("history/", "inventory/consumables/")
 
 # Únicos arquivos de web/ servidos sem sessão: a tela de login e o CSS que
 # ela carrega. setup.html continua restrito ao próprio servidor. Qualquer

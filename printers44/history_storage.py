@@ -436,6 +436,28 @@ def read_all_history(root=None):
         replacements = _read_json(os.path.join(storage, *printer["replacementsFile"].split("/")), {"events": []})
         events.extend(replacements.get("events", []))
     observations.sort(key=lambda entry: str(entry.get("collectedAt", "")))
+    # Mesmo evento gravado em duplicidade (legado) é uma troca só na tela;
+    # nome vem do índice/cadastro, não do serial cru.
+    names = {str(item.get("serial")): item.get("name")
+             for item in index.get("printers", []) if isinstance(item, dict)}
+    registry = _read_json(os.path.join(root, "config", "printer_data.json"), [])
+    if isinstance(registry, list):
+        for item in registry:
+            if isinstance(item, dict) and item.get("name"):
+                names[str(item.get("serial"))] = item["name"]
+    seen_events = set()
+    unique_events = []
+    for event in events:
+        if not isinstance(event, dict):
+            continue
+        event_id = str(event.get("eventId") or "")
+        if event_id and event_id in seen_events:
+            continue
+        seen_events.add(event_id)
+        if not event.get("printerName") and names.get(str(event.get("serial"))):
+            event = {**event, "printerName": names[str(event.get("serial"))]}
+        unique_events.append(event)
+    events = unique_events
     events.sort(key=lambda entry: str(entry.get("detectedAt", "")))
     return {"schemaVersion": SCHEMA_VERSION, "observations": observations, "events": events}
 

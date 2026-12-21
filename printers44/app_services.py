@@ -40,10 +40,16 @@ def get_catalog(root=None):
                      if isinstance(item, dict)}
     except Exception:
         snapshots = {}
+    from .operational_state import normal_pattern_for
+    patterns = {}
     for entry in result:
         snapshot = snapshots.get(str(entry.get("serial")))
         if snapshot:
-            enriched = enrich_snapshot(snapshot)
+            manufacturer = str(entry.get("manufacturer") or "")
+            if manufacturer not in patterns:
+                patterns[manufacturer] = normal_pattern_for(root, manufacturer)
+            enriched = enrich_snapshot(
+                snapshot, normal_status_pattern=patterns[manufacturer])
             entry["operationalState"] = enriched["operationalState"]
             entry["displayStatus"] = enriched["displayStatus"]
             entry["tone"] = enriched["tone"]
@@ -390,7 +396,7 @@ _DISPLAY_TONES = {"online": "ok", "alerta": "alert", "error": "danger",
                   "offline": "muted"}
 
 
-def enrich_snapshot(snapshot, policy=None):
+def enrich_snapshot(snapshot, policy=None, normal_status_pattern=None):
     """Cópia do retrato com displayStatus/tone e tom por toner."""
     from .operational_state import level_tone, operational_state
     enriched = dict(snapshot) if isinstance(snapshot, dict) else {}
@@ -398,7 +404,8 @@ def enrich_snapshot(snapshot, policy=None):
         supplies = [{"name": name, "percentage": level}
                     for name, level in _supply_levels(enriched)]
         enriched["operationalState"] = operational_state(
-            enriched, supplies, policy=policy)
+            enriched, supplies, policy=policy,
+            normal_status_pattern=normal_status_pattern)
     status = display_status(enriched)
     enriched["displayStatus"] = status
     enriched["tone"] = _DISPLAY_TONES[status]
@@ -421,11 +428,36 @@ def get_printer_status(root=None):
     índice e snapshot por impressora no navegador)."""
     root = root or app_root()
     from .history_storage import read_latest_snapshots
+    from .operational_state import normal_pattern_for
     from .policy import load_policy
+    from .register_toner import load_printers
     policy = load_policy(root)
-    printers = [enrich_snapshot(snapshot, policy)
-                for snapshot in read_latest_snapshots(root)
-                if isinstance(snapshot, dict) and isinstance(snapshot.get("status"), str)]
+    # Fabricante é dado do cadastro; snapshot legado pode não trazê-lo.
+    try:
+        cadastro = load_printers(root)
+    except (ValueError, OSError):
+        cadastro = []  # instalação nova sem impressoras: lista vazia, não 500
+    registered = {str(item.get("serial")): item
+                  for item in cadastro if isinstance(item, dict)}
+    manufacturers = {serial: str(item.get("manufacturer") or "")
+                     for serial, item in registered.items()}
+    patterns = {}
+    printers = []
+    for snapshot in read_latest_snapshots(root):
+        if not isinstance(snapshot, dict) or not isinstance(snapshot.get("status"), str):
+            continue
+        manufacturer = str(snapshot.get("manufacturer")
+                           or manufacturers.get(str(snapshot.get("serial"))) or "")
+        if manufacturer not in patterns:
+            patterns[manufacturer] = normal_pattern_for(root, manufacturer)
+        enriched = enrich_snapshot(
+            snapshot, policy, normal_status_pattern=patterns[manufacturer])
+        cadastro = registered.get(str(snapshot.get("serial")), {})
+        for key in ("name", "model", "location", "printerPoolId",
+                    "printerPoolName", "assetTag"):
+            if not enriched.get(key) and cadastro.get(key):
+                enriched[key] = cadastro[key]
+        printers.append(enriched)
     counts = {"total": len(printers), "online": 0, "alerta": 0,
               "error": 0, "offline": 0}
     for printer in printers:
