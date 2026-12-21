@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime
@@ -225,6 +226,41 @@ def _now_iso() -> str:
 
 def _dumps(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, sort_keys=True, default=str)
+
+
+# Colunas de bookkeeping que mudam sem o conteúdo mudar; fora do hash.
+_VOLATILE_HASH_COLUMNS = {
+    "settings": ("updated_at",),
+    "policy": ("updated_at",),
+    "derived_state": ("calculated_at", "generation"),
+    "quarantine": ("quarantined_at",),
+}
+
+# String com cara de caminho (relativo conhecido, com extensão ou drive):
+# o separador é do SO, não do conteúdo.
+_PATH_LIKE = re.compile(
+    r"^(?:[A-Za-z]:\\|(?:config|data|web|printers44|tools|tests|\.backup)\\"
+    r"|\S+\\\S+\.[A-Za-z0-9]{1,8}$)")
+
+
+def _canonical_hash_value(value: Any) -> Any:
+    """Normaliza separador de caminho para POSIX, inclusive dentro de JSON."""
+    if isinstance(value, str):
+        if value[:1] in "{[":
+            try:
+                parsed = json.loads(value)
+            except ValueError:
+                parsed = None
+            if parsed is not None:
+                return _dumps(_canonical_hash_value(parsed))
+        if "\\" in value and _PATH_LIKE.match(value):
+            return value.replace("\\", "/")
+        return value
+    if isinstance(value, dict):
+        return {key: _canonical_hash_value(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_canonical_hash_value(item) for item in value]
+    return value
 
 
 class CanonicalStore:
@@ -773,10 +809,22 @@ class CanonicalStore:
         }
 
     def content_hash(self) -> str:
-        """Hash determinístico do conteúdo (conferência pós-migração/exportação)."""
+        """Hash determinístico do conteúdo (conferência pós-migração/exportação).
+
+        Só o conteúdo entra: colunas voláteis de bookkeeping (``updated_at``,
+        ``quarantined_at``, carimbo/geração do derivado) ficam fora, senão o
+        mesmo conteúdo migrado em outro segundo — ou em outra máquina — gera
+        hash diferente e a conferência de volta (backup -> remigração)
+        falha sem nada ter mudado. Caminhos relativos são normalizados para
+        POSIX pelo mesmo motivo (separador do SO não é conteúdo).
+        """
         digest = hashlib.sha256()
         for table in _ENTITY_TABLES:
             digest.update(table.encode())
+            volatile = _VOLATILE_HASH_COLUMNS.get(table, ())
             for row in self._conn.execute(f"SELECT * FROM {table} ORDER BY 1, 2"):
-                digest.update(_dumps(dict(row)).encode("utf-8"))
+                record = {key: _canonical_hash_value(value)
+                          for key, value in dict(row).items()
+                          if key not in volatile}
+                digest.update(_dumps(record).encode("utf-8"))
         return digest.hexdigest()

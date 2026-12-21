@@ -264,8 +264,18 @@ EXPECTED_COUNTS = {
 
 
 def _tree_hashes(root: Path):
-    return {str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest()
-            for p in sorted(root.rglob("*")) if p.is_file()}
+    # Chave POSIX sempre: no Windows str(relative_to) usa backslash e o
+    # filtro de .backup/ nunca casava. A pasta de backup do próprio
+    # rollback não é conteúdo da instalação, fica fora do snapshot.
+    hashes = {}
+    for path in sorted(root.rglob("*")):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(root)
+        if ".backup" in rel.parts:
+            continue
+        hashes[rel.as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
+    return hashes
 
 
 class FakeResponse:

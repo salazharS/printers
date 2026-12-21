@@ -187,6 +187,28 @@ class CanonicalStoreTests(unittest.TestCase):
             self.assertEqual(store.counts()["stock_unit"], 1)
             self.assertTrue(store.content_hash())
 
+    def test_content_hash_ignores_clock_and_path_separator(self):
+        # Regressão Windows: remigrar do backup em outro segundo (ou com
+        # separador de caminho do SO) mudava o hash sem mudar o conteúdo.
+        with CanonicalStore(self.db) as store:
+            store.set_setting("origem", {"arquivo": "data\\history\\x.json"})
+            store.set_policy(Policy(name="default", values={"limiar": 10}))
+            store.record_quarantine("data\\history\\quebrado.json", "erro")
+            before = store.content_hash()
+        conn = sqlite3.connect(self.db)
+        conn.execute("UPDATE settings SET updated_at = '2000-01-01T00:00:00-03:00'")
+        conn.execute("UPDATE policy SET updated_at = '2000-01-01T00:00:00-03:00'")
+        conn.execute("UPDATE quarantine SET quarantined_at = '2000-01-01T00:00:00-03:00',"
+                     " source = 'data/history/quebrado.json'")
+        conn.execute("UPDATE settings SET value_json = ? WHERE key = 'origem'",
+                     (json.dumps({"arquivo": "data/history/x.json"}),))
+        conn.commit()
+        conn.close()
+        with CanonicalStore(self.db) as store:
+            self.assertEqual(before, store.content_hash())
+            store.set_setting("origem", {"arquivo": "data/history/outro.json"})
+            self.assertNotEqual(before, store.content_hash())
+
     def test_home_summary_mirrors_derived_only_when_db_exists(self):
         root = Path(self.tmp.name) / "raiz"
         (root / "data").mkdir(parents=True)

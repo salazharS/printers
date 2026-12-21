@@ -20,8 +20,12 @@ WEB = ROOT / "web"
 
 
 def web_text():
+    # Backup local (*.bak-*) não é asset servido nem entra no bundle;
+    # varrer ele reprova o contrato pelo código antigo guardado, não pelo
+    # que está no ar. Assets reais continuam todos varridos.
     return {path.name: path.read_text(encoding="utf-8")
-            for path in sorted(WEB.iterdir()) if path.is_file()}
+            for path in sorted(WEB.iterdir())
+            if path.is_file() and ".bak-" not in path.name}
 
 
 class ModuleSplitTests(unittest.TestCase):
