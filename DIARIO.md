@@ -679,3 +679,13 @@ Validação: `git diff --check` sem erros de whitespace. A suíte Python não in
 - Adicionada a tela administrativa **Configurações → Identidade visual**, com quatro modelos (Printers, Oceano, Grafite e Floresta), prévia e edição individual de onze cores.
 - O tema é persistido atomicamente em `config/theme_config.json`; as cores são validadas no servidor e uma folha CSS dinâmica autenticada aplica a paleta aos elementos compartilhados em todas as páginas. Usuários autenticados recebem o tema, mas somente Administradores podem abrir a configuração ou salvar alterações.
 - Atualizados o índice de configurações, navegação SPA, pacote PyInstaller, README e testes de autorização, validação, persistência e CSS. Estados/regras operacionais permanecem sem alteração.
+
+## 2026-12-21 — Aplicação imediata e novos modelos de identidade visual
+- O botão agora aplica as variáveis CSS à página aberta assim que a gravação é confirmada, sem exigir atualização; a folha compartilhada é renovada em segundo plano.
+- Adicionados os modelos Roxo, Amarelo, Laranja e Paleta Viva com as cinco cores fornecidas; atualizados interface, backend, documentação e testes.
+- A validação dos novos presets usa a API isolada em raiz temporária; nenhuma coleta real ou alteração do executável/serviço.
+
+## 2026-12-21 — Ajustes finais de identidade visual
+- Removida a Paleta Viva do seletor e do catálogo; configurações antigas desse modelo são carregadas como Personalizado sem perder as oito cores de identidade salvas.
+- O tema alcança login/configuração inicial por uma folha CSS pública que contém somente cores validadas. Removido o status “Cores aplicadas” junto ao retorno e ajustado o espaçamento do botão.
+- Os estados de sucesso, atenção e erro não são editáveis e ficam fixos em #16845b, #f39c12 e #c43d3d, inclusive na API; testes e documentação atualizados.

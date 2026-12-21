@@ -142,12 +142,50 @@ class PrintersAppTests(unittest.TestCase):
             self.assertIn(b"defer src=\"https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js", dashboard)
 
     def test_theme_presets_custom_colors_and_admin_persistence(self):
-        with self.assertRaises(HTTPError) as anonymous_theme:
-            urlopen(self.base + "/api/theme.css")
-        self.assertEqual(401, anonymous_theme.exception.code)
+        with urlopen(self.base + "/api/theme.css") as anonymous_theme:
+            anonymous_css = anonymous_theme.read().decode("utf-8")
+        self.assertIn("--theme-warning:#f39c12", anonymous_css)
+        self.assertIn("body.auth-page .auth-header", anonymous_css)
+        with urlopen(self.base + "/login.html") as login_page:
+            login_html = login_page.read()
+        self.assertIn(b'data-printers-theme="true"', login_html)
+        self.assertNotIn(b"auth_ui.js", login_html)
+        original_admin_check = self.server.auth_manager.local_admin_exists
+        self.server.auth_manager.local_admin_exists = lambda: False
+        try:
+            with urlopen(self.base + "/setup.html") as setup_page:
+                setup_html = setup_page.read()
+        finally:
+            self.server.auth_manager.local_admin_exists = original_admin_check
+        self.assertIn(b'data-printers-theme="true"', setup_html)
+        self.assertNotIn(b"auth_ui.js", setup_html)
         with self.open_path("/api/settings/theme") as response:
             theme = json.loads(response.read().decode("utf-8"))
         self.assertEqual("printers", theme["preset"])
+        self.assertEqual({"success": "#16845b", "warning": "#f39c12", "danger": "#c43d3d"}, {key: theme["colors"][key] for key in ("success", "warning", "danger")})
+
+        expected_presets = {
+            "roxo": "#6b21a8",
+            "amarelo": "#8a6d00",
+            "laranja": "#b93800",
+        }
+        for preset, expected_brand in expected_presets.items():
+            with self.subTest(preset=preset):
+                status, result = self.request_json("/api/settings/theme", {"preset": preset})
+                self.assertEqual(200, status)
+                self.assertEqual(preset, result["theme"]["preset"])
+                self.assertEqual(expected_brand, result["theme"]["colors"]["brand"])
+                self.assertEqual({"success": "#16845b", "warning": "#f39c12", "danger": "#c43d3d"}, {key: result["theme"]["colors"][key] for key in ("success", "warning", "danger")})
+        status, removed_preset = self.request_json("/api/settings/theme", {"preset": "viva"})
+        self.assertEqual(400, status)
+        legacy_colors = {"brand": "#506db3", "sidebar": "#6f7072", "accent": "#2e9dd2", "background": "#f4f8fb", "surface": "#ffffff", "text": "#263746", "muted": "#6f7072", "border": "#d7e2ea", "success": "#75b857", "warning": "#aeba00", "danger": "#c43d3d"}
+        (self.root / "config" / "theme_config.json").write_text(json.dumps({"preset": "viva", "colors": legacy_colors}), encoding="utf-8")
+        with self.open_path("/api/settings/theme") as response:
+            migrated = json.loads(response.read().decode("utf-8"))
+        self.assertEqual("custom", migrated["preset"])
+        editable = ("brand", "sidebar", "accent", "background", "surface", "text", "muted", "border")
+        self.assertEqual({key: legacy_colors[key] for key in editable}, {key: migrated["colors"][key] for key in editable})
+        self.assertEqual({"success": "#16845b", "warning": "#f39c12", "danger": "#c43d3d"}, {key: migrated["colors"][key] for key in ("success", "warning", "danger")})
 
         status, saved = self.request_json("/api/settings/theme", {"preset": "oceano"})
         self.assertEqual(200, status)
@@ -158,11 +196,19 @@ class PrintersAppTests(unittest.TestCase):
         self.assertIn("--theme-brand:#075985", stylesheet)
         self.assertIn("--theme-sidebar:#082f49", stylesheet)
 
-        custom = {"preset": "custom", "colors": dict(saved["theme"]["colors"])}
+        fixed_status = {"success": "#16845b", "warning": "#f39c12", "danger": "#c43d3d"}
+        editable = ("brand", "sidebar", "accent", "background", "surface", "text", "muted", "border")
+        custom = {"preset": "custom", "colors": {key: saved["theme"]["colors"][key] for key in editable}}
         custom["colors"]["brand"] = "#12aBcD"
         status, saved = self.request_json("/api/settings/theme", custom)
         self.assertEqual(200, status)
         self.assertEqual("#12abcd", saved["theme"]["colors"]["brand"])
+        self.assertEqual(fixed_status, {key: saved["theme"]["colors"][key] for key in fixed_status})
+        tampered = {"preset": "custom", "colors": dict(saved["theme"]["colors"])}
+        tampered["colors"].update({"success": "#000000", "warning": "#000000", "danger": "#000000"})
+        status, saved = self.request_json("/api/settings/theme", tampered)
+        self.assertEqual(200, status)
+        self.assertEqual(fixed_status, {key: saved["theme"]["colors"][key] for key in fixed_status})
         invalid = {"preset": "custom", "colors": dict(saved["theme"]["colors"])}
         invalid["colors"]["brand"] = "red"
         status, invalid = self.request_json("/api/settings/theme", invalid)

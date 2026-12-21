@@ -23,11 +23,16 @@ HOST = "0.0.0.0"
 DEFAULT_INTERVAL_MINUTES = 60
 
 THEME_COLOR_KEYS = ("brand", "sidebar", "accent", "background", "surface", "text", "muted", "border", "success", "warning", "danger")
+THEME_EDITABLE_COLOR_KEYS = THEME_COLOR_KEYS[:-3]
+THEME_FIXED_STATUS_COLORS = {"success": "#16845b", "warning": "#f39c12", "danger": "#c43d3d"}
 THEME_PRESETS = {
-    "printers": {"brand": "#0053a5", "sidebar": "#003972", "accent": "#2786c8", "background": "#f8f9fa", "surface": "#ffffff", "text": "#24364b", "muted": "#667788", "border": "#dfe7ef", "success": "#16845b", "warning": "#b7791f", "danger": "#c43d3d"},
-    "oceano": {"brand": "#075985", "sidebar": "#082f49", "accent": "#0891b2", "background": "#f0f9ff", "surface": "#ffffff", "text": "#163247", "muted": "#567184", "border": "#cfe4ef", "success": "#15803d", "warning": "#b45309", "danger": "#be123c"},
-    "grafite": {"brand": "#374151", "sidebar": "#111827", "accent": "#64748b", "background": "#f3f4f6", "surface": "#ffffff", "text": "#1f2937", "muted": "#6b7280", "border": "#d1d5db", "success": "#15803d", "warning": "#a16207", "danger": "#b91c1c"},
-    "floresta": {"brand": "#166534", "sidebar": "#14532d", "accent": "#16a34a", "background": "#f0fdf4", "surface": "#ffffff", "text": "#1f3b2d", "muted": "#5f7669", "border": "#d1e7d7", "success": "#15803d", "warning": "#a16207", "danger": "#b91c1c"},
+    "printers": {"brand": "#0053a5", "sidebar": "#003972", "accent": "#2786c8", "background": "#f8f9fa", "surface": "#ffffff", "text": "#24364b", "muted": "#667788", "border": "#dfe7ef", "success": "#16845b", "warning": "#f39c12", "danger": "#c43d3d"},
+    "oceano": {"brand": "#075985", "sidebar": "#082f49", "accent": "#0891b2", "background": "#f0f9ff", "surface": "#ffffff", "text": "#163247", "muted": "#567184", "border": "#cfe4ef", "success": "#16845b", "warning": "#f39c12", "danger": "#c43d3d"},
+    "grafite": {"brand": "#374151", "sidebar": "#111827", "accent": "#64748b", "background": "#f3f4f6", "surface": "#ffffff", "text": "#1f2937", "muted": "#6b7280", "border": "#d1d5db", "success": "#16845b", "warning": "#f39c12", "danger": "#c43d3d"},
+    "floresta": {"brand": "#166534", "sidebar": "#14532d", "accent": "#16a34a", "background": "#f0fdf4", "surface": "#ffffff", "text": "#1f3b2d", "muted": "#5f7669", "border": "#d1e7d7", "success": "#16845b", "warning": "#f39c12", "danger": "#c43d3d"},
+    "roxo": {"brand": "#6b21a8", "sidebar": "#3b0764", "accent": "#7e22ce", "background": "#faf5ff", "surface": "#ffffff", "text": "#2e1065", "muted": "#6b5b7d", "border": "#e9d5ff", "success": "#16845b", "warning": "#f39c12", "danger": "#c43d3d"},
+    "amarelo": {"brand": "#8a6d00", "sidebar": "#594700", "accent": "#8a6d00", "background": "#fffdf2", "surface": "#ffffff", "text": "#3d3518", "muted": "#746c48", "border": "#eadfae", "success": "#16845b", "warning": "#f39c12", "danger": "#c43d3d"},
+    "laranja": {"brand": "#b93800", "sidebar": "#6f2200", "accent": "#b93800", "background": "#fff7ed", "surface": "#ffffff", "text": "#431407", "muted": "#8c5a3c", "border": "#fed7aa", "success": "#16845b", "warning": "#f39c12", "danger": "#c43d3d"},
 }
 THEME_DEFAULT = {"preset": "printers", "colors": THEME_PRESETS["printers"]}
 
@@ -72,22 +77,29 @@ def validate_theme(payload):
     if not isinstance(preset, str) or preset not in {*THEME_PRESETS, "custom"}:
         raise ValueError("Selecione um modelo de cores válido.")
     if preset != "custom":
-        return {"preset": preset, "colors": dict(THEME_PRESETS[preset])}
+        fixed = dict(THEME_PRESETS[preset])
+        fixed.update(THEME_FIXED_STATUS_COLORS)
+        return {"preset": preset, "colors": fixed}
     colors = payload.get("colors")
-    if not isinstance(colors, dict) or set(colors) != set(THEME_COLOR_KEYS):
-        raise ValueError("Informe todas as cores do tema.")
+    allowed_keys = (set(THEME_COLOR_KEYS), set(THEME_EDITABLE_COLOR_KEYS))
+    if not isinstance(colors, dict) or set(colors) not in allowed_keys:
+        raise ValueError("Informe as oito cores editáveis do tema.")
     cleaned = {}
-    for key in THEME_COLOR_KEYS:
+    for key in THEME_EDITABLE_COLOR_KEYS:
         value = colors.get(key)
         if not isinstance(value, str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
-            raise ValueError("Cada cor deve estar no formato hexadecimal #RRGGBB.")
+            raise ValueError("Cada cor editável deve estar no formato hexadecimal #RRGGBB.")
         cleaned[key] = value.lower()
+    cleaned.update(THEME_FIXED_STATUS_COLORS)
     return {"preset": "custom", "colors": cleaned}
 
 
 def load_theme(root=None):
     root = root or app_root()
     raw = read_json(os.path.join(root, "config", "theme_config.json"), THEME_DEFAULT)
+    # Migra o antigo preset sem descartar as cores de identidade já salvas.
+    if isinstance(raw, dict) and raw.get("preset") == "viva":
+        raw = {**raw, "preset": "custom"}
     try:
         return validate_theme(raw)
     except ValueError:
@@ -98,6 +110,18 @@ def theme_stylesheet(theme):
     palette = validate_theme(theme)["colors"]
     variables = ":root{" + ";".join(f"--theme-{key}:{palette[key]}" for key in THEME_COLOR_KEYS) + "}"
     return variables + """
+body.auth-page{background:var(--theme-background)!important;color:var(--theme-text)!important}
+body.auth-page .auth-header,body.auth-page .auth-card-head{background:var(--theme-brand)!important;color:#fff!important}
+body.auth-page .auth-card{background:var(--theme-surface)!important;border-color:var(--theme-border)!important}
+body.auth-page .auth-card-body{background:var(--theme-surface)!important}
+body.auth-page .auth-field{color:var(--theme-text)!important}
+body.auth-page .auth-card-head p{color:#ffffffcc!important}
+body.auth-page :is(.auth-field input,.auth-field select){background:var(--theme-surface)!important;border-color:var(--theme-border)!important;color:var(--theme-text)!important}
+body.auth-page :is(.auth-field input,.auth-field select):focus{border-color:var(--theme-accent)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--theme-accent) 18%,transparent)!important}
+body.auth-page :is(.auth-field small,.auth-secure-note,.auth-security,.auth-footer){color:var(--theme-muted)!important}
+body.auth-page :is(.auth-submit,.btn-primary){background:var(--theme-accent)!important;border-color:var(--theme-accent)!important;color:#fff!important}
+body.auth-page :is(.auth-submit,.btn-primary):hover{filter:brightness(.92)}
+body.auth-page :is(.auth-secure-note i,.auth-security i){color:var(--theme-success)!important}
 body:not(.auth-page),body.printer-dashboard{background:var(--theme-background)!important;color:var(--theme-text)!important}
 body:not(.auth-page) :is(.header,.app-header),body.printer-dashboard .header,body.has-sidebar .header{background:var(--theme-brand)!important}
 html.printers-shell-pending body::before,.app-sidebar{background:var(--theme-sidebar)!important}
@@ -766,8 +790,7 @@ class PrintersRequestHandler(BaseHTTPRequestHandler):
                                  "secureRemoteRequired": False})
             return
         if parsed.path == "/api/theme.css":
-            if not self._authorize_request():
-                return
+            # O CSS público contém somente cores validadas, necessárias antes do login.
             content = theme_stylesheet(load_theme(self.server.project_root)).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/css; charset=utf-8")
@@ -855,11 +878,13 @@ class PrintersRequestHandler(BaseHTTPRequestHandler):
             self.send_error(404)
             return
         content = target.read_bytes()
-        if requested.lower().endswith(".html") and requested.lower() not in {"login.html", "setup.html"}:
-            loader = b'<script src="auth_ui.js"></script>'
-            if b"</head>" in content and b"auth_ui.js" not in content:
-                theme_link = b'<link rel="stylesheet" href="/api/theme.css" data-printers-theme="true">'
-                content = content.replace(b"</head>", theme_link + loader + b"</head>", 1)
+        if requested.lower().endswith(".html") and b"</head>" in content:
+            theme_link = b'<link rel="stylesheet" href="/api/theme.css" data-printers-theme="true">'
+            if b"data-printers-theme" not in content:
+                content = content.replace(b"</head>", theme_link + b"</head>", 1)
+            if requested.lower() not in {"login.html", "setup.html"} and b"auth_ui.js" not in content:
+                loader = b'<script src="auth_ui.js"></script>'
+                content = content.replace(b"</head>", loader + b"</head>", 1)
         content_type = mimetypes.guess_type(str(target))[0] or "application/octet-stream"
         if content_type.startswith("text/") or content_type in ("application/javascript", "application/json"):
             content_type += "; charset=utf-8"

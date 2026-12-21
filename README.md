@@ -69,9 +69,9 @@ Sessões ficam em memória, expiram após 2 horas sem atividade ou 24 horas e us
 
 ## Identidade visual
 
-Em **Configurações → Identidade visual**, um Administrador pode selecionar os modelos Printers (azul institucional), Oceano, Grafite e Floresta, ou ajustar individualmente cabeçalho, navegação lateral, destaque, fundo, cartões, texto, texto secundário, bordas e cores semânticas de sucesso, atenção e erro. Ao editar qualquer campo de cor, o modelo passa a Personalizado. A prévia ajuda a conferir a paleta antes de salvar.
+Em **Configurações → Identidade visual**, um Administrador pode selecionar Printers (azul institucional), Oceano, Grafite, Floresta, Roxo, Amarelo ou Laranja e personalizar as oito cores da identidade: cabeçalho, navegação lateral, destaque, fundo, cartões, texto, texto secundário e bordas. As cores de estado não são editáveis e permanecem fixas no padrão Printers: sucesso `#16845b`, atenção `#f39c12` e erro `#c43d3d`. Ao editar qualquer campo de identidade, o modelo passa para Personalizado. A prévia ajuda a conferir a paleta antes de salvar.
 
-O tema é gravado localmente em `config/theme_config.json`, não contém credenciais e é aplicado aos painéis para todos os usuários autenticados. Os estados operacionais e as regras de alerta não são alterados pela identidade visual. O CSS do tema é entregue pelo próprio serviço; a configuração e a gravação permanecem protegidas por sessão, validação de origem e permissão de Administrador.
+O tema é gravado localmente em `config/theme_config.json` e não contém credenciais. A paleta é aplicada aos painéis autenticados e às telas públicas de login e configuração inicial; para isso, o serviço disponibiliza uma folha CSS pública que contém somente cores validadas, sem dados operacionais. Ao salvar, a página atual atualiza suas variáveis visuais imediatamente, sem recarregar; outras sessões recebem a paleta ao abrir ou navegar para uma página. A leitura/gravação da configuração continua protegida por sessão, validação de origem e permissão de Administrador. Estados operacionais e regras de alerta não são alterados.
 
 ## Página inicial
 
