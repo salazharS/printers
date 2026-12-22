@@ -56,6 +56,22 @@ def is_toner(consumable, catalog=None):
     return consumable_type(consumable, catalog) == "toner"
 
 
+def consumable_identity(consumable, catalog=None):
+    """Identidade única do consumível entre fontes (home × manutenção).
+
+    A home chama o toner monocromático de "Black" e a manutenção de
+    "Toner": são o mesmo suprimento. Toner sem cor declarada é o preto
+    (único sem cor); toner colorido distingue pela cor. Demais tipos
+    distinguem pela chave normalizada — tambor e fusor nunca se fundem.
+    """
+    consumable = consumable or {}
+    type_, color = consumable_type_color(consumable, catalog)
+    if type_ == "toner":
+        return ("toner", str(color or "black").casefold())
+    key = str(consumable.get("key") or consumable.get("name") or "")
+    return (type_, " ".join(key.casefold().split()))
+
+
 def with_catalog_fields(item, catalog=None):
     """Cópia do item com type/color resolvidos do catálogo (para API/análise)."""
     type_, color = consumable_type_color(item, catalog)

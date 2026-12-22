@@ -534,14 +534,19 @@ def _collect_one(printer, index, config, profiles, profile_errors, policy,
         supplies = [{"name": toner["name"], "percentage": toner["level"],
                      **({"type": toner["type"]} if toner.get("type") else {})}
                     for toner in toners]
-        seen_supplies = {str(item["name"]).casefold() for item in supplies}
+        # Um nível por consumível: a fonte declarada (toners) manda e a
+        # manutenção só completa o que falta — "Black" (home) e "Toner"
+        # (manutenção) são o mesmo suprimento, não dois.
+        from .consumable_catalog import consumable_identity
+        seen_supplies = {consumable_identity(item) for item in supplies}
         for section in (printer_info.get("maintenance") or {}).get("sections", []):
             if section.get("kind") != "consumables":
                 continue
             for item in section.get("items", []):
                 label = str(item.get("label") or "Consumível").strip().rstrip("* ")
-                if item.get("percentage") is not None and label.casefold() not in seen_supplies:
-                    seen_supplies.add(label.casefold())
+                identity = consumable_identity({"key": label, "name": label})
+                if item.get("percentage") is not None and identity not in seen_supplies:
+                    seen_supplies.add(identity)
                     supplies.append({"name": label,
                                      "percentage": item.get("percentage")})
         from .operational_state import operational_state

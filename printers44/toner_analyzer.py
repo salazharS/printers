@@ -172,7 +172,14 @@ def calculate_consumable(root, printer, consumable, replacements, purchases, pol
     key = consumable["key"]
     reading_path = os.path.join(folder, "readings", "".join(char if char.isalnum() or char in "-_" else "_" for char in key) + ".json")
     observations = read_json(reading_path, {}).get("observations", [])
-    own_events = [event for event in replacements if event.get("consumableKey") == key]
+    from .consumable_catalog import consumable_identity
+    identity = consumable_identity(consumable)
+    # Eventos/compras podem estar na chave alias da outra fonte
+    # (home "black" × manutenção "toner"): mesma identidade, mesmo ciclo.
+    own_events = [event for event in replacements
+                  if consumable_identity(
+                      {"key": event.get("consumableKey"),
+                       "name": event.get("consumableName") or event.get("consumableKey")}) == identity]
     cycles = [
         float(event["pagesSincePreviousReplacement"])
         for event in own_events
@@ -187,7 +194,9 @@ def calculate_consumable(root, printer, consumable, replacements, purchases, pol
     # estoque utilizável nem devem distorcer o preço médio dos ciclos analisados.
     supply_purchases = [
         item for item in purchases
-        if _purchase_key(item, "black") == key
+        if consumable_identity(
+            {"key": _purchase_key(item, "black"),
+             "name": item.get("consumableName") or _purchase_key(item, "black")}) == identity
         and item.get("stockStatus", "available") != "discarded"
     ]
     prices = []
@@ -220,6 +229,7 @@ def calculate_consumable(root, printer, consumable, replacements, purchases, pol
         "averagePagesPerCycle": average_cycle,
         "averagePagesPerWorkday": pages_per_day,
         "currentLevel": level,
+        "levelAt": valid_levels[-1].get("collectedAt") if valid_levels else None,
         "stockAvailable": stock,
         "purchaseCount": len(supply_purchases),
         "averagePrice": average_price,

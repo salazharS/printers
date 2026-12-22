@@ -9,7 +9,7 @@ import tempfile
 from datetime import date, datetime
 from pathlib import Path
 
-from .consumable_catalog import is_toner
+from .consumable_catalog import consumable_identity, is_toner
 from .operational_state import level_tone, operational_state
 from .policy import load_policy, policy_payload
 
@@ -308,17 +308,29 @@ def _lowest_consumables(root: Path, printers, policy=None):
         snapshot_time=_parse_datetime(snapshot.get("lastUpdate")); analysis_time=_parse_datetime(analysis.get("calculatedAt"))
         if not analysis_time or not snapshot_time or analysis_time<snapshot_time: continue
         fresh_count+=1; valid=[]
+        # Um nível por consumível: análise legada pode trazer o mesmo
+        # toner nas chaves das duas fontes (home "black" × manutenção
+        # "toner"); vale a leitura mais recente (levelAt), sem duplicar
+        # anel, contagem de compra nem crítico.
+        deduped={}
         for item in analysis.get("consumables", []):
-            consumable_count+=1; status=item.get("procurementStatus"); level=_number(item.get("currentLevel"));
+            status=item.get("procurementStatus"); level=_number(item.get("currentLevel"));
             if level is None: level=_number(item.get("level"))
             name=item.get("name") or item.get("key") or "Consumível"
-            entry={"printer":analysis.get("printer") or printer.get("name") or "Impressora","shortName":printer.get("shortName") or "","serial":printer.get("serial"),"consumable":name,"key":item.get("key"),"type":item.get("type"),"level":level,"tone":level_tone(level, policy) if level is not None and 0<=level<=100 else None,"status":status,"replacementDate":item.get("estimatedReplacementDate")}
+            entry={"printer":analysis.get("printer") or printer.get("name") or "Impressora","shortName":printer.get("shortName") or "","serial":printer.get("serial"),"consumable":name,"key":item.get("key"),"type":item.get("type"),"color":item.get("color"),"level":level,"levelAt":item.get("levelAt"),"tone":level_tone(level, policy) if level is not None and 0<=level<=100 else None,"status":status,"replacementDate":item.get("estimatedReplacementDate"),"_toner":is_toner(item)}
+            identity=consumable_identity(item)
+            current=deduped.get(identity)
+            if current is None or str(entry["levelAt"] or "")>=str(current["levelAt"] or ""):
+                deduped[identity]=entry
+        for entry in deduped.values():
+            consumable_count+=1; status=entry["status"]; level=entry["level"]
             if status=="purchase_recommended": purchase_count+=1
             elif status=="critical_no_stock":
-                critical_count+=1; critical_items.append({"printer":entry["printer"],"consumable":name,"level":level,"detail":"Sem unidade compatível disponível"})
+                critical_count+=1; critical_items.append({"printer":entry["printer"],"consumable":entry["consumable"],"level":level,"detail":"Sem unidade compatível disponível"})
             if level is None or not 0<=level<=100: continue
+            is_toner_entry=entry.pop("_toner")
             valid.append(entry)
-            if is_toner(item): toner_levels.append(entry)
+            if is_toner_entry: toner_levels.append(entry)
         if valid: entries.append(min(valid,key=lambda item:item["level"]))
     entries.sort(key=lambda item:item["level"]); toner_levels.sort(key=lambda item:(item["level"],item["printer"].casefold(),item["consumable"].casefold()))
     return entries[:3],toner_levels,fresh_count,consumable_count,purchase_count,critical_count,critical_items

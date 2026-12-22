@@ -366,11 +366,19 @@ def _supply_levels(snapshot):
             if percentage is not None:
                 levels.append((str(item.get("label") or "Consumível"), percentage))
     cleaned = []
+    seen = set()
+    from .consumable_catalog import consumable_identity
     for name, value in levels:
         try:
             number = float(value)
         except (TypeError, ValueError):
             continue
+        # Toners da fonte declarada vêm primeiro e mandam; a manutenção
+        # não repete o mesmo suprimento com outro nome ("Toner").
+        identity = consumable_identity({"key": name, "name": name})
+        if identity in seen:
+            continue
+        seen.add(identity)
         cleaned.append((name, max(0.0, min(100.0, number))))
     return cleaned
 

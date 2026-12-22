@@ -64,18 +64,35 @@ def monitored_consumables(root, printer):
             for field in ("type", "color"):
                 if consumable.get(field):
                     item[field] = consumable[field]
+            # Recência da partição: troca de fonte (home "black" ×
+            # manutenção "toner") abriu duas partições do mesmo toner;
+            # vale a leitura mais recente, a outra sai da análise/home.
+            stamps = [str(obs.get("collectedAt") or "")
+                      for obs in data.get("observations", [])
+                      if isinstance(obs, dict)]
+            item["_latestAt"] = max(stamps) if stamps else ""
             items.append(item)
     catalog = _profile_catalog(root, printer)
-    from .consumable_catalog import with_catalog_fields
-    items = [with_catalog_fields(item, catalog) for item in items]
-    known = {item["key"] for item in items}
+    from .consumable_catalog import consumable_identity, with_catalog_fields
+    deduped = {}
+    for item in items:
+        item = with_catalog_fields(item, catalog)
+        identity = consumable_identity(item, catalog)
+        current = deduped.get(identity)
+        if current is None or item["_latestAt"] >= current["_latestAt"]:
+            deduped[identity] = item
+    items = list(deduped.values())
+    for item in items:
+        item.pop("_latestAt", None)
+    known = {consumable_identity(item, catalog) for item in items}
     for entry in catalog:
         key = str(entry.get("key") or "")
-        if key and key not in known:
-            items.append(with_catalog_fields(
-                {"key": key, "name": str(entry.get("name") or key),
-                 **({"type": entry["type"]} if entry.get("type") else {}),
-                 **({"color": entry["color"]} if entry.get("color") else {})}, catalog))
+        candidate = with_catalog_fields(
+            {"key": key, "name": str(entry.get("name") or key),
+             **({"type": entry["type"]} if entry.get("type") else {}),
+             **({"color": entry["color"]} if entry.get("color") else {})}, catalog)
+        if key and consumable_identity(candidate, catalog) not in known:
+            items.append(candidate)
     return items
 
 

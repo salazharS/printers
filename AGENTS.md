@@ -215,7 +215,7 @@ A remoção pela API tira impressora da frota corrente e da entrada atual do ín
 
 ## 8. Leituras, detecção de trocas e ciclos
 
-consumables_collector.extract_consumables() normaliza nomes por remoção de acentos, minúsculas e separação de pontuação. Junta toner e itens das seções Remaining Life/Vida útil; quando a manutenção repete toner já encontrado na home, evita duplicata. A origem fica como toner ou maintenance.
+consumables_collector.extract_consumables() normaliza nomes por remoção de acentos, minúsculas e separação de pontuação. Junta toner e itens das seções Remaining Life/Vida útil; quando a manutenção repete toner já encontrado na home, evita duplicata. A origem fica como toner ou maintenance. Um nível por consumível, sempre: identidade canônica é type+cor (`consumable_catalog.consumable_identity`; toner sem cor = preto, chave `black` nas duas fontes — home "Black" e manutenção "Toner" são o mesmo suprimento). A fonte declarada (`consumablesSource`) manda; a outra só completa suprimentos que faltam. Partições legadas alias (black × toner) são deduplicadas pela leitura mais recente em `monitored_consumables` e no resumo da home — troca de fonte nunca duplica anel, análise nem contagem (bug do Felipe, 2026-12-22).
 
 record_collection() persiste somente amostras bem-sucedidas e níveis de 0 a 100. Identificador de execução evita repetição da mesma coleta. Com intervalo mínimo de 3600 segundos, leitura de nível igual à anterior dentro de uma hora é ignorada; mudança de nível não é bloqueada. Mesmo que observação repetida seja ignorada, eventos existentes são reconciliados com estoque.
 
