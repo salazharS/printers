@@ -10,18 +10,28 @@
     /* ECO floresta (2026-12-22): cena SVG própria, cores derivadas dos
        tokens do tema — no escuro vira floresta à noite via --eco-night
        (theme_stylesheet). Sem imagem externa/CDN. */
-    :root{--eco-night:0}.eco-page{--eco-pine:color-mix(in srgb,var(--theme-success,#16845b) 68%,#06231a);--eco-pine-soft:color-mix(in srgb,var(--theme-success,#16845b) 38%,var(--theme-surface,#fff));--eco-sky:color-mix(in srgb,var(--theme-success,#16845b) 12%,var(--theme-background,#eef3f7))}
-    .eco-hero{position:relative;overflow:hidden;margin-bottom:1rem;padding:2rem 2.2rem 7.5rem;border:1px solid var(--theme-border,#dfe7ef);border-radius:16px;background:linear-gradient(180deg,var(--eco-sky),color-mix(in srgb,var(--theme-success,#16845b) 20%,var(--theme-surface,#fff)))}
+    :root{--eco-night:0}.eco-page{--eco-pine:color-mix(in srgb,var(--theme-success,#16845b) 68%,#06231a);--eco-pine-soft:color-mix(in srgb,var(--theme-success,#16845b) 38%,var(--theme-surface,#fff));--eco-sky:color-mix(in srgb,var(--theme-success,#16845b) 12%,var(--theme-background,#eef3f7));--eco-sand:color-mix(in srgb,#d9a441 calc(100% - var(--eco-night)*55%),#2a3040);--eco-dry:#8a6b35}
+    /* Floresta-grafico (Felipe, 2026-12-22): arvores no fundo (20 ate 9 impressoras,
+       +1 por impressora adicional, teto 40), cada uma = 5 eq.; a cada
+       5 eq. uma vira toco e o cenario degrada ate o deserto.
+       --eco-degrade (0..1) e posto pelo JS conforme o periodo filtrado. */
+    .eco-hero{--eco-degrade:0;position:relative;overflow:hidden;margin-bottom:1rem;padding:2rem 2.2rem 7.5rem;border:1px solid var(--theme-border,#dfe7ef);border-radius:16px;background:linear-gradient(180deg,color-mix(in srgb,var(--eco-sand) calc(var(--eco-degrade)*45%),var(--eco-sky)),color-mix(in srgb,var(--eco-sand) calc(var(--eco-degrade)*70%),color-mix(in srgb,var(--theme-success,#16845b) 20%,var(--theme-surface,#fff))))}
     .eco-scene{position:absolute;inset:auto 0 0;width:100%;height:clamp(150px,20vw,220px);pointer-events:none}
     /* Ceu separado das colinas: sol/lua/estrelas ancorados no canto
        superior direito, sempre visiveis em qualquer largura/zoom;
        so as colinas usam slice ancorado embaixo (corte vira ceu). */
     .eco-sky{position:absolute;top:1rem;right:1.6rem;width:clamp(150px,20vw,260px);height:auto;pointer-events:none}
-    .eco-scene .hill-back{fill:color-mix(in srgb,var(--theme-success,#16845b) 26%,var(--theme-surface,#fff))}
-    .eco-scene .hill-mid{fill:color-mix(in srgb,var(--theme-success,#16845b) 45%,var(--theme-surface,#fff))}
-    .eco-scene .hill-front{fill:var(--eco-pine)}
-    .eco-scene .pine{fill:var(--eco-pine)}
-    .eco-scene .pine-soft{fill:color-mix(in srgb,var(--theme-success,#16845b) 55%,var(--theme-surface,#fff))}
+    .eco-scene .hill-back{fill:color-mix(in srgb,var(--eco-sand) calc(var(--eco-degrade)*85%),color-mix(in srgb,var(--theme-success,#16845b) 26%,var(--theme-surface,#fff)))}
+    .eco-scene .hill-mid{fill:color-mix(in srgb,var(--eco-sand) calc(var(--eco-degrade)*90%),color-mix(in srgb,var(--theme-success,#16845b) 45%,var(--theme-surface,#fff)))}
+    .eco-scene .hill-front{fill:color-mix(in srgb,var(--eco-sand) calc(var(--eco-degrade)*95%),var(--eco-pine))}
+    .eco-scene .pine{fill:color-mix(in srgb,var(--eco-dry) calc(var(--eco-degrade)*55%),var(--eco-pine))}
+    .eco-scene .pine-soft{fill:color-mix(in srgb,var(--eco-dry) calc(var(--eco-degrade)*55%),color-mix(in srgb,var(--theme-success,#16845b) 55%,var(--theme-surface,#fff)))}
+    .eco-scene .eco-tree .stump{display:none}
+    .eco-scene .eco-tree.is-cut .canopy{display:none}
+    .eco-scene .eco-tree.is-cut .stump{display:block;fill:color-mix(in srgb,#6b4a2a calc(100% - var(--eco-night)*40%),#141a24)}
+    .eco-scene .eco-desert{opacity:calc((var(--eco-degrade) - .6)*2.5)}
+    .eco-scene .cactus{fill:color-mix(in srgb,#3f7d4e calc(100% - var(--eco-night)*45%),#101820)}
+    .eco-scene .cracks{stroke:color-mix(in srgb,#9a6b2f calc(100% - var(--eco-night)*40%),#141a24);stroke-width:2;fill:none;stroke-linecap:round}
     .eco-hero .sun{fill:#f5b921;opacity:calc(1 - var(--eco-night))}
     .eco-hero .moon,.eco-hero .stars{fill:#e8eef7;opacity:var(--eco-night)}
     .eco-hero-copy{position:relative;z-index:1}
@@ -29,7 +39,6 @@
     .eco-big{display:flex;align-items:baseline;flex-wrap:wrap;gap:.3rem .8rem;margin-top:.6rem;color:var(--theme-text,#24364b)}
     .eco-big strong{font-size:clamp(3rem,7vw,5.2rem);font-weight:800;letter-spacing:-.05em;line-height:.95;font-variant-numeric:tabular-nums}
     .eco-big span{font-size:1.05rem;font-weight:650;color:var(--theme-muted,#5b6b7c)}
-    .eco-hero-grove{display:flex;flex-wrap:wrap;gap:.3rem;max-width:640px;margin-top:1rem;color:var(--eco-pine);font-size:1.35rem;line-height:1}
     .eco-spotlight{position:relative;z-index:1;display:inline-flex;align-items:center;gap:1rem;min-width:min(340px,100%);margin-top:1.2rem;padding:1rem 1.6rem;border:1px solid var(--theme-border,#dfe7ef);border-radius:999px;background:color-mix(in srgb,var(--theme-surface,#fff) 88%,transparent);color:var(--theme-text,#24364b)}
     .eco-spotlight i{color:var(--eco-pine);font-size:1.7rem}
     .eco-spotlight strong{font-size:1.8rem;line-height:1.1;font-variant-numeric:tabular-nums;transition:opacity .4s ease}
@@ -92,19 +101,26 @@
         <path class="moon" d="M196 16a32 32 0 1 0 19 56 25 25 0 1 1-19-56Z"/>
         <g class="stars"><circle cx="18" cy="22" r="2.2"/><circle cx="64" cy="48" r="1.7"/><circle cx="112" cy="18" r="2.2"/><circle cx="150" cy="58" r="1.6"/><circle cx="92" cy="82" r="1.5"/><circle cx="34" cy="92" r="1.6"/><circle cx="140" cy="96" r="1.4"/></g>
       </svg>
-      <svg class="eco-scene" viewBox="0 0 1600 220" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
-        <defs><path id="ecoPine" d="M0-46 L13-18 L6-18 L17 4 L7 4 L19 28 L3 28 L3 40 L-3 40 L-3 28 L-19 28 L-7 4 L-17 4 L-6-18 L-13-18 Z"/></defs>
+      <svg class="eco-scene" id="ecoForest" viewBox="0 0 1600 220" preserveAspectRatio="xMidYMax slice" role="img" aria-label="" focusable="false">
+        <defs>
+          <path id="ecoPine" d="M0-46 L13-18 L6-18 L17 4 L7 4 L19 28 L3 28 L3 40 L-3 40 L-3 28 L-19 28 L-7 4 L-17 4 L-6-18 L-13-18 Z"/>
+          <g id="ecoStump"><path d="M-9 40 L-6 18 L6 18 L9 40 Z"/><ellipse cx="0" cy="18" rx="6" ry="2.4" fill="#c9a06b"/></g>
+          <path id="ecoCactus" d="M-4 40 V-24 a4 4 0 0 1 8 0 V40 Z M-16 8 V-8 a4 4 0 0 1 8 0 V2 h4 v8 h-12 Z M16 14 V-2 a4 4 0 0 0-8 0 V8 H4 v8 h12 Z"/>
+        </defs>
         <path class="hill-back" d="M0 152 Q 340 96 720 138 T 1600 126 V220 H0 Z"/>
-        <g class="pine-soft"><use href="#ecoPine" transform="translate(120 150) scale(.8)"/><use href="#ecoPine" transform="translate(560 136) scale(.7)"/><use href="#ecoPine" transform="translate(1010 144) scale(.85)"/><use href="#ecoPine" transform="translate(1430 132) scale(.75)"/></g>
         <path class="hill-mid" d="M0 178 Q 420 128 850 166 T 1600 158 V220 H0 Z"/>
-        <g class="pine-soft"><use href="#ecoPine" transform="translate(280 174)"/><use href="#ecoPine" transform="translate(780 166) scale(.9)"/><use href="#ecoPine" transform="translate(1250 172)"/></g>
         <path class="hill-front" d="M0 202 Q 500 164 1010 192 T 1600 186 V220 H0 Z"/>
-        <g class="pine"><use href="#ecoPine" transform="translate(80 198) scale(1.25)"/><use href="#ecoPine" transform="translate(440 194) scale(1.1)"/><use href="#ecoPine" transform="translate(930 200) scale(1.3)"/><use href="#ecoPine" transform="translate(1340 192) scale(1.15)"/><use href="#ecoPine" transform="translate(1540 200) scale(1.35)"/></g>
+        <g class="eco-desert" aria-hidden="true">
+          <use class="cactus" href="#ecoCactus" transform="translate(240 186) scale(.9)"/>
+          <use class="cactus" href="#ecoCactus" transform="translate(1180 192) scale(1.1)"/>
+          <use class="cactus" href="#ecoCactus" transform="translate(1490 184) scale(.8)"/>
+          <path class="cracks" d="M420 208 l26-6 18 8 M700 212 l30-8 16 6 M980 206 l24-6 20 8"/>
+        </g>
+        <g id="ecoForestTrees"></g>
       </svg>
       <div class="eco-hero-copy">
         <h1 id="ecoMainTitle">Impacto Ambiental</h1>
         <div class="eco-big"><strong id="ecoPages">—</strong><span>páginas impressas</span></div>
-        <div class="eco-hero-grove" id="ecoHeroGrove" role="img" aria-label=""></div>
         <div class="eco-spotlight"><i id="ecoSpotlightIcon" class="fas fa-tree" aria-hidden="true"></i><span><small id="ecoSpotlightLabel">Equivalente em árvores</small><br><strong id="ecoSpotlightValue">—</strong></span></div>
       </div>
     </section>
@@ -137,7 +153,7 @@
           <li>Cada página conta como uma folha A4 simples; frente e verso, tamanho, cobertura e origem do papel não são conhecidos.</li>
           <li>“Todo o período” usa a leitura mais recente de cada impressora; períodos delimitados somam a variação entre leituras no intervalo.</li>
           <li>Água: 7,5 L por folha (produção do papel). CO₂e: 4,64 g por folha. Custo: fator ECO da política. Sem toner ou energia.</li>
-          <li>Árvores: massa do papel × 17 árvores por tonelada curta. Equivalência estimada, não contagem de árvores abatidas.</li>
+          <li>Árvores: massa do papel × 17 árvores por tonelada curta. Equivalência estimada, não contagem de árvores abatidas. Na floresta do topo, cada árvore representa 5 equivalentes do período filtrado; são 20 árvores até 9 impressoras, mais uma por impressora adicional, até 40. Com todas cortadas, o cenário vira deserto.</li>
           <li>Referências: estudo de ciclo de vida do papel (ScienceDirect), Universidade de Twente e EPA — endereços no README.</li>
         </ul>
       </details>
@@ -152,6 +168,49 @@
       let factors={water:0,co2:0,paper:0,trees:0};
       let period='all',applied={period:'all',from:'',to:'',printer:''},printers=[],observations=[],latestCounters=new Map(),spotlightMetrics=[],spotlightIndex=0;
       const spotlightIcon=$('ecoSpotlightIcon'),spotlightValue=$('ecoSpotlightValue');
+      /* Floresta-grafico: cada arvore = 5 eq. Quantidade pela frota,
+         transicao suave (Felipe, 2026-12-22): base 20 arvores ate 9
+         impressoras, +1 por impressora adicional, teto 40
+         (10 impressoras=21, 19=30, 29+=40). Deserto com todas
+         cortadas: 100/150/200 eq. conforme a quantidade. */
+      const ECO_EQ_PER_TREE=5;
+      const ecoForestTreeCount=fleet=>Math.min(40,20+Math.max(0,fleet-9));
+      let ecoForestBuiltFor=0;
+      function buildForest(treeCount){
+        if(treeCount===ecoForestBuiltFor)return;
+        ecoForestBuiltFor=treeCount;
+        const group=$('ecoForestTrees'),ns=$('ecoForest').namespaceURI;
+        group.replaceChildren();
+        for(let index=0;index<treeCount;index++){
+          const x=50+(1500/(treeCount-1))*index;
+          const wave=Math.sin(index*2.39)*22+Math.cos(index*1.13)*10;
+          const y=178+wave*.55;
+          const scale=.72+((index*37)%10)/22;
+          const tree=document.createElementNS(ns,'g');
+          tree.setAttribute('class',`eco-tree ${index%3===1?'pine-soft':'pine'}`);
+          tree.setAttribute('transform',`translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${scale.toFixed(2)})`);
+          const canopy=document.createElementNS(ns,'use');
+          canopy.setAttribute('href','#ecoPine');canopy.setAttribute('class','canopy');
+          const stump=document.createElementNS(ns,'use');
+          stump.setAttribute('href','#ecoStump');stump.setAttribute('class','stump');
+          tree.append(canopy,stump);group.append(tree);
+        }
+      }
+      function renderForest(treeEq,hasData){
+        const treeCount=ecoForestTreeCount(printers.length);
+        buildForest(treeCount);
+        const eq=hasData?Math.max(0,treeEq):0;
+        const cut=Math.min(treeCount,Math.floor(eq/ECO_EQ_PER_TREE));
+        const hero=document.querySelector('.eco-hero');
+        hero.style.setProperty('--eco-degrade',String(cut/treeCount));
+        hero.classList.toggle('is-desert',cut>=treeCount);
+        /* Cortes espalhados pela floresta, nao em bloco de um lado. */
+        const order=[...Array(treeCount).keys()].sort((a,b)=>((a*17)%treeCount)-((b*17)%treeCount)||a-b);
+        const cutSet=new Set(order.slice(0,cut));
+        document.querySelectorAll('#ecoForestTrees .eco-tree').forEach((tree,index)=>tree.classList.toggle('is-cut',cutSet.has(index)));
+        $('ecoForest').setAttribute('aria-label',hasData?`Floresta com ${treeCount-cut} de ${treeCount} árvores de pé; cada árvore cortada representa ${ECO_EQ_PER_TREE} árvores equivalentes do período filtrado.`:'Floresta do impacto ambiental, sem dados no período.');
+        return cut;
+      }
       function showSpotlightMetric(index,animate=false){
         if(!spotlightMetrics.length)return;
         spotlightIndex=index%spotlightMetrics.length;
@@ -184,7 +243,7 @@
           printers=records.filter(item=>item.serial).sort((a,b)=>a.name.localeCompare(b.name,regionalLocale));
           printers.forEach(printer=>{if(printer.counter!==null)latestCounters.set(printer.serial,printer.counter);observations.push(...printer.readings)});
           const select=$('ecoPrinter');printers.forEach(printer=>select.add(new Option(printer.name,printer.serial)));
-          $('ecoApply').disabled=false;renderMainPanel();render();
+          $('ecoApply').disabled=false;render();
         }catch(error){$('ecoNotice').textContent='Não foi possível carregar o histórico de impressões. Abra esta página pelo serviço Printers e tente novamente.';$('ecoNotice').classList.add('show');$('ecoCoverage').textContent='Dados indisponíveis';$('ecoPrinterRows').innerHTML='<tr><td class="eco-empty" colspan="5">Histórico indisponível.</td></tr>';console.error(error)}
       }
       function pageRows(){
@@ -195,21 +254,16 @@
       const compact=value=>{if(value>=1e6)return `${new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:1}).format(value/1e6)} mi`;if(value>=1e3)return `${new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:1}).format(value/1e3)} mil`;return numberFormat.format(value)};
       const currency=value=>new Intl.NumberFormat(regionalLocale,{style:'currency',currency:regionalCurrency}).format(value);
       const co2=value=>{const kg=value*factors.co2;return kg>=1000?`${new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:1}).format(kg/1000)} t`:`${new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:2}).format(kg)} kg`};
-      function renderMainPanel(){
-        const allTimeRows=printers.map(printer=>({printer,pages:latestCounters.has(printer.serial)?latestCounters.get(printer.serial):null}));
-        const allTimeKnown=allTimeRows.filter(item=>item.pages!==null),allTimeTotal=allTimeKnown.reduce((sum,item)=>sum+item.pages,0),hasAllTime=allTimeKnown.length>0&&!!factors;
-        $('ecoPages').textContent=allTimeKnown.length>0?compact(allTimeTotal):'—';
+      function updateHero(total,has,knownCount){
+        $('ecoPages').textContent=knownCount>0?compact(total):'—';
         spotlightMetrics=[
-          {label:'Equivalente em árvores',value:hasAllTime?`${new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:2}).format(allTimeTotal*factors.trees)} eq.`:'—',icon:'fa-tree'},
-          {label:'Custo estimado do papel',value:hasAllTime?currency(allTimeTotal*factors.paper):'—',icon:'fa-coins'},
-          {label:'Água associada',value:hasAllTime?`${compact(allTimeTotal*factors.water)} L`:'—',icon:'fa-droplet'},
-          {label:'CO₂e emitido pelo papel',value:hasAllTime?co2(allTimeTotal):'—',icon:'fa-cloud'},
+          {label:'Equivalente em árvores',value:has?`${new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:2}).format(total*factors.trees)} eq.`:'—',icon:'fa-tree'},
+          {label:'Custo estimado do papel',value:has?currency(total*factors.paper):'—',icon:'fa-coins'},
+          {label:'Água associada',value:has?`${compact(total*factors.water)} L`:'—',icon:'fa-droplet'},
+          {label:'CO₂e emitido pelo papel',value:has?co2(total):'—',icon:'fa-cloud'},
         ];
         spotlightIndex=0;showSpotlightMetric(spotlightIndex);
-        const grove=$('ecoHeroGrove');grove.replaceChildren();
-        const eq=hasAllTime?allTimeTotal*factors.trees:0,shown=Math.min(40,Math.round(eq));
-        for(let i=0;i<shown;i++){const t=document.createElement('i');t.className='fas fa-tree';t.setAttribute('aria-hidden','true');grove.append(t)}
-        grove.setAttribute('aria-label',hasAllTime?`Equivalente a aproximadamente ${new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:1}).format(eq)} árvores`:'');
+        renderForest(has?total*factors.trees:0,has);
       }
       function render(){
         const rows=pageRows(),known=rows.filter(item=>item.pages!==null),total=known.reduce((sum,item)=>sum+item.pages,0),has=known.length>0&&!!factors;
@@ -218,6 +272,7 @@
         $('ecoScopeLabel').textContent=label;
         $('ecoWater').textContent=has?`${compact(total*factors.water)} L`:'—';$('ecoCo2').textContent=has?co2(total):'—';$('ecoTrees').textContent=has?`${new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:2}).format(total*factors.trees)} eq.`:'—';$('ecoCost').textContent=has?currency(total*factors.paper):'—';
         $('ecoCoverage').textContent=`Contadores disponíveis para ${known.length} de ${rows.length} impressoras`;
+        updateHero(total,has,known.length);
         const body=$('ecoPrinterRows'),foot=$('ecoPrinterFoot');body.replaceChildren();foot.replaceChildren();
         if(!rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=5;td.className='eco-empty';td.textContent='Nenhuma impressora disponível para os filtros.';tr.append(td);body.append(tr);return}
         rows.sort((a,b)=>(b.pages??-1)-(a.pages??-1)||a.printer.name.localeCompare(b.printer.name,regionalLocale)).forEach(item=>{

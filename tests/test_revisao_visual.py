@@ -484,3 +484,15 @@ class EcoFlorestaTests(unittest.TestCase):
         self.assertNotIn("ecoSpotlightNote", html)
         self.assertNotIn("Todo o período;", html)
         self.assertIn("min-width:min(340px,100%)", html)
+        # Floresta-grafico (Felipe, 2026-12-22): sem fileira de
+        # arvorezinhas; quantidade pela frota com transicao suave
+        # (base 20 ate 9 impressoras, +1 por adicional, teto 40),
+        # cada arvore = 5 eq., deserto com todas cortadas,
+        # reagindo ao periodo filtrado.
+        self.assertNotIn("ecoHeroGrove", html)
+        self.assertIn("ecoForestTreeCount=fleet=>Math.min(40,20+Math.max(0,fleet-9))", html)
+        self.assertIn("ECO_EQ_PER_TREE=5", html)
+        self.assertIn("ecoStump", html)
+        self.assertIn("is-desert", html)
+        self.assertIn("--eco-degrade", html)
+        self.assertIn("renderForest(has?total*factors.trees:0,has)", html)

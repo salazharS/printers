@@ -118,7 +118,8 @@ class ContratosVisuaisTests(unittest.TestCase):
     def test_eco_sem_policy_nao_mostra_zero(self):
         eco = self._text("eco_dashboard.html")
         self.assertIn("factors=null", eco)
-        self.assertIn("hasAllTime=allTimeKnown.length>0&&!!factors", eco)
+        self.assertIn("has=known.length>0&&!!factors", eco)
+        self.assertIn("renderForest(has?total*factors.trees:0,has)", eco)
 
 
 class AjustesVisuaisTests(unittest.TestCase):
