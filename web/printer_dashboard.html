@@ -290,13 +290,6 @@
 
         function getPrinterAlertMessages(printer) {
             const messages = [];
-            const diagnostic = reachabilityDiagnostic(printer);
-            if (diagnostic && ['error', 'offline'].includes(getStatusColor(printer))) {
-                const diag = document.createElement('p');
-                diag.className = 'stale-note';
-                diag.textContent = diagnostic;
-                root.appendChild(diag);
-            }
             const monitorStatus = String(printer.monitorStatus || '').trim();
             if (isMonitorStatusAlert(printer)) {
                 messages.push(`Alerta: ${monitorStatus}`);
@@ -554,9 +547,9 @@
                 if (getStatusColor(printer) === 'offline') {
                     createToast('offline', 'Impressora offline',
                         `${printer.name} não responde na rede`);
-                } else if (printer.status === 'error') {
+                } else if (getStatusColor(printer) === 'error') {
                     createToast('error', 'Impressora com erro',
-                        `${printer.name}: ${reachabilityDiagnostic(printer) || 'responde, mas a coleta falhou'}`);
+                        `${printer.name}: ${printer.errorMessage || 'coleta falhou'}`);
                 }
             });
         }
@@ -614,7 +607,7 @@
                                     <div>Patrimônio: ${escapeHtml(printer.assetTag || '')} | Número de série: ${escapeHtml(printer.serial || '')}</div>
                                     <div>IP: ${escapeHtml(printer.ip || '')} | Localização: ${escapeHtml(printer.location || '')}</div>
                                 </div>
-                                ${reachabilityDiagnostic(printer) ? `<div class="printer-alert-message">${escapeHtml(reachabilityDiagnostic(printer))}</div>` : ''}
+                                ${isStale(printer) && getConsumables(printer).length ? `<div class="printer-alert-message">${escapeHtml(staleNoteText(printer))}</div>` : (reachabilityDiagnostic(printer) ? `<div class="printer-alert-message">${escapeHtml(reachabilityDiagnostic(printer))}</div>` : '')}
                                 ${getPrinterAlertMessages(printer).map(message => `<div class="printer-alert-message">${escapeHtml(message)}</div>`).join('')}
                                 ${getConsumables(printer).length > 0 ? `
                                     <div style="margin-top: 0.5rem;">
@@ -756,7 +749,7 @@
             const consumables = getConsumables(printer);
             if (!consumables.length) return '<span class="empty-data">Sem dados de consumíveis</span>';
             const stale = isStale(printer);
-            return `${stale ? `<div class="stale-note">${escapeHtml(staleNoteText(printer))}</div>` : ''}<div class="consumable-list${stale ? ' consumables-stale' : ''}">${consumables.map(item => `
+            return `<div class="consumable-list${stale ? ' consumables-stale' : ''}">${consumables.map(item => `
                 <div class="consumable-meter" title="${escapeHtml(item.name)}${item.amount ? ` · ${escapeHtml(translateMaintenanceText(item.amount))}` : ''}">
                     <div class="consumable-meter-head"><span class="consumable-meter-name"><i class="consumable-dot" style="background:${item.color}"></i><span>${escapeHtml(item.name)}</span></span><strong>${item.percentage}%</strong></div>
                     <div class="consumable-track"><div class="consumable-fill" style="width:${item.percentage}%;background:${item.color}"></div></div>
@@ -873,11 +866,14 @@
             title.append(heading, updated);
             root.appendChild(title);
 
-            const diagnostic = reachabilityDiagnostic(printer);
-            if (diagnostic && ['error', 'offline'].includes(getStatusColor(printer))) {
+            const staleInfo = isStale(printer) && getConsumables(printer).length;
+            const infoLine = staleInfo ? staleNoteText(printer)
+                : (['error', 'offline'].includes(getStatusColor(printer))
+                    ? reachabilityDiagnostic(printer) : '');
+            if (infoLine) {
                 const diag = document.createElement('p');
                 diag.className = 'stale-note';
-                diag.textContent = diagnostic;
+                diag.textContent = infoLine;
                 root.appendChild(diag);
             }
             const monitorStatus = String(printer.monitorStatus || '').trim();
@@ -895,12 +891,6 @@
             const consumableHeading = document.createElement('h4');
             consumableHeading.textContent = 'Consumíveis e vida útil';
             consumableSection.appendChild(consumableHeading);
-            if (stale && consumables.length) {
-                const note = document.createElement('p');
-                note.className = 'stale-note';
-                note.textContent = staleNoteText(printer);
-                consumableSection.appendChild(note);
-            }
             if (consumables.length) {
                 const grid = document.createElement('div');
                 grid.className = 'expansion-consumables';
@@ -937,6 +927,44 @@
                 consumableSection.appendChild(empty);
             }
             root.appendChild(consumableSection);
+
+            const infoRows = [
+                ['Modelo', printer.model],
+                ['Fabricante', printer.manufacturer],
+                ['Número de série', printer.serial],
+                ['Patrimônio', printer.assetTag],
+                ['Endereço IP', printer.ip],
+                ['Localização', printer.location],
+                ['Pool de suprimentos', printer.printerPoolName],
+                ['Contador de páginas', printer.pageCounter],
+                ['Status do equipamento', printer.monitorStatus],
+                ['Última coleta', printer.lastUpdate],
+                ['Última coleta válida', printer.lastSuccessAt || printer.consumablesStaleSince],
+            ].filter(([, value]) => value !== null && value !== undefined && String(value).trim() !== '');
+            if (infoRows.length) {
+                const infoSection = document.createElement('section');
+                infoSection.className = 'expansion-section' + (stale ? ' consumables-stale' : '');
+                const infoHeading = document.createElement('h4');
+                infoHeading.textContent = 'Dados da impressora';
+                const infoWrap = document.createElement('div');
+                infoWrap.className = 'expansion-table-wrap';
+                const infoTable = document.createElement('table');
+                infoTable.className = 'expansion-table';
+                const infoBody = document.createElement('tbody');
+                infoRows.forEach(([label, value]) => {
+                    const row = document.createElement('tr');
+                    const name = document.createElement('td');
+                    name.textContent = label;
+                    const cell = document.createElement('td');
+                    cell.textContent = String(value);
+                    row.append(name, cell);
+                    infoBody.appendChild(row);
+                });
+                infoTable.appendChild(infoBody);
+                infoWrap.appendChild(infoTable);
+                infoSection.append(infoHeading, infoWrap);
+                root.appendChild(infoSection);
+            }
 
             const sections = ((printer.maintenance || {}).sections || []);
             const occurrences = {};
@@ -979,7 +1007,7 @@
                 note.textContent = printer.maintenanceError || printer.errorMessage;
                 root.appendChild(note);
             }
-            if (!sections.length && !errors.length && !printer.maintenanceError && !consumables.length) {
+            if (!sections.length && !errors.length && !printer.maintenanceError && !consumables.length && !infoRows.length) {
                 const empty = document.createElement('p');
                 empty.className = 'empty-data';
                 empty.textContent = 'Os dados detalhados ainda não foram coletados.';

@@ -119,12 +119,14 @@ def operational_state(snapshot, supplies=None, policy=None,
     base = {"monitorAlert": monitor_alert,
             "lowSupplies": [{"name": i["name"], "percentage": i["percentage"]} for i in low],
             "emptySupplies": [{"name": i["name"], "percentage": i["percentage"]} for i in empty]}
-    if status == "offline":
-        # Desligada/inacessível não é falha de coleta: estado próprio,
-        # fora do crítico. Níveis exibidos são os últimos conhecidos
-        # (stale) e não geram alerta novo.
+    if status == "offline" or str(
+            snapshot.get("errorKind") or "").strip().casefold() in (
+            "offline", "connection", "timeout"):
+        # Web nao conectou = offline (ping respondendo nao muda):
+        # estado proprio, fora do critico. Niveis exibidos sao os
+        # ultimos conhecidos (stale) e nao geram alerta novo.
         return {**base, "kind": "offline",
-                "detail": "Offline: sem resposta na rede na última coleta",
+                "detail": "Offline: interface web não respondeu na última coleta",
                 "lowSupplies": [], "emptySupplies": []}
     if status == "error" or empty:
         reasons = []

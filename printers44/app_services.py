@@ -392,7 +392,11 @@ def display_status(snapshot):
     """
     snapshot = snapshot if isinstance(snapshot, dict) else {}
     status = str(snapshot.get("status") or "").strip().casefold()
-    if status == "offline":
+    # Interface web nao conectou = offline, mesmo com ping respondendo
+    # (inclusive retrato legado gravado como error antes da regra).
+    if status == "offline" or str(
+            snapshot.get("errorKind") or "").strip().casefold() in (
+            "offline", "connection", "timeout"):
         return "offline"
     if snapshot.get("errorMessage") or status == "error":
         return "error"

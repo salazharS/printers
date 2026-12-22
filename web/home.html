@@ -107,8 +107,8 @@
 
     /* Mini-floresta ECO na home (Felipe, 2026-12-22): mesma identidade
        da pagina ECO, so apresentacao; numeros vem do backend. */
-    .home-eco-forest{position:relative;overflow:hidden;margin-bottom:.65rem;border:1px solid color-mix(in srgb,var(--h-success) 22%,var(--h-border));border-radius:13px;background:linear-gradient(180deg,color-mix(in srgb,var(--h-success) 12%,var(--h-surface)),color-mix(in srgb,var(--h-success) 24%,var(--h-surface)));background-size:100% 220%;animation:homeEcoSky 240s ease-in-out infinite alternate}
-    .home-eco-forest svg{display:block;width:100%;height:64px}
+    .home-eco-forest{position:relative;overflow:hidden;margin:0 -1.5rem .65rem;border-block:1px solid color-mix(in srgb,var(--h-success) 22%,var(--h-border));background:linear-gradient(180deg,color-mix(in srgb,var(--h-success) 12%,var(--h-surface)),color-mix(in srgb,var(--h-success) 24%,var(--h-surface)));background-size:100% 220%;animation:homeEcoSky 240s ease-in-out infinite alternate}
+    .home-eco-forest svg{display:block;width:100%;height:clamp(58px,10vw,88px)}
     .home-eco-forest .hill-back{fill:color-mix(in srgb,var(--h-success) 26%,var(--h-surface))}
     .home-eco-forest .hill-front{fill:color-mix(in srgb,var(--h-success) 52%,var(--h-surface))}
     .home-eco-forest .pine{fill:color-mix(in srgb,var(--h-success) 72%,#06231a)}
@@ -153,7 +153,7 @@
     @media(max-width:1240px){.home-span-8{grid-column:span 7}.home-span-4{grid-column:span 5}}
     @media(max-width:1050px){.home-dashboard>.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.home-span-4,.home-span-5,.home-span-7,.home-span-8{grid-column:span 6}.home-toner-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}}
     @media(max-width:820px){.home-span-4,.home-span-5,.home-span-7,.home-span-8,.home-span-12{grid-column:span 12}}
-    @media(max-width:600px){.home-grid{gap:.75rem}.home-card{padding:1rem}.home-card-head{flex-wrap:wrap}.home-card-tools{margin-left:auto}.home-chart-mode{flex:1;padding-inline:.35rem;font-size:.68rem}.home-chart{min-height:340px}.home-production-svg{min-height:330px}.home-autonomy-card{min-height:360px}.home-autonomy-display{min-height:230px}.home-toner-grid{grid-template-columns:repeat(auto-fill,minmax(124px,1fr))}.home-eco-tile strong{font-size:1.15rem}.home-summary-modal .eco-modal-dialog{width:100%;max-height:99vh}.home-summary-modal .eco-modal-body{padding:1rem}.home-summary-modal .report-detail-list{max-height:72vh}.home-summary-modal .report-detail-row{grid-template-columns:34px minmax(0,1fr) auto;padding:.7rem;gap:.55rem}.home-summary-modal .report-detail-value{grid-column:auto;text-align:right;white-space:nowrap}}
+    @media(max-width:600px){.home-grid{gap:.75rem}.home-card{padding:1rem}.home-eco-forest{margin-inline:-1rem}.home-card-head{flex-wrap:wrap}.home-card-tools{margin-left:auto}.home-chart-mode{flex:1;padding-inline:.35rem;font-size:.68rem}.home-chart{min-height:340px}.home-production-svg{min-height:330px}.home-autonomy-card{min-height:360px}.home-autonomy-display{min-height:230px}.home-toner-grid{grid-template-columns:repeat(auto-fill,minmax(124px,1fr))}.home-eco-tile strong{font-size:1.15rem}.home-summary-modal .eco-modal-dialog{width:100%;max-height:99vh}.home-summary-modal .eco-modal-body{padding:1rem}.home-summary-modal .report-detail-list{max-height:72vh}.home-summary-modal .report-detail-row{grid-template-columns:34px minmax(0,1fr) auto;padding:.7rem;gap:.55rem}.home-summary-modal .report-detail-value{grid-column:auto;text-align:right;white-space:nowrap}}
     @media(prefers-reduced-motion:reduce){.home-dashboard .home-metric,.home-toner,.home-production-mark,.home-production-bar,.home-production-line,.home-production-point,.home-autonomy-arc,.home-link,.home-chart-mode,.home-summary-modal .report-detail-row{transition:none!important;animation:none!important}}
   </style>
 </head>
@@ -209,7 +209,7 @@
           <div class="home-card-title"><h2 id="ecoHeading">Impacto ambiental</h2><p>Todo o período</p></div>
           <div class="home-card-tools"><button class="home-link" type="button" id="ecoLink">ECO <i class="fas fa-chevron-right" aria-hidden="true"></i></button></div>
         </header>
-        <div class="home-eco-forest" aria-hidden="true"><svg id="homeEcoForest" viewBox="0 0 800 92" preserveAspectRatio="xMidYMax meet" focusable="false"><defs><path id="homeEcoPine" d="M0-46 L13-18 L6-18 L17 4 L7 4 L19 28 L3 28 L3 40 L-3 40 L-3 28 L-19 28 L-7 4 L-17 4 L-6-18 L-13-18 Z"/><g id="homeEcoStump"><path d="M-9 40 L-6 18 L6 18 L9 40 Z"/><ellipse cx="0" cy="18" rx="6" ry="2.4" fill="#c9a06b"/></g></defs><circle class="sun" cx="736" cy="24" r="15"/><path class="moon" d="M728 8a18 18 0 1 0 11 31 14 14 0 1 1-11-31Z"/><path class="hill-back" d="M0 62 Q 200 38 420 56 T 800 52 V92 H0 Z"/><path class="hill-front" d="M0 78 Q 260 58 520 74 T 800 72 V92 H0 Z"/><g id="homeEcoTrees"></g></svg></div>
+        <div class="home-eco-forest" aria-hidden="true"><svg id="homeEcoForest" viewBox="0 0 800 92" preserveAspectRatio="xMidYMax meet" focusable="false"><defs><path id="homeEcoPine" d="M0-46 L13-18 L6-18 L17 4 L7 4 L19 28 L3 28 L3 40 L-3 40 L-3 28 L-19 28 L-7 4 L-17 4 L-6-18 L-13-18 Z"/><g id="homeEcoStump"><path d="M-9 40 L-6 18 L6 18 L9 40 Z"/><ellipse cx="0" cy="18" rx="6" ry="2.4" fill="#c9a06b"/></g></defs><circle class="sun" id="homeEcoSun" cx="736" cy="24" r="15"/><path class="moon" id="homeEcoMoon" d="M728 8a18 18 0 1 0 11 31 14 14 0 1 1-11-31Z"/><g id="homeEcoHills"><path class="hill-back" d="M0 62 Q 200 38 420 56 T 800 52 V92 H0 Z"/><path class="hill-front" d="M0 78 Q 260 58 520 74 T 800 72 V92 H0 Z"/></g><g id="homeEcoTrees"></g></svg></div>
         <div class="home-eco-grid" id="homeEcoCopy"></div>
       </article>
 
@@ -355,6 +355,26 @@
     }
 
     /* Impacto ambiental */
+    /* Mini-floresta responsiva: largura do viewBox acompanha o aspect
+       do card (altura com min/max), arvores sem deformar em qualquer
+       tela — nem minuscula em tela larga, nem estourando na estreita. */
+    let homeEcoViewWidth=800;
+    function layoutHomeEco(){
+      const forest=document.querySelector('.home-eco-forest'),svg=$('homeEcoForest');
+      if(!forest||!svg||!forest.clientWidth||!svg.clientHeight)return;
+      const width=Math.max(460,Math.min(1600,Math.round(92*forest.clientWidth/svg.clientHeight)));
+      if(width===homeEcoViewWidth&&svg.getAttribute('viewBox')===`0 0 ${width} 92`)return;
+      homeEcoViewWidth=width;
+      svg.setAttribute('viewBox',`0 0 ${width} 92`);
+      $('homeEcoHills').setAttribute('transform',`scale(${(width/800).toFixed(4)} 1)`);
+      $('homeEcoSun').setAttribute('cx',String(width-64));
+      $('homeEcoMoon').setAttribute('transform',`translate(${width-800} 0)`);
+      const trees=document.querySelectorAll('#homeEcoTrees .eco-tree');
+      trees.forEach((tree,index)=>{
+        const x=trees.length>1?26+((width-52)/(trees.length-1))*index:width/2;
+        tree.setAttribute('transform',`translate(${x.toFixed(1)} ${tree.dataset.y}) scale(${tree.dataset.scale})`);
+      });
+    }
     /* Fatores ECO e regional vêm do resumo (policy como dado no backend). */
     function renderEco(lifetime){
       const host=$('homeEcoCopy'),value=Number(lifetime),valid=known(lifetime);host.replaceChildren();
@@ -366,7 +386,7 @@
       const delays=[...Array(treeCount).keys()];for(let i=delays.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[delays[i],delays[j]]=[delays[j],delays[i]]}
       const cutOrder=[...Array(treeCount).keys()].sort((a,b)=>((a*17)%treeCount)-((b*17)%treeCount)||a-b),cutSet=new Set(cutOrder.slice(0,cut));
       treesHost.classList.add('is-entering');setTimeout(()=>treesHost.classList.remove('is-entering'),2400);
-      for(let index=0;index<treeCount;index++){const x=26+(748/(treeCount-1))*index,y=66+Math.sin(index*2.39)*7,scale=.5+((index*37)%10)/34,tree=svgNode('g',{class:`eco-tree ${index%3===1?'pine-soft':'pine'}${cutSet.has(index)?' is-cut':''}`,transform:`translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${scale.toFixed(2)})`});tree.style.setProperty('--eco-tree-delay',`${(0.2+delays[index]*0.04).toFixed(2)}s`);tree.append(svgNode('use',{href:'#homeEcoPine',class:'canopy'}),svgNode('use',{href:'#homeEcoStump',class:'stump'}));treesHost.append(tree)}
+      for(let index=0;index<treeCount;index++){const x=treeCount>1?26+((homeEcoViewWidth-52)/(treeCount-1))*index:homeEcoViewWidth/2,y=66+Math.sin(index*2.39)*7,scale=.5+((index*37)%10)/34,tree=svgNode('g',{class:`eco-tree ${index%3===1?'pine-soft':'pine'}${cutSet.has(index)?' is-cut':''}`,transform:`translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${scale.toFixed(2)})`});tree.dataset.y=y.toFixed(1);tree.dataset.scale=scale.toFixed(2);tree.style.setProperty('--eco-tree-delay',`${(0.2+delays[index]*0.04).toFixed(2)}s`);tree.append(svgNode('use',{href:'#homeEcoPine',class:'canopy'}),svgNode('use',{href:'#homeEcoStump',class:'stump'}));treesHost.append(tree)}
       metrics.forEach(metric=>{const tile=el('div','home-eco-tile'),head=el('div','home-eco-tile-head');head.append(icon(metric.icon),el('span','',metric.label));tile.append(head,el('strong','',valid?metric.value:'—'));host.append(tile)});
     }
 
@@ -410,7 +430,7 @@
         renderUnavailable();
       }
     }
-    initProductionControls();document.querySelectorAll('[data-summary]').forEach(button=>button.addEventListener('click',()=>openSummary(button.dataset.summary,button)));$('ecoLink').addEventListener('click',()=>{location.href='eco_dashboard.html'});$('replacementsLink').addEventListener('click',()=>{location.href='trocas_dashboard.html'});$('closeHomeSummary').addEventListener('click',closeSummary);$('homeSummaryModal').addEventListener('click',event=>{if(event.target.matches('[data-close-home-summary]'))closeSummary()});PrintersShell.on(document,'keydown',event=>{if(event.key==='Escape'&&!$('homeSummaryModal').hidden)closeSummary()});loadHome();
+    initProductionControls();document.querySelectorAll('[data-summary]').forEach(button=>button.addEventListener('click',()=>openSummary(button.dataset.summary,button)));$('ecoLink').addEventListener('click',()=>{location.href='eco_dashboard.html'});$('replacementsLink').addEventListener('click',()=>{location.href='trocas_dashboard.html'});$('closeHomeSummary').addEventListener('click',closeSummary);$('homeSummaryModal').addEventListener('click',event=>{if(event.target.matches('[data-close-home-summary]'))closeSummary()});PrintersShell.on(document,'keydown',event=>{if(event.key==='Escape'&&!$('homeSummaryModal').hidden)closeSummary()});layoutHomeEco();if(window.ResizeObserver)new ResizeObserver(()=>layoutHomeEco()).observe(document.querySelector('.home-eco-forest'));loadHome();
   </script>
   </body>
 </html>

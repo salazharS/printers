@@ -221,8 +221,9 @@ class OnlineRequiresDataTests(unittest.TestCase):
                 pass
 
         result = self.collect(Session())
-        self.assertEqual("error", result["status"])
-        self.assertEqual("connection", result["errorKind"])
+        # Web nao conectou = offline (mesmo respondendo ping).
+        self.assertEqual("offline", result["status"])
+        self.assertEqual("offline", result["errorKind"])
 
     def test_https_not_downgraded_and_verify_exception(self):
         seen = {}

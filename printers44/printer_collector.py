@@ -339,18 +339,20 @@ def _error_kind(exc):
 
 
 def _classify_reachability(printer_info, printer):
-    """OFFLINE x ERRO: sem resposta na rede é offline; respondeu
-    (TCP/ping) mas a coleta falhou continua erro. Só sonda em falha de
-    conexão/timeout — HTTP/TLS/perfil/login já provam resposta."""
+    """OFFLINE x ERRO (regra do Felipe, 2026-12-22): se a interface web
+    não conecta (timeout/recusa/sem conectar), a impressora está
+    OFFLINE para o painel — mesmo respondendo ping (desligada,
+    dormindo ou web morta). ERRO é só quando o HTTP responde mas a
+    coleta falha (status HTTP, TLS, login, perfil, seletor, parse).
+    A sonda TCP/ping continua registrada como diagnóstico."""
     if printer_info.get("errorKind") not in ("connection", "timeout"):
         return printer_info
-    probe = probe_reachability(printer_info.get("baseUrl"), printer.get("ip"))
-    printer_info["reachability"] = probe
-    if not probe.get("reachable"):
-        printer_info["status"] = "offline"
-        printer_info["errorKind"] = "offline"
-        printer_info["errorMessage"] = (
-            "Impressora offline: sem resposta na rede na última coleta.")
+    printer_info["reachability"] = probe_reachability(
+        printer_info.get("baseUrl"), printer.get("ip"))
+    printer_info["status"] = "offline"
+    printer_info["errorKind"] = "offline"
+    printer_info["errorMessage"] = (
+        "Impressora offline: interface web não respondeu na última coleta.")
     return printer_info
 
 

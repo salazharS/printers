@@ -15,12 +15,15 @@
        +1 por impressora adicional, teto 40), cada uma = 5 eq.; a cada
        5 eq. uma vira toco e o cenario degrada ate o deserto.
        --eco-degrade (0..1) e posto pelo JS conforme o periodo filtrado. */
-    .eco-hero{--eco-degrade:0;position:relative;overflow:hidden;margin-bottom:1rem;padding:2rem 2.2rem 7.5rem;border:1px solid var(--theme-border,#dfe7ef);border-radius:16px;background:linear-gradient(180deg,color-mix(in srgb,var(--eco-sand) calc(var(--eco-degrade)*45%),var(--eco-sky)),color-mix(in srgb,var(--eco-sand) calc(var(--eco-degrade)*70%),color-mix(in srgb,var(--theme-success,#16845b) 20%,var(--theme-surface,#fff))))}
-    .eco-scene{position:absolute;inset:auto 0 0;width:100%;height:clamp(150px,20vw,220px);pointer-events:none}
+    .eco-hero{--eco-degrade:0;position:relative;overflow:hidden;margin-bottom:1rem;padding:2rem 2.2rem 7.5rem;border:1px solid var(--theme-border,#dfe7ef);border-radius:16px;background:var(--theme-surface,#fff)}
+    /* Camada do ceu separada: surge bem lentamente (fade longo) sobre a
+       base do tema, sem flash; a coloracao segue mudando em 240s. */
+    .eco-hero::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,color-mix(in srgb,var(--eco-sand) calc(var(--eco-degrade)*45%),var(--eco-sky)),color-mix(in srgb,var(--eco-sand) calc(var(--eco-degrade)*70%),color-mix(in srgb,var(--theme-success,#16845b) 20%,var(--theme-surface,#fff))));background-size:100% 220%;animation:eco-sky-in 16s ease-out both,eco-sky-stage 240s ease-in-out infinite alternate}
+    .eco-scene{position:absolute;z-index:1;inset:auto 0 0;width:100%;height:clamp(150px,20vw,220px);pointer-events:none}
     /* Ceu separado das colinas: sol/lua/estrelas ancorados no canto
        superior direito, sempre visiveis em qualquer largura/zoom;
        so as colinas usam slice ancorado embaixo (corte vira ceu). */
-    .eco-sky{position:absolute;top:1rem;right:1.6rem;width:clamp(150px,20vw,260px);height:auto;pointer-events:none}
+    .eco-sky{position:absolute;z-index:1;top:1rem;right:1.6rem;width:clamp(150px,20vw,260px);height:auto;pointer-events:none}
     .eco-scene .hill-back{fill:color-mix(in srgb,var(--eco-sand) calc(var(--eco-degrade)*85%),color-mix(in srgb,var(--theme-success,#16845b) 26%,var(--theme-surface,#fff)))}
     .eco-scene .hill-mid{fill:color-mix(in srgb,var(--eco-sand) calc(var(--eco-degrade)*90%),color-mix(in srgb,var(--theme-success,#16845b) 45%,var(--theme-surface,#fff)))}
     .eco-scene .hill-front{fill:color-mix(in srgb,var(--eco-sand) calc(var(--eco-degrade)*95%),var(--eco-pine))}
@@ -53,13 +56,14 @@
     @keyframes eco-rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
     @keyframes eco-grow{from{opacity:0;transform:translateY(6px) scaleY(0)}60%{opacity:1}to{opacity:1;transform:none}}
     @keyframes eco-sky-stage{from{background-position:50% 0}to{background-position:50% 100%}}
+    @keyframes eco-sky-in{from{opacity:0}to{opacity:1}}
     @keyframes eco-drift{from{transform:translate(0,0)}to{transform:translate(-8px,5px)}}
-    .eco-hero{background-size:100% 220%;animation:eco-sky-stage 240s ease-in-out infinite alternate}
+    .eco-sky{animation:eco-sky-in 16s ease-out both}
     .eco-hero .sun,.eco-hero .moon{animation:eco-drift 18s ease-in-out infinite alternate}
     .eco-big{animation:eco-rise .8s ease-out both}
     .eco-spotlight{animation:eco-rise .8s ease-out .18s both}
     .eco-scene .is-entering .eco-tree .canopy,.eco-scene .is-entering .eco-tree .stump{transform-box:fill-box;transform-origin:50% 100%;animation:eco-grow .7s cubic-bezier(.22,.9,.32,1.15) both;animation-delay:var(--eco-tree-delay,0s)}
-    @media(prefers-reduced-motion:reduce){.eco-hero,.eco-hero .sun,.eco-hero .moon,.eco-big,.eco-spotlight,.eco-scene .is-entering .eco-tree .canopy,.eco-scene .is-entering .eco-tree .stump{animation:none}}
+    @media(prefers-reduced-motion:reduce){.eco-hero::before,.eco-sky,.eco-hero .sun,.eco-hero .moon,.eco-big,.eco-spotlight,.eco-scene .is-entering .eco-tree .canopy,.eco-scene .is-entering .eco-tree .stump{animation:none}}
     .eco-error{display:none;margin:0 0 1rem}.eco-error.show{display:block}
     .eco-filters{display:flex;flex-wrap:wrap;align-items:end;gap:.8rem;margin-bottom:1rem;padding:.9rem 1.1rem;border:1px solid var(--theme-border,#dfe7ef);border-radius:12px;background:var(--theme-surface,#fff)}
     .eco-period-options{display:flex;flex-wrap:wrap;gap:.35rem}
@@ -122,14 +126,16 @@
           <g id="ecoStump"><path d="M-9 40 L-6 18 L6 18 L9 40 Z"/><ellipse cx="0" cy="18" rx="6" ry="2.4" fill="#c9a06b"/></g>
           <path id="ecoCactus" d="M-4 40 V-24 a4 4 0 0 1 8 0 V40 Z M-16 8 V-8 a4 4 0 0 1 8 0 V2 h4 v8 h-12 Z M16 14 V-2 a4 4 0 0 0-8 0 V8 H4 v8 h12 Z"/>
         </defs>
-        <path class="hill-back" d="M0 152 Q 340 96 720 138 T 1600 126 V220 H0 Z"/>
-        <path class="hill-mid" d="M0 178 Q 420 128 850 166 T 1600 158 V220 H0 Z"/>
-        <path class="hill-front" d="M0 202 Q 500 164 1010 192 T 1600 186 V220 H0 Z"/>
+        <g id="ecoHills">
+          <path class="hill-back" d="M0 152 Q 340 96 720 138 T 1600 126 V220 H0 Z"/>
+          <path class="hill-mid" d="M0 178 Q 420 128 850 166 T 1600 158 V220 H0 Z"/>
+          <path class="hill-front" d="M0 202 Q 500 164 1010 192 T 1600 186 V220 H0 Z"/>
+        </g>
         <g class="eco-desert" aria-hidden="true">
-          <use class="cactus" href="#ecoCactus" transform="translate(240 186) scale(.9)"/>
-          <use class="cactus" href="#ecoCactus" transform="translate(1180 192) scale(1.1)"/>
-          <use class="cactus" href="#ecoCactus" transform="translate(1490 184) scale(.8)"/>
-          <path class="cracks" d="M420 208 l26-6 18 8 M700 212 l30-8 16 6 M980 206 l24-6 20 8"/>
+          <use class="cactus" href="#ecoCactus" data-frac="0.15" data-y="186" data-scale="0.9" transform="translate(240 186) scale(.9)"/>
+          <use class="cactus" href="#ecoCactus" data-frac="0.74" data-y="192" data-scale="1.1" transform="translate(1180 192) scale(1.1)"/>
+          <use class="cactus" href="#ecoCactus" data-frac="0.93" data-y="184" data-scale="0.8" transform="translate(1490 184) scale(.8)"/>
+          <path class="cracks" id="ecoCracks" d="M420 208 l26-6 18 8 M700 212 l30-8 16 6 M980 206 l24-6 20 8"/>
         </g>
         <g id="ecoForestTrees"></g>
       </svg>
@@ -191,6 +197,29 @@
       const ECO_EQ_PER_TREE=5;
       const ecoForestTreeCount=fleet=>Math.min(40,20+Math.max(0,fleet-9));
       let ecoForestBuiltFor=0;
+      /* Cena responsiva: a largura do viewBox acompanha o aspect do
+         hero (altura da cena com min/max no CSS), entao as arvores
+         mantem proporcao e tamanho em qualquer tela — sem faixa
+         achatada/gigante em ultrawide nem deformacao. */
+      let ecoViewWidth=1600;
+      function layoutEcoScene(){
+        const hero=document.querySelector('.eco-hero'),scene=$('ecoForest');
+        if(!hero||!scene||!hero.clientWidth||!scene.clientHeight)return;
+        const width=Math.max(520,Math.min(3400,Math.round(220*hero.clientWidth/scene.clientHeight)));
+        if(width===ecoViewWidth&&scene.getAttribute('viewBox')===`0 0 ${width} 220`)return;
+        ecoViewWidth=width;
+        scene.setAttribute('viewBox',`0 0 ${width} 220`);
+        $('ecoHills').setAttribute('transform',`scale(${(width/1600).toFixed(4)} 1)`);
+        $('ecoCracks').setAttribute('transform',`scale(${(width/1600).toFixed(4)} 1)`);
+        document.querySelectorAll('#ecoForest .cactus').forEach(cactus=>{
+          cactus.setAttribute('transform',`translate(${(Number(cactus.dataset.frac)*width).toFixed(1)} ${cactus.dataset.y}) scale(${cactus.dataset.scale})`);
+        });
+        const trees=document.querySelectorAll('#ecoForestTrees .eco-tree');
+        trees.forEach((tree,index)=>{
+          const x=trees.length>1?50+((width-100)/(trees.length-1))*index:width/2;
+          tree.setAttribute('transform',`translate(${x.toFixed(1)} ${tree.dataset.y}) scale(${tree.dataset.scale})`);
+        });
+      }
       function buildForest(treeCount){
         if(treeCount===ecoForestBuiltFor)return;
         ecoForestBuiltFor=treeCount;
@@ -203,12 +232,13 @@
         group.classList.add('is-entering');
         setTimeout(()=>group.classList.remove('is-entering'),2600);
         for(let index=0;index<treeCount;index++){
-          const x=50+(1500/(treeCount-1))*index;
+          const x=treeCount>1?50+((ecoViewWidth-100)/(treeCount-1))*index:ecoViewWidth/2;
           const wave=Math.sin(index*2.39)*22+Math.cos(index*1.13)*10;
           const y=178+wave*.55;
           const scale=.72+((index*37)%10)/22;
           const tree=document.createElementNS(ns,'g');
           tree.setAttribute('class',`eco-tree ${index%3===1?'pine-soft':'pine'}`);
+          tree.dataset.y=y.toFixed(1);tree.dataset.scale=scale.toFixed(2);
           tree.setAttribute('transform',`translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${scale.toFixed(2)})`);
           tree.style.setProperty('--eco-tree-delay',`${(0.35+delays[index]*0.045).toFixed(2)}s`);
           const canopy=document.createElementNS(ns,'use');
@@ -327,6 +357,8 @@
       $('ecoApply').addEventListener('click',()=>{const range=periodRange(period);if(period==='custom'&&!range.from){$('ecoNotice').textContent='Informe a data inicial para usar o período personalizado.';$('ecoNotice').classList.add('show');return}if(period==='custom'&&range.from&&range.to&&range.from>range.to){$('ecoNotice').textContent='A data inicial precisa ser anterior à data final.';$('ecoNotice').classList.add('show');return}$('ecoNotice').classList.remove('show');applied={period,from:range.from,to:range.to,printer:$('ecoPrinter').value};render();updateEcoFilterStatus()});
       $('ecoClear').addEventListener('click',()=>{period='all';applied={period:'all',from:'',to:'',printer:''};$('ecoPrinter').value='';$('ecoFrom').value='';$('ecoTo').value='';$('ecoDateRange').hidden=true;$('ecoPeriodOptions').querySelectorAll('button').forEach(button=>{const active=button.dataset.period==='all';button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active))});$('ecoNotice').classList.remove('show');render();updateEcoFilterStatus()});
       PrintersShell.every(5000,()=>{if(spotlightMetrics.length)showSpotlightMetric(spotlightIndex+1,true)});
+      layoutEcoScene();
+      if(window.ResizeObserver)new ResizeObserver(()=>layoutEcoScene()).observe(document.querySelector('.eco-hero'));
       load();
     })();
   </script>

@@ -510,9 +510,25 @@ class EcoFlorestaTests(unittest.TestCase):
         self.assertIn("prefers-reduced-motion:reduce){.eco-hero", html)
         # Ceu bem lento (240s por sentido); so a coloracao desacelerou.
         self.assertIn("eco-sky-stage 240s ease-in-out infinite alternate", html)
+        # Ceu surge bem lentamente: fade-in longo da camada do ceu
+        # (gradiente + sol/lua) sobre a base do tema, sem flash.
+        self.assertIn("@keyframes eco-sky-in", html)
+        self.assertIn(".eco-hero::before", html)
+        self.assertIn("eco-sky-in 16s ease-out both", html)
         # Card ECO da home com mini-floresta na mesma identidade.
         home = (ROOT / "web" / "home.html").read_text(encoding="utf-8")
         for marker in ("homeEcoForest", "homeEcoTrees", "@keyframes homeEcoGrow",
                        "@keyframes homeEcoSky", "home-eco-forest"):
             self.assertIn(marker, home)
         self.assertIn("homeEcoSky 240s ease-in-out infinite alternate", home)
+        # Mini-floresta full-bleed: ocupa toda a largura do card,
+        # sem letterbox lateral (altura proporcional ao viewBox).
+        self.assertIn("margin:0 -1.5rem .65rem", home)
+        self.assertIn(".home-eco-forest svg{display:block;width:100%;height:clamp(58px,10vw,88px)}", home)
+        # Responsivo: viewBox dinamico nas duas cenas (ResizeObserver),
+        # arvores redistribuidas sem deformar em qualquer largura.
+        self.assertIn("layoutEcoScene", html)
+        self.assertIn("ResizeObserver", html)
+        self.assertIn("layoutHomeEco", home)
+        self.assertIn("ResizeObserver", home)
+        self.assertNotIn(".home-eco-forest svg{display:block;width:100%;height:64px}", home)

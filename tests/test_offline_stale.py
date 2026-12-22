@@ -113,13 +113,16 @@ class ClassifyTests(unittest.TestCase):
         self.assertEqual(info["errorKind"], "offline")
         self.assertIn("offline", info["errorMessage"].casefold())
 
-    def test_reachable_stays_error(self):
+    def test_ping_answer_still_offline_when_web_does_not_connect(self):
+        # Regra do Felipe: web nao conectou = OFFLINE mesmo com ping
+        # respondendo; a sonda fica so como diagnostico.
         with mock.patch.object(printer_collector, "probe_reachability",
                                return_value={"reachable": True, "method": "ping"}):
             info = printer_collector._classify_reachability(
                 self._info("timeout"), {"ip": "192.0.2.10"})
-        self.assertEqual(info["status"], "error")
-        self.assertEqual(info["errorKind"], "timeout")
+        self.assertEqual(info["status"], "offline")
+        self.assertEqual(info["errorKind"], "offline")
+        self.assertEqual(info["reachability"]["method"], "ping")
 
     def test_http_failure_is_not_probed(self):
         with mock.patch.object(printer_collector, "probe_reachability") as probe:
@@ -159,6 +162,18 @@ class DisplayStateTests(unittest.TestCase):
             "toners": [{"name": "Black", "level": 75}]})
         self.assertFalse(enriched["consumablesStale"])
         self.assertIsNone(enriched["consumablesStaleSince"])
+
+    def test_legacy_error_connection_displays_offline(self):
+        # Retrato gravado antes da regra: error + connection + ping.
+        snapshot = {"status": "error", "errorKind": "connection",
+                    "errorMessage": "Não foi possível conectar à impressora.",
+                    "reachability": {"reachable": True, "method": "ping"},
+                    "toners": [{"name": "Black", "level": 75}]}
+        self.assertEqual(display_status(snapshot), "offline")
+        enriched = enrich_snapshot(snapshot)
+        self.assertEqual(enriched["displayStatus"], "offline")
+        self.assertEqual(enriched["operationalState"]["kind"], "offline")
+        self.assertTrue(enriched["consumablesStale"])
 
     def test_operational_offline_is_not_critical(self):
         state = operational_state({"status": "offline"},
@@ -304,6 +319,27 @@ class RenderingTests(unittest.TestCase):
         self.assertIn("Responde ao ping, mas a interface web não respondeu",
                       dashboard)
         self.assertIn("reachabilityDiagnostic", dashboard)
+        # Rotulo stale so na linha informativa da expansao/modal:
+        # nada acima das barras da linha nem sob o titulo da secao.
+        self.assertNotIn("stale ? `<div class=\"stale-note\">", dashboard)
+        self.assertIn("const infoLine = staleInfo ? staleNoteText(printer)",
+                      dashboard)
+        # Expansao mostra as demais informacoes conhecidas.
+        self.assertIn("'Dados da impressora'", dashboard)
+        self.assertIn("printer.printerPoolName", dashboard)
+        self.assertIn("Última coleta válida", dashboard)
+        # Cards KPI abrem o modal (inclusive Com Problemas/Offline) e
+        # getPrinterAlertMessages nao referencia root inexistente.
+        self.assertIn("data-status-filter=\"error\"", dashboard)
+        self.assertIn("data-status-filter=\"offline\"", dashboard)
+        self.assertIn("showPrintersByStatus(card.dataset.statusFilter)",
+                      dashboard)
+        alert_fn = dashboard.split("function getPrinterAlertMessages")[1].split("function hasPrinterAlert")[0]
+        self.assertNotIn("root.appendChild", alert_fn)
+        # Toasts curtos, sem frase de diagnostico.
+        self.assertIn("`${printer.name} não responde na rede`", dashboard)
+        self.assertIn("${printer.name}: ${printer.errorMessage || 'coleta falhou'}",
+                      dashboard)
         theme = (ROOT / "web" / "app_theme.css").read_text(encoding="utf-8")
         self.assertIn("--status-offline-bg", theme)
         self.assertIn("--stale-meter", theme)
