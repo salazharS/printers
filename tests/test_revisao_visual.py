@@ -508,8 +508,11 @@ class EcoFlorestaTests(unittest.TestCase):
                        "transform-origin:50% 100%"):
             self.assertIn(marker, html)
         self.assertIn("prefers-reduced-motion:reduce){.eco-hero", html)
+        # Ceu bem lento (240s por sentido); so a coloracao desacelerou.
+        self.assertIn("eco-sky-stage 240s ease-in-out infinite alternate", html)
         # Card ECO da home com mini-floresta na mesma identidade.
         home = (ROOT / "web" / "home.html").read_text(encoding="utf-8")
         for marker in ("homeEcoForest", "homeEcoTrees", "@keyframes homeEcoGrow",
                        "@keyframes homeEcoSky", "home-eco-forest"):
             self.assertIn(marker, home)
+        self.assertIn("homeEcoSky 240s ease-in-out infinite alternate", home)

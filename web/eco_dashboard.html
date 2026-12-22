@@ -48,13 +48,13 @@
 
     /* Animacao sutil de entrada (Felipe, 2026-12-22): numero e balao
        surgem com fade+subida; arvores crescem do chao em ordem
-       embaralhada; ceu muda de estagio devagar. So apresentacao:
+       embaralhada; ceu muda de estagio bem devagar (240s por sentido, quase imperceptivel). So apresentacao:
        nenhum numero/quantidade muda. */
     @keyframes eco-rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
     @keyframes eco-grow{from{opacity:0;transform:translateY(6px) scaleY(0)}60%{opacity:1}to{opacity:1;transform:none}}
     @keyframes eco-sky-stage{from{background-position:50% 0}to{background-position:50% 100%}}
     @keyframes eco-drift{from{transform:translate(0,0)}to{transform:translate(-8px,5px)}}
-    .eco-hero{background-size:100% 220%;animation:eco-sky-stage 36s ease-in-out infinite alternate}
+    .eco-hero{background-size:100% 220%;animation:eco-sky-stage 240s ease-in-out infinite alternate}
     .eco-hero .sun,.eco-hero .moon{animation:eco-drift 18s ease-in-out infinite alternate}
     .eco-big{animation:eco-rise .8s ease-out both}
     .eco-spotlight{animation:eco-rise .8s ease-out .18s both}
