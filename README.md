@@ -157,3 +157,45 @@ Os testes iniciam o servidor em porta temporária e usam pastas temporárias (na
 
 
 
+
+## Perfis de seletores: input manual dos IDs (universalidade)
+
+O Printers é universal: instalar em outra empresa não exige mudar código, só apontar os IDs/seletores das páginas HTML dos equipamentos. Isso é o **perfil de seletores** (`config/printer_selectors.json`), administrado em **Configurações → Perfis de seletores**. A coleta usa exclusivamente o perfil associado à impressora no cadastro (campo Fabricante); perfil ausente ou inválido gera erro explícito de perfil, sem aplicar regra de outro fabricante e sem fingir online.
+
+### O que um perfil declara
+
+- **Identidade**: `id` interno único (letras sem acento, números, hífen ou sublinhado; salvo na impressora), nome exibido único, família/modelo cobertos (opcional, com regex de modelo).
+- **Conexão**: esquema de autenticação (`form`, `basic` ou `digest`), verificação TLS (`tlsVerify` true/false ou caminho de CA). HTTPS autoassinado segue em HTTPS sem verificar cadeia quando não há CA declarada, marcando `tlsUnverified` — nunca rebaixa para HTTP.
+- **Home**: seletores dos blocos de suprimento, nome, nível (atributo/style com máximo), contêiner e texto do monitor de status e regex de estados normais.
+- **Login** (opcional): formulário, campos de usuário/senha, botão e opção selecionada. Login só-GET é último recurso declarado.
+- **Manutenção** (opcional): caminho ou localização por link, conteúdo, grupos, rótulos/valores, tabela de erros (`errorTableEnabled`), contadores e vida útil restante.
+- **`consumablesSource`**: fonte dos níveis de consumíveis, `home` (padrão, compatível com perfis antigos) ou `maintenance`. Equipamentos Brother exibem os % na página de manutenção, então o perfil Brother usa `maintenance`: os níveis vêm da página de manutenção já buscada, sem requisição extra. Se a manutenção exigir login e a autenticação falhar, os níveis somem da coleta — o cadastro precisa marcar corretamente se a manutenção exige login.
+- **Catálogo**: tipos/cores de consumíveis declarados como dado; identidade canônica é tipo+cor (toner sem cor é o preto), para home e manutenção não duplicarem o mesmo suprimento.
+
+### Alternativas com ponto e vírgula
+
+Qualquer campo de seletor CSS aceita dois ou mais seletores separados por `;`, tentados em ordem até um casar — útil quando o firmware muda o HTML entre páginas/modelos. `;` dentro de atributo entre aspas ou entre colchetes/parênteses não separa. Alternativa vazia (`;;` ou `;` nas pontas) e parte inválida são rejeitadas ao salvar. Todos falhando = ausência de dado, nunca zero inventado.
+
+### CSV para agents (import/export)
+
+A tela de perfis exporta e importa CSV pensado para agents preencherem, não para humanos:
+
+- **Exportar template CSV**: modelo genérico/exemplo (`exemplo-fabricante`), com bloco de comentários `#` instruindo o formato. Template não é perfil real.
+- **Exportar perfil atual**: o perfil selecionado no mesmo formato.
+- **Importar CSV**: uma linha por campo — `profile_id,section,field,value,required,type,description,example` — preencher só `value` (e `profile_id`, igual em todas as linhas). Vários perfis no mesmo arquivo repetindo linhas com outro `profile_id`. Booleanos como `true/false`, listas separadas por `|`, regex Python case-insensitive (padrões de nível exigem grupo 1 numérico), seção opcional ausente via `enabled=false`.
+- A importação valida tudo no servidor antes de salvar, com erro citando linha e campo. Perfil existente **não** é sobrescrito sem confirmação explícita (overwrite). Atenção: a importação usa o que está no arquivo — nome exibido e `id` do CSV mandam, não o formulário da tela. Para criar perfil novo a partir de outro, troque `profile_id`, `profile.id` e `profile.name` no CSV.
+- **Backup automático**: todo salvamento de perfis — import com overwrite ou salvar pela tela — gera antes cópia datada em `config/backups/printer_selectors-<data>.json`, retenção das últimas 20; falha de backup aborta o salvamento. Sobrescrever nunca é irreversível.
+
+### Perfil Brother e limites conhecidos
+
+O perfil `brother` é perfil **real e completo** (home, login e manutenção), semeado de `printers44/seeds/brother_profile.json` — nada de demo/exemplo; exemplo genérico só no template CSV. Modelos com estrutura diferente devem ganhar perfil específico e ser apontados no cadastro da impressora.
+
+Limite de equipamento: tanque de tinta Brother MFC-T4500DW não expõe percentual de tinta na interface web — só contador de páginas, status e manutenção. Nenhum seletor extrai o que o equipamento não expõe; para ele, status + contador + histórico de produção. Conversão de valor não-percentual para % não está implementada.
+
+## Tema, status e permissões (resumo)
+
+- Referência de design/UX: Snipe-IT, ícones Font Awesome solid, sidebar escura; sem emoji nem ícone outline desenhado.
+- Cores de status imutáveis: sucesso `#16845b`, atenção `#f39c12`, erro `#c43d3d`. No escuro, sólido nessas cores; no claro, pares originais exatos `#d5f4e6/#27ae60`, `#fff3cd/#f39c12`, `#f8d7da/#e74c3c`. Ícones de KPI e status não mudam com o accent; sem clareamento automático da cor escolhida; contraste baixo nunca bloqueia salvar tema, só avisa.
+- Identidade visual com escopo pessoal × global; modo claro/escuro/sistema só com ícones sol/lua/PC ao lado da Paleta; prévia acompanha o modo efetivo.
+- Papéis: Visualização (somente leitura — sem botão Registrar troca, Configurações só com Identidade visual, escrita rejeitada com 403 no servidor), Técnico e Administrador.
+- ECO "Impacto Ambiental": floresta no claro, floresta à noite no escuro; a floresta é o gráfico — quantidade suave pela frota (base 20 árvores até 9 impressoras, +1 por adicional, teto 40), cada árvore vale 5 equivalentes do período filtrado e vira toco, cenário degrada até deserto com todas cortadas.

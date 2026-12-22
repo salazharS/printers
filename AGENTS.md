@@ -480,3 +480,41 @@ O roteiro 	ools/build_printers44.ps1 deve incluir todos os recursos estáticos c
 - Encoding: AGENTS/README/DIARIO/CHANGELOG são UTF-8 com CRLF; preserve ao editar (o fim do AGENTS não tem mais mojibake — confira com leitura UTF-8 estrita antes de gravar).
 
 - Perfis de seletores: página organizada em cards por seção (Perfil, CSV, home obrigatória, login/manutenção opcionais) com grid uniforme; CSV de perfil é formato para agents (uma linha por campo, comentários # com instruções, colunas required/type/description/example) com template/export/import validados no servidor e sobrescrita só com confirmação (pedido do Felipe, 2026-12-22). Campos bool do perfil (`login.enabled`, `maintenance.enabled`, `maintenance.errorTableEnabled`, `connection.tlsVerify`) são booleanos de verdade no JSON e `true/false` minúsculo no CSV; a validação de tipos não pode tratá-los como seletor/texto (bug corrigido em 2026-12-22: import com manutenção ativa era rejeitado). Todo salvamento de perfis (tela ou import CSV com overwrite) gera antes cópia datada em `config/backups/printer_selectors-<data>.json` (retenção 20) — sobrescrever nunca é irreversível (incidente 2026-12-22). O seed `brother_profile.json` é perfil real completo (home/login/maintenance), não demo; template CSV é genérico (`exemplo-fabricante`, valores de exemplo) e nunca deve ser confundido nem importado como perfil real.
+
+## Rodadas pós-roadmap (2026-12-21/22) — regras consolidadas
+
+### Princípio e entrega
+- Universalidade por fonte única: código = schema + motor; fato de empresa/frota/fabricante/política é dado; derivado é calculado uma vez no backend com carimbo; interface só renderiza. Se o código precisa adivinhar algo pelo nome, falta campo no dado.
+- ACL fechada mantida por decisão do dono: entregas como pacote zip + script PowerShell elevado idempotente, com trava SHA256 do zip (acha `(1).zip` em Downloads), backup fora do repo, trava contra `config/`/`data/`, suíte no Windows, commit local e `update_service` com rollback e espera do exe liberado. Exceção: o instalador não tranca o `.git`.
+- Push no git a cada patch, na branch de trabalho (main intacta até o gate). Commits locais dos scripts no PC têm histórico diferente dos pushes: não dar `git push` manual lá.
+- Testar várias vezes antes de entregar; prova visual é screenshot real da UI aberta por clique, nunca sonda de componentes.
+- Discrição: não abrir `config/`/`data/` reais sem necessidade e pedido; não ecoar nomes/IPs/seriais da frota; nunca gravar ou repetir senha compartilhada.
+
+### Perfis de seletores e coleta
+- Perfil é o motor universal: coleta usa só o perfil associado; ausente/inválido = erro explícito, "online exige dado" (página 200 sem extração é erro de perfil, não online vazio). Falha ≠ zero, ausência ≠ zero.
+- Alternativas com `;` em qualquer seletor CSS, em ordem, `;` entre aspas/colchetes não separa; parte inválida/vazia rejeita ao salvar; todos falhando = ausência.
+- CSV para agents: uma linha por campo, comentários de instrução, validação completa no servidor com erro por linha/campo, overwrite só com confirmação, roundtrip export→import idêntico. Template é exemplo genérico (`exemplo-fabricante`); perfil `brother` é real e completo (seed), nunca demo.
+- Backup datado automático em `config/backups/` antes de qualquer salvamento de perfil (import ou tela), retenção 20, falha aborta.
+- `consumablesSource: home|maintenance` como dado, padrão home; Brother em maintenance (os % estão lá), sem requisição extra, sem duplicar suprimento entre fontes. Identidade canônica do consumível = tipo+cor; toner sem cor = preto; partições alias legadas deduplicadas pela leitura mais recente.
+- Regressões de coletor corrigidas e travadas: HTTPS autoassinado sem rebaixar para HTTP (`tlsUnverified`), login GET só como último recurso, timeouts connect 5s/read 15s/orçamento 90s/teto 5 MB configuráveis como dado, charset latin-1 sem header com fallback.
+- Série mensal da home: normalizar datas legadas sem fuso para o fuso local (ISO naive e pt-BR); mistura de formatos não pode derrubar a série.
+- Limite conhecido: tanque de tinta MFC-T4500DW não expõe % na web (só contador/status/manutenção); conversão valor→% não implementada e não retomar sem pedido novo.
+
+### Tema, status e interface
+- Referência Snipe-IT; Font Awesome solid embutido como máscara `currentColor`, sem CDN/fonte/emoji/outline.
+- Status imutável: escuro sólido `#16845b`/`#f39c12`/`#c43d3d`; claro pares originais exatos `#d5f4e6/#27ae60`, `#fff3cd/#f39c12`, `#f8d7da/#e74c3c`, sem tint derivado. Combinar cards/badges/modais/toasts nos dois modos.
+- KPI e status imutáveis ao accent; valores de modal/estatística na cor de texto do tema; títulos/ícones de Configurações na cor de texto normal.
+- Sem clareamento automático de cor; contraste baixo nunca bloqueia salvar, aviso curto único. Modo claro/escuro/sistema só ícones sol/lua/PC ao lado da Paleta, prévia acompanha modo; escopo pessoal × global.
+- Footer "Made by Felps" discreto em subtom do fundo (`color-mix` 16%).
+- Impressoras: chaves de coluna estáveis por slug (nunca tabela invisível por preferência antiga), expansão animada sem quebrar layout, barras largas, fill só na abertura da página, toner `#c9ced6` no escuro, `prefers-reduced-motion` respeitado.
+- Home: resumo reconstruído em memória se derivado ausente/corrompido; ranking sem `#`, gráfico esticado com margem sob medida; modal com CSS próprio; anéis sem depender só do CSS da home.
+
+### Permissões
+- Visualização somente leitura de ponta a ponta: sem botão Registrar troca, Configurações só Identidade visual já no primeiro render (sem flash de cards admin), escrita 403 no servidor.
+
+### ECO
+- "Impacto Ambiental", floresta/floresta à noite, minimalista e simbólica, filtros abaixo da tabela, sem frase de impacto fixa, sem imagem externa/CDN, cena responsiva sem corte (céu ancorado, colinas ancoradas embaixo).
+- Floresta-gráfico: quantidade `min(40, 20 + max(0, impressoras − 9))`, cada árvore = 5 eq. do período filtrado, toco a cada 5, degradação verde→seco→deserto com todas cortadas, claro e escuro. Hero inteiro segue o filtro.
+
+### Gate 4.5 pendente
+- Não promover a main sem: ensaio com cópia real dos dados, cutover do caminho quente para SQLite (ou decisão registrada), validação em VM Windows limpa. Rate limit/auditoria de login e assinatura do exe seguem desejáveis abertos.
