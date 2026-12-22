@@ -27,7 +27,7 @@
     .theme-preview-content{padding:1rem;color:var(--preview-text)}
     .theme-preview-card{padding:.8rem 1rem;border:1px solid var(--preview-border);border-radius:9px;background:var(--preview-surface)}
     .theme-preview-card p{margin:.2rem 0 .8rem;color:var(--preview-muted)}
-    .theme-preview-button{display:inline-flex;padding:.45rem .75rem;border-radius:6px;background:var(--preview-accent);color:#fff;font-size:.86rem;font-weight:600}
+    .theme-preview-button{display:inline-flex;padding:.45rem .75rem;border-radius:6px;background:var(--preview-accent);color:var(--preview-button-text,#fff);font-size:.86rem;font-weight:600}
     .theme-status{min-height:1.4rem;margin:0 auto 0 0;color:var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,#5b6b7c)))))));font-size:.88rem}
     .theme-status.is-error{color:var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,#c43d3d)))))))}.theme-status.is-success{color:var(--theme-success,var(--theme-success,var(--theme-success,var(--theme-success,var(--theme-success,var(--theme-success,var(--theme-success,#16845b)))))))}
     @media(max-width:650px){.theme-preset-row,.theme-color-grid{grid-template-columns:1fr}.theme-card{padding:1rem}.settings-actions{align-items:stretch;flex-direction:column}.settings-actions .btn{width:100%}}
@@ -39,6 +39,11 @@
     .theme-scope-state{margin:.8rem 0;color:var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,#5b6b7c))))));font-size:.9rem}
     .theme-contrast-warning{margin:0;padding:.8rem 1rem;border:1px solid var(--theme-warning,var(--theme-warning,var(--theme-warning,var(--theme-warning,var(--theme-warning,var(--theme-warning,#f39c12))))));border-radius:8px;background:color-mix(in srgb,var(--theme-warning,var(--theme-warning,var(--theme-warning,var(--theme-warning,var(--theme-warning,var(--theme-warning,#f39c12)))))) 12%,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,#ffffff)))))));color:var(--theme-text,var(--theme-text,var(--theme-text,var(--theme-text,var(--theme-text,var(--theme-text,#24364b))))));font-size:.9rem}
     @media(max-width:650px){.theme-scope-row{grid-template-columns:1fr}}
+    .theme-palette-controls{display:flex;gap:.75rem;align-items:flex-end;min-width:0}.theme-palette-controls>label{flex:1;min-width:0}.theme-mode-row{display:flex;gap:.5rem;flex:none}
+    .theme-mode-option{width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--theme-border,#dfe7ef);border-radius:8px;cursor:pointer;color:var(--theme-muted,#5b6b7c);font-size:1.05rem}
+    .theme-mode-option input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+    .theme-mode-option:has(input:checked){border-color:var(--theme-accent,#1767a8);box-shadow:0 0 0 2px color-mix(in srgb,var(--theme-accent,#1767a8) 25%,transparent);background:color-mix(in srgb,var(--theme-accent,#1767a8) 12%,transparent);color:var(--theme-accent,#1767a8)}
+    .theme-mode-option:has(input:focus-visible){outline:2px solid var(--theme-accent,#1767a8);outline-offset:2px}
   </style>
 </head>
 <body>
@@ -58,20 +63,18 @@
           <label class="theme-scope-option"><input type="radio" name="themeScope" value="personal" id="scopePersonal"> <span><strong>Só para mim</strong><small>Tema pessoal, aplicado apenas ao seu usuário.</small></span></label>
           <label class="theme-scope-option" id="scopeGlobalOption"><input type="radio" name="themeScope" value="global" id="scopeGlobal"> <span><strong>Para todos</strong><small>Tema global, obrigatório para quem não tem tema pessoal. Somente Administradores.</small></span></label>
         </div>
-        <h2 id="modeTitle" style="margin-top:1.2rem">Modo de aparência</h2>
-        <p>Claro ou Escuro força o modo; Sistema segue o aparelho e muda junto com ele, sem recarregar.</p>
-        <div class="theme-scope-row" role="radiogroup" aria-label="Modo de aparência" style="grid-template-columns:repeat(3,minmax(0,1fr))">
-          <label class="theme-scope-option"><input type="radio" name="themeMode" value="light" id="modeLight"> <span><strong>Claro</strong><small>Sempre claro.</small></span></label>
-          <label class="theme-scope-option"><input type="radio" name="themeMode" value="dark" id="modeDark"> <span><strong>Escuro</strong><small>Sempre escuro.</small></span></label>
-          <label class="theme-scope-option"><input type="radio" name="themeMode" value="system" id="modeSystem"> <span><strong>Sistema</strong><small>Segue o aparelho.</small></span></label>
-        </div>
         <p class="theme-scope-state" id="themeScopeState" role="status"></p>
         <button class="btn btn-back" type="button" id="clearPersonalTheme" hidden>Voltar ao padrão global (limpar meu tema pessoal)</button>
       </section>
       <section class="theme-card" aria-labelledby="presetTitle">
         <h2 id="presetTitle">Modelo de base</h2>
         <p>Escolha uma paleta pronta como ponto de partida. Ao alterar uma cor individual, o modelo passa para Personalizado.</p>
-        <div class="theme-preset-row"><label for="themePreset">Paleta<select id="themePreset" name="preset" disabled><option value="printers">Printers — azul institucional</option><option value="oceano">Oceano — azul e ciano</option><option value="grafite">Grafite — neutro</option><option value="floresta">Floresta — verde</option><option value="roxo">Roxo — violeta</option><option value="amarelo">Amarelo — dourado</option><option value="laranja">Laranja — vibrante</option><option value="custom">Personalizado</option></select></label>
+        <div class="theme-preset-row"><div class="theme-palette-controls"><label for="themePreset">Paleta<select id="themePreset" name="preset" disabled><option value="printers">Printers — azul institucional</option><option value="oceano">Oceano — azul e ciano</option><option value="grafite">Grafite — neutro</option><option value="floresta">Floresta — verde</option><option value="roxo">Roxo — violeta</option><option value="amarelo">Amarelo — dourado</option><option value="laranja">Laranja — vibrante</option><option value="custom">Personalizado</option></select></label>
+        <div class="theme-mode-row" role="radiogroup" aria-label="Modo de aparência">
+          <label class="theme-mode-option" title="Claro" aria-label="Claro"><input type="radio" name="themeMode" value="light" id="modeLight" aria-label="Claro"><i class="fas fa-sun" aria-hidden="true"></i></label>
+          <label class="theme-mode-option" title="Escuro" aria-label="Escuro"><input type="radio" name="themeMode" value="dark" id="modeDark" aria-label="Escuro"><i class="fas fa-moon" aria-hidden="true"></i></label>
+          <label class="theme-mode-option" title="Sistema" aria-label="Sistema"><input type="radio" name="themeMode" value="system" id="modeSystem" aria-label="Sistema"><i class="fas fa-desktop" aria-hidden="true"></i></label>
+        </div></div>
           <div class="theme-preview" id="themePreview" aria-label="Prévia da paleta selecionada"><div class="theme-preview-bar"><span>Printers</span><span>Identidade visual</span></div><div class="theme-preview-body"><div class="theme-preview-side"><i class="fas fa-bars" aria-hidden="true"></i></div><div class="theme-preview-content"><div class="theme-preview-card"><strong>Painel de exemplo</strong><p>Prévia das superfícies, texto e destaque.</p><span class="theme-preview-button">Ação principal</span></div></div></div></div>
         </div>
       </section>

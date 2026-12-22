@@ -494,15 +494,75 @@ def _ranked_serials(summary, limit=10):
 
 
 def _observation_moment(value):
-    stamp = str(value or "")
+    stamp = str(value or "").strip()
     match = re.match(r"^(\d{4})-(\d{2})-\d{2}", stamp)
-    if not match or not 1 <= int(match.group(2)) <= 12:
-        return None, None
+    if match and 1 <= int(match.group(2)) <= 12:
+        try:
+            moment = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+        except ValueError:
+            return None, None
+        # Legado sem fuso + coleta atual com fuso: normalizar para
+        # aware (fuso local, como home_summary) — misturar naive e
+        # aware derrubava a ordenação e zerava a série inteira.
+        if moment.tzinfo is None:
+            moment = moment.astimezone()
+        return moment, stamp[:7]
+    # Histórico legado pode gravar data pt-BR (dd/mm/aaaa[ hh:mm[:ss]]).
+    match = re.match(r"^(\d{2})/(\d{2})/(\d{4})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?", stamp)
+    if match:
+        day, month, year = (int(match.group(i)) for i in (1, 2, 3))
+        hour, minute, second = (int(match.group(i) or 0) for i in (4, 5, 6))
+        try:
+            moment = datetime(year, month, day, hour, minute, second)
+        except ValueError:
+            return None, None
+        return moment.astimezone(), f"{year:04d}-{month:02d}"
+    return None, None
+
+
+def _serial_key(value):
+    return str(value or "").strip().casefold()
+
+
+def _read_history_json(path):
+    """Mesma tolerância do navegador em Relatórios: BOM/latin-1 legado
+    não pode zerar a série da home enquanto a outra tela lê o arquivo."""
     try:
-        moment = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
-    except ValueError:
-        return None, None
-    return moment, stamp[:7]
+        raw = Path(path).read_bytes()
+    except (OSError, TypeError, ValueError):
+        return None
+    for encoding in ("utf-8-sig", "latin-1"):
+        try:
+            return json.loads(raw.decode(encoding))
+        except (UnicodeDecodeError, ValueError):
+            continue
+    return None
+
+
+def _counter_value(value):
+    """Contador como número ou texto numérico (Relatórios usa Number())."""
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, str):
+        value = value.strip().replace(".", "").replace(",", ".")
+        if not value:
+            return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return int(number) if number >= 0 and number.is_integer() else None
+
+
+def _history_reading_path(history_root, relative):
+    """Caminho de leitura do índice, tolerando separador/prefixo legado."""
+    text = str(relative or "").replace("\\", "/").strip("/")
+    for prefix in ("data/history/", "history/"):
+        if text.startswith(prefix):
+            text = text[len(prefix):]
+            break
+    parts = [part for part in text.split("/") if part not in ("", ".", "..")]
+    return history_root.joinpath(*parts) if parts else None
 
 
 def monthly_production_series(root, summary):
@@ -515,28 +575,91 @@ def monthly_production_series(root, summary):
     """
     root = Path(root or app_root())
     ranked = _ranked_serials(summary)
-    index = read_json(str(root / "data" / "history" / "index.json"), {})
-    indexed = {str(item.get("serial") or ""): item
-               for item in (index.get("printers") or []) if isinstance(item, dict)}
+    # Mesma fonte de Relatórios: TODAS as impressoras do índice do
+    # histórico. Antes a home só lia as do ranking casando serial exato
+    # com o índice; qualquer divergência (resumo defasado, serial
+    # recadastrado) zerava o gráfico mesmo com histórico desde setembro.
+    ranked_rows = [row for row in (summary or {}).get("productionByPrinter") or []
+                   if isinstance(row, dict)]
+    history_root = root / "data" / "history"
+    index = _read_history_json(history_root / "index.json")
+    index_printers = [item for item in (index.get("printers") or [])
+                      if isinstance(item, dict)] if isinstance(index, dict) else []
     partial = False
     observations = []
-    for serial in ranked:
-        printer = indexed.get(serial)
-        if printer is None:
-            partial = True
-            continue
-        files = [item.get("file") for item in printer.get("consumables") or []
-                 if isinstance(item, dict) and item.get("file")]
-        if not files:
-            partial = True
-        for relative in files:
-            payload = read_json(str(root / "data" / "history" / relative), None)
+
+    def collect(serial, paths, mark_partial=True):
+        nonlocal partial
+        found = 0
+        for path in paths:
+            payload = _read_history_json(path) if path else None
             if not isinstance(payload, dict) or not isinstance(payload.get("observations"), list):
-                partial = True
+                if mark_partial:
+                    partial = True
+                logging.warning("Série mensal: leitura indisponível em %s", path)
                 continue
+            found += 1
             for item in payload["observations"]:
                 if isinstance(item, dict):
-                    observations.append({**item, "serial": str(item.get("serial") or serial)})
+                    observations.append({**item, "serial": serial})
+        return found
+
+    def output_key(printer):
+        """Chave que a home procura: serial do ranking quando casa por
+        serial ou por nome; senão o serial do índice (Relatórios)."""
+        serial = str(printer.get("serial") or "")
+        for row in ranked_rows:
+            if _serial_key(row.get("serial")) == _serial_key(serial) and serial:
+                return str(row.get("serial"))
+        names = {_serial_key(printer.get("name")), _serial_key(printer.get("shortName"))}
+        for row in ranked_rows:
+            if names & {_serial_key(row.get("printer")), _serial_key(row.get("shortName"))} - {""}:
+                return str(row.get("serial") or serial)
+        return serial
+
+    covered = set()
+    for printer in index_printers:
+        key = output_key(printer)
+        if not key:
+            continue
+        covered.add(_serial_key(key))
+        files = [item.get("file") for item in printer.get("consumables") or []
+                 if isinstance(item, dict) and item.get("file")]
+        if files:
+            read = collect(key, [_history_reading_path(history_root, f) for f in files],
+                           mark_partial=False)
+            if read:
+                if read < len(files) and _serial_key(key) in {_serial_key(r) for r in ranked}:
+                    partial = True
+                continue
+        if _serial_key(key) in {_serial_key(r) for r in ranked}:
+            partial = True
+        logging.warning("Série mensal: sem leituras para uma impressora do índice")
+    # Ranking sem correspondente no índice: fallback varrendo
+    # printers/*/readings casando serial pelo printer.json/pasta.
+    for serial in ranked:
+        if _serial_key(serial) in covered:
+            continue
+        fallback_paths = []
+        printers_dir = history_root / "printers"
+        if printers_dir.is_dir():
+            for folder in sorted(printers_dir.iterdir()):
+                if not folder.is_dir():
+                    continue
+                metadata = _read_history_json(folder / "printer.json")
+                folder_serial = metadata.get("serial") if isinstance(metadata, dict) else None
+                if _serial_key(folder_serial or folder.name) != _serial_key(serial):
+                    continue
+                readings = folder / "readings"
+                if readings.is_dir():
+                    fallback_paths = sorted(readings.glob("*.json"))
+                break
+        if fallback_paths and collect(serial, fallback_paths):
+            continue
+        partial = True
+        logging.warning("Série mensal: sem leituras para uma impressora do ranking")
+    if not index_printers and not observations:
+        partial = True
     months = sorted({month for item in observations
                      for _moment, month in [_observation_moment(item.get("collectedAt"))]
                      if month})[-5:]
@@ -545,17 +668,15 @@ def monthly_production_series(root, summary):
     for item in observations:
         serial = str(item.get("serial") or "")
         moment, month = _observation_moment(item.get("collectedAt"))
-        counter = item.get("pageCounter")
-        if (not serial or moment is None or isinstance(counter, bool)
-                or not isinstance(counter, (int, float))
-                or int(counter) != counter or counter < 0):
+        counter = _counter_value(item.get("pageCounter"))
+        if not serial or moment is None or counter is None:
             continue
         key = (serial, moment)
         existing = snapshots.get(key)
         if existing is None:
-            snapshots[key] = {"counter": int(counter), "month": month,
+            snapshots[key] = {"counter": counter, "month": month,
                               "conflict": False}
-        elif existing["counter"] != int(counter):
+        elif existing["counter"] != counter:
             existing["conflict"] = True
     by_serial = {}
     grouped = {}

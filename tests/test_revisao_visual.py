@@ -35,19 +35,119 @@ class CoresImutaveisTests(unittest.TestCase):
         for variant in ("#4ade80", "#fbbf24", "#f87171"):
             self.assertNotIn(variant, css)
 
-    def test_badge_solido_legivel_nos_dois_modos(self):
-        # Texto sobre o fundo sólido do status, igual no claro e no escuro.
+    def test_badge_pares_originais_no_claro_solido_no_escuro(self):
+        # Correção 2026-12-22: o claro usa os pares EXATOS do original
+        # coletados do print/baseline, sem tint derivado nem bloqueio por
+        # contraste; o escuro mantém o sólido imutável.
         self.assertGreaterEqual(contrast_ratio("#ffffff", "#16845b"), 4.5)
         self.assertGreaterEqual(contrast_ratio("#111111", "#f39c12"), 4.5)
         self.assertGreaterEqual(contrast_ratio("#ffffff", "#c43d3d"), 4.5)
+        exact = (":root{--status-success-bg:#d5f4e6;"
+                 "--status-success-fg:#27ae60;"
+                 "--status-warning-bg:#fff3cd;"
+                 "--status-warning-fg:#f39c12;"
+                 "--status-danger-bg:#f8d7da;"
+                 "--status-danger-fg:#e74c3c;"
+                 "--kpi-blue-bg:#d8edfa;--kpi-blue-fg:#1688c5;"
+                 "--kpi-purple-bg:#eee4f8;--kpi-purple-fg:#8055b8}")
         theme_css = (ROOT / "web/app_theme.css").read_text("utf-8")
-        self.assertIn(".status-badge.status-alerta{background:var(--theme-warning,#f39c12)!important;color:#111!important}", theme_css)
-        self.assertIn(".notice{color:var(--theme-text,#24364b)!important", theme_css)
+        self.assertIn("--status-success-bg:#d5f4e6;", theme_css)
+        self.assertIn("--status-success-fg:#27ae60;", theme_css)
+        self.assertIn("--status-warning-bg:#fff3cd;", theme_css)
+        self.assertIn("--status-warning-fg:#f39c12;", theme_css)
+        self.assertIn("--status-danger-bg:#f8d7da;", theme_css)
+        self.assertIn("--status-danger-fg:#e74c3c}", theme_css)
+        self.assertNotIn("--status-success-bg:color-mix", theme_css)
+        self.assertNotIn("--status-warning-bg:color-mix", theme_css)
+        self.assertNotIn("--status-danger-bg:color-mix", theme_css)
+        for selector in (
+                ".status-badge.status-online",
+                ".status-badge.status-alerta",
+                ".status-badge.status-error",
+                ".stat-icon.online", ".home-stat-icon.green",
+                ".report-icon-green", ".stat-icon.alerta",
+                ".home-stat-icon.amber", ".report-icon-orange",
+                ".stat-icon.error", ".home-stat-icon.red",
+                ".report-icon-red", ".toner-row-badge",
+                ".exchange-origin", ".home-badge.critical",
+                ".home-panel-count.alert", ".home-panel-count.critical",
+                ".toast.success .toast-icon",
+                ".toast.warning .toast-icon",
+                ".toast.error .toast-icon"):
+            self.assertIn(selector, theme_css)
+        light = theme_stylesheet({"preset": "printers", "mode": "light"})
+        self.assertIn(exact, light)
+        self.assertNotIn("--status-success-bg:var(--theme-success);", light)
+        dark = theme_stylesheet({"preset": "printers", "mode": "dark"})
+        self.assertIn("--status-success-bg:var(--theme-success);--status-success-fg:#fff", dark)
+        self.assertIn("--status-warning-bg:var(--theme-warning);--status-warning-fg:#111", dark)
+        self.assertIn("--status-danger-bg:var(--theme-danger);--status-danger-fg:#fff", dark)
+
+    def test_configuracoes_titulo_e_icone_cor_de_texto(self):
+        for mode in ("light", "dark", "system"):
+            css = theme_stylesheet({"preset": "printers", "mode": mode})
+            self.assertIn(
+                ".settings-category strong{color:var(--theme-text)!important}",
+                css, mode)
+            self.assertIn(
+                ":is(.settings-category-icon,.settings-card-icon)"
+                "{background:color-mix(in srgb,var(--theme-text) 8%,"
+                "var(--theme-surface))!important;"
+                "color:var(--theme-text)!important}", css, mode)
+            self.assertNotIn(
+                ".settings-category strong{color:#1767a8!important}", css, mode)
+            self.assertNotIn(
+                ".settings-category strong{color:#8fc3e8!important}", css, mode)
+
+    def test_voltar_mesmo_respiro_em_todas_as_paginas(self):
+        theme_css = (ROOT / "web/app_theme.css").read_text("utf-8")
+        self.assertIn(
+            ".settings-detail-toolbar{display:flex;align-items:center;"
+            "flex-wrap:wrap;gap:.8rem;margin:0 0 1rem!important}", theme_css)
+        for page in ("exchange_add.html", "printer_add.html",
+                     "consumable_add.html"):
+            html = (ROOT / "web" / page).read_text("utf-8")
+            self.assertIn(
+                '<div class="settings-detail-toolbar">'
+                '<a class="btn btn-back"', html, page)
+
+    def test_previa_identidade_visual_segue_modo_efetivo(self):
+        script = (ROOT / "web/settings_theme.js").read_text("utf-8")
+        self.assertIn("const palette = dark ? darkPalette(colors) : colors;", script)
+        self.assertIn("preview.dataset.mode = dark ? 'dark' : 'light';", script)
+        # Trocar o modo repinta a prévia sem recarregar.
+        mode_handler = script.split("modeInputs.forEach(input => input.addEventListener('change'")[1]
+        self.assertIn("paintPreview();", mode_handler.split("});")[0])
+
+    def test_instalador_nao_tranca_git(self):
+        script = (ROOT / "tools/install_service.ps1").read_text("utf-8")
+        self.assertIn("Join-Path $Root '.git'", script)
+        self.assertIn("/inheritance:r", script)
+        # icacls exige '*' antes do SID; sem ele, "S-1-5-32-544" vira
+        # nome de conta e o mapeamento falha (PC do Felipe, 2026-12-22).
+        self.assertIn("/grant:r *S-1-5-32-544:(OI)(CI)F", script)
+        self.assertIn("/grant:r *S-1-5-18:(OI)(CI)F", script)
+        self.assertIn("/grant:r *$installerSid`:(OI)(CI)M", script)
+        self.assertNotIn("/grant:r S-", script)
+        self.assertNotIn("/grant:r 'S-", script)
+        self.assertNotIn("Administradores`:", script)
+        # Set-ProtectedAcl: SID sempre pelo construtor, nunca cast de
+        # string (cast pode virar nome de conta e falhar o mapeamento).
+        self.assertIn(
+            "New-Object Security.Principal.SecurityIdentifier($item[0])",
+            script)
+        self.assertNotIn(
+            "[Security.Principal.SecurityIdentifier]$item[0]", script)
 
     def test_presets_contraste_minimo_claro_e_escuro(self):
+        # Sem clareamento automático (Felipe, 2026-12-22): no escuro o
+        # accent vale como escolhido, então pares com accent não têm
+        # mínimo garantido; os demais pares continuam >= 4,5:1.
         for name, colors in THEME_PRESETS.items():
             for mode, palette in (("claro", colors), ("escuro", dark_palette(colors))):
                 for fg_key, bg_key, label in THEME_CONTRAST_PAIRS:
+                    if mode == "escuro" and "accent" in (fg_key, bg_key):
+                        continue
                     fg = fg_key if fg_key.startswith("#") else palette[fg_key]
                     bg = bg_key if bg_key.startswith("#") else palette[bg_key]
                     if mode == "escuro" and fg_key == "#ffffff" and bg_key == "accent":
@@ -65,7 +165,8 @@ class CoresImutaveisTests(unittest.TestCase):
             theme = validate_theme({"preset": "custom", "mode": mode, "colors": colors})
             self.assertEqual(mode, theme["mode"])
         script = (ROOT / "web/settings_theme.js").read_text("utf-8")
-        self.assertIn("Você pode salvar assim mesmo, se quiser.", script)
+        self.assertIn("Talvez você não consiga ler os textos dependendo da cor do fundo.", script)
+        self.assertNotIn("abaixo do mínimo de 4,5:1", script.split("contrastWarning.textContent")[1].split(";")[0])
         self.assertNotIn("Não dá para salvar assim", script)
         self.assertIn("$('saveTheme').disabled = false;", script)
 
@@ -74,6 +175,65 @@ class CoresImutaveisTests(unittest.TestCase):
         self.assertIn("darkPalette(colors)", script)
         self.assertIn("applyThemeColors(personalTheme || globalTheme)", script)
         self.assertNotIn("applyThemeColors(data.colors)", script)
+
+
+    def test_modo_aparencia_so_quadradinhos_de_icone(self):
+        html = (ROOT / "web/settings_tema.html").read_text("utf-8")
+        self.assertNotIn("Modo de aparência</h2>", html)
+        self.assertNotIn("Sempre claro.", html)
+        for icon, label in (("fa-sun", "Claro"), ("fa-moon", "Escuro"),
+                            ("fa-desktop", "Sistema")):
+            self.assertIn(f'class="fas {icon}"', html)
+            self.assertIn(f'title="{label}" aria-label="{label}"', html)
+        self.assertEqual(html.count('class="theme-mode-option"'), 3)
+
+
+    def test_icones_kpi_imutaveis_em_relacao_ao_accent(self):
+        css = (ROOT / "web/app_theme.css").read_text("utf-8")
+        self.assertIn(".home-stat-icon.blue,.report-icon-blue{"
+                      "background:var(--kpi-blue-bg,#d8edfa)!important;"
+                      "color:var(--kpi-blue-fg,#1688c5)!important}", css)
+        self.assertIn(".report-icon-purple{"
+                      "background:var(--kpi-purple-bg,#eee4f8)!important;"
+                      "color:var(--kpi-purple-fg,#8055b8)!important}", css)
+        from printers44.app_config import theme_stylesheet
+        lime = {"preset": "custom", "mode": "light", "colors": {
+            "brand": "#0053a5", "sidebar": "#003972", "accent": "#a3e635",
+            "background": "#f8f9fa", "surface": "#ffffff", "text": "#24364b",
+            "muted": "#5b6b7c", "border": "#dfe7ef", "success": "#16845b",
+            "warning": "#f39c12", "danger": "#c43d3d"}}
+        for mode in ("light", "dark"):
+            sheet = theme_stylesheet({**lime, "mode": mode})
+            self.assertIn("--kpi-blue-bg:", sheet)
+            self.assertNotIn("--kpi-blue-bg:var(--theme-accent)", sheet)
+            self.assertNotIn("--kpi-purple-bg:var(--theme-accent)", sheet)
+
+
+    def test_accent_escuro_sem_clareamento(self):
+        from printers44.app_config import dark_palette, theme_stylesheet
+        colors = {"brand": "#0053a5", "sidebar": "#003972",
+                  "accent": "#123456", "background": "#f8f9fa",
+                  "surface": "#ffffff", "text": "#24364b",
+                  "muted": "#5b6b7c", "border": "#dfe7ef",
+                  "success": "#16845b", "warning": "#f39c12",
+                  "danger": "#c43d3d"}
+        self.assertEqual(dark_palette(colors)["accent"], "#123456")
+        sheet = theme_stylesheet({"preset": "custom", "mode": "dark",
+                                  "colors": colors})
+        self.assertIn("--theme-accent:#123456", sheet)
+        js = (ROOT / "web/settings_theme.js").read_text("utf-8")
+        self.assertNotIn("lighten", js)
+
+
+    def test_estoque_agrupado_e_modal_sem_paragrafo(self):
+        html = (ROOT / "web/toner_dashboard.html").read_text("utf-8")
+        self.assertIn("stock-group-row", html)
+        self.assertIn("toner-modal-group", html)
+        self.assertIn("expandedStockGroups", html)
+        self.assertNotIn("A análise inclui toner", html)
+        printers = (ROOT / "web/printer_dashboard.html").read_text("utf-8")
+        self.assertNotIn('type="checkbox"', printers)
+        self.assertNotIn("selectAll", printers)
 
 
 class PosicoesEConsistenciaTests(unittest.TestCase):
@@ -116,5 +276,170 @@ class EstadosExtremosTests(unittest.TestCase):
             self.assertEqual(catalog["printers"], [])
 
 
+class GraficosEColunasTests(unittest.TestCase):
+    def test_colunas_salvas_antigas_nao_escondem_tabela(self):
+        js = (ROOT / "web/table_columns.js").read_text("utf-8")
+        self.assertIn("migrate", js)
+        self.assertIn("if(!visible.size)visible=new Set(canonical)", js)
+        self.assertNotIn("`${slug(th.innerText)||'coluna'}-${i+1}`", js)
+
+    def test_modal_impressoras_com_layout_e_ranking_sem_hash(self):
+        home = (ROOT / "web/home.html").read_text("utf-8")
+        self.assertIn(".home-printer-card{display:grid", home)
+        self.assertIn(".home-printer-card-info{display:flex", home)
+        self.assertNotIn("`#${index+1}`", home)
+        self.assertIn("rowHeight=Math.min(72", home)
+        # Margem esquerda do ranking sob medida do maior rótulo, sem faixa fixa.
+        self.assertIn("measureText", home)
+        self.assertIn("labelWidth=Math.min(labelCap", home)
+        self.assertNotIn("Math.min(230,Math.max(130,width*.26))", home)
+
+    def test_aneis_sem_pelota_preta_na_transicao(self):
+        home = (ROOT / "web/home.html").read_text("utf-8")
+        theme = (ROOT / "web/app_theme.css").read_text("utf-8")
+        self.assertIn("width:124,height:124", home)
+        self.assertIn("fill:'none'", home)
+        self.assertIn(".home-toner-track,.home-toner-arc", theme)
+        self.assertIn("max-width:124px", theme)
+
+    def test_mensal_fallback_sem_indice_e_data_ptbr(self):
+        import json as _json
+        from printers44.app_services import monthly_production_series
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            readings = root / "data/history/printers/SYN-9/readings"
+            readings.mkdir(parents=True)
+            (root / "data/history/printers/SYN-9/printer.json").write_text(
+                _json.dumps({"serial": "syn-9"}), "utf-8")
+            (readings / "black.json").write_text(_json.dumps({"observations": [
+                {"collectedAt": "01/11/2026 10:00", "pageCounter": 100},
+                {"collectedAt": "15/11/2026 10:00", "pageCounter": 260},
+                {"collectedAt": "2026-12-02T10:00:00", "pageCounter": 400},
+            ]}), "utf-8")
+            summary = {"productionByPrinter": [
+                {"printer": "Sintética", "serial": "SYN-9", "pages": 10}]}
+            series = monthly_production_series(str(root), summary)
+            self.assertEqual(series["months"], ["2026-11", "2026-12"])
+            self.assertEqual(series["valuesBySerial"]["SYN-9"],
+                             {"2026-11": 160, "2026-12": 140})
+            self.assertFalse(series["partial"])
+
+    def test_mensal_mistura_data_com_e_sem_fuso(self):
+        # Diagnóstico real 2026-12-22: 8 impressoras, 26 arquivos,
+        # meses set-dez, tudo legível — e a home mostrava vazio+parcial.
+        # Causa: observação legada sem fuso (ISO naive/pt-BR) misturada
+        # com coleta atual com fuso derrubava a ordenação (TypeError
+        # naive x aware) e o payload devolvia meses vazios.
+        import json as _json
+        from printers44.app_services import monthly_production_series
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            printers, rows = [], []
+            for i in range(8):
+                serial = f"SYN-{i}"
+                readings = root / f"data/history/printers/{serial}/readings"
+                readings.mkdir(parents=True)
+                consumables = []
+                # 26 arquivos no total: 2 nas seis primeiras, 7 nas duas
+                # últimas (2*6 + 7*2 = 26), como no diagnóstico.
+                for j in range(2 if i < 6 else 7):
+                    obs = [
+                        {"collectedAt": "01/09/2026 10:00",
+                         "pageCounter": 1000 * (i + 1)},
+                        {"collectedAt": "2026-10-01T10:00:00",
+                         "pageCounter": 1000 * (i + 1) + 500},
+                        {"collectedAt": "2026-11-01T10:00:00-03:00",
+                         "pageCounter": 1000 * (i + 1) + 1100},
+                        {"collectedAt": "2026-12-01T10:00:00-03:00",
+                         "pageCounter": 1000 * (i + 1) + 1800},
+                    ]
+                    name = f"c{j}.json"
+                    (readings / name).write_text(
+                        _json.dumps({"observations": obs}), "utf-8")
+                    consumables.append(
+                        {"key": f"c{j}",
+                         "file": f"printers/{serial}/readings/{name}"})
+                printers.append({"serial": serial, "name": f"Setor {i}",
+                                 "consumables": consumables})
+                rows.append({"printer": f"Setor {i}", "serial": serial,
+                             "pages": 100 - i})
+            (root / "data/history/index.json").write_text(
+                _json.dumps({"printers": printers}), "utf-8")
+            series = monthly_production_series(
+                str(root), {"productionByPrinter": rows})
+            self.assertEqual(series["months"], ["2026-09", "2026-10",
+                                                "2026-11", "2026-12"])
+            self.assertFalse(series["partial"])
+            for i in range(8):
+                self.assertEqual(
+                    series["valuesBySerial"][f"SYN-{i}"],
+                    {"2026-10": 500, "2026-11": 600, "2026-12": 700})
+
+    def test_modal_chip_e_valor_sem_accent_nem_branco_fixo(self):
+        dash = (ROOT / "web/printer_dashboard.html").read_text("utf-8")
+        self.assertNotIn("background: white", dash)
+        theme = (ROOT / "web/app_theme.css").read_text("utf-8")
+        for sel in (".report-detail-value{", ".home-stat strong{",
+                    ".home-chart-label strong{"):
+            trecho = theme[theme.index(sel):theme.index("}", theme.index(sel))]
+            self.assertIn("color:var(--theme-text", trecho)
+            self.assertNotIn("--theme-accent", trecho)
+
+    def test_mensal_mesma_fonte_de_relatorios_legado(self):
+        # Relatórios lê todas as impressoras do índice; a home zerava
+        # quando o serial do resumo divergia do índice. Formato legado:
+        # arquivo com BOM, contador como texto, histórico desde setembro.
+        import json as _json
+        from printers44.app_services import monthly_production_series
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            readings = root / "data/history/printers/LEG-1/readings"
+            readings.mkdir(parents=True)
+            obs = [{"collectedAt": f"2026-{m:02d}-01T10:00:00",
+                    "pageCounter": str(1000 * m)} for m in (9, 10, 11, 12)]
+            (readings / "black.json").write_bytes(
+                b"\xef\xbb\xbf" + _json.dumps({"observations": obs}).encode())
+            (root / "data/history/index.json").write_text(_json.dumps(
+                {"printers": [{"serial": "LEG-1", "name": "Setor Sintético",
+                               "consumables": [{"key": "black", "file":
+                                   "printers/LEG-1/readings/black.json"}]}]}),
+                "utf-8")
+            summary = {"productionByPrinter": [
+                {"printer": "Setor Sintético", "serial": "OUTRO-9", "pages": 10}]}
+            series = monthly_production_series(str(root), summary)
+            self.assertEqual(series["months"],
+                             ["2026-09", "2026-10", "2026-11", "2026-12"])
+            self.assertEqual(series["valuesBySerial"]["OUTRO-9"],
+                             {"2026-10": 1000, "2026-11": 1000, "2026-12": 1000})
+            self.assertFalse(series["partial"])
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+class EcoFlorestaTests(unittest.TestCase):
+    def test_eco_floresta_sem_imagem_externa_e_noite(self):
+        html = (ROOT / "web" / "eco_dashboard.html").read_text(encoding="utf-8")
+        self.assertIn("eco-scene", html)
+        self.assertIn("--eco-night", html)
+        self.assertNotIn("http://", html.split("<script>")[0].replace("http://www.w3.org", ""))
+        self.assertNotIn("<img", html)
+        for element_id in ("ecoPages", "ecoTrees", "ecoWater", "ecoCo2",
+                           "ecoCost", "ecoPrinterRows", "ecoApply", "ecoClear"):
+            self.assertIn(f'id="{element_id}"', html)
+        from printers44.app_config import theme_stylesheet
+        self.assertIn("--eco-night:1", theme_stylesheet({"preset": "printers", "mode": "dark"}))
+        # Banner sem frasezinha e titulo Impacto Ambiental (Felipe, 2026-12-22).
+        self.assertNotIn("Impacto do papel", html)
+        self.assertIn('<h1 id="ecoMainTitle">Impacto Ambiental</h1>', html)
+        # Filtros abaixo da tabela, antes das premissas.
+        self.assertLess(html.index('section class="eco-table-card"'), html.index('section class="eco-filters"'))
+        self.assertLess(html.index('section class="eco-filters"'), html.index('section class="eco-method-card"'))
+        # Cena responsiva (Felipe, 2026-12-22): ceu separado das colinas,
+        # sol/lua sempre visiveis; card rotativo so rotulo+valor, maior.
+        self.assertIn('class="eco-sky"', html)
+        self.assertIn('preserveAspectRatio="xMidYMax slice"', html)
+        self.assertNotIn("ecoSpotlightNote", html)
+        self.assertNotIn("Todo o período;", html)
+        self.assertIn("min-width:min(340px,100%)", html)

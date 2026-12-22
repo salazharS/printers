@@ -192,6 +192,24 @@ class ContratosScriptsTests(unittest.TestCase):
         self.assertLess(self.update.index("Get-FileHash"),
                         self.update.index("Stop-ServiceAndWait $ServiceName $previousInfo"))
 
+    def test_exe_travado_aguarda_com_retry_sem_matar(self):
+        # Falha real 2026-12-22: servico parado mas exe ainda em uso;
+        # abertura exclusiva era tentativa unica e derrubava o update.
+        for script in (self.install, self.update):
+            self.assertIn("function Wait-ExeUnlocked", script)
+            self.assertIn("timeoutSeconds = 60", script)
+            self.assertIn("catch [System.IO.IOException]", script)
+            self.assertIn("Executavel continua travado", script)
+            self.assertIn("Segurando:", script)
+            self.assertNotIn("Stop-Process", script)
+            # Espera vem antes de copiar por cima do exe vivo e do rollback:
+            self.assertLess(script.index("Wait-ExeUnlocked $exe"),
+                            script.index("Copy-WithRetry $backupExe $exe"))
+        # Update: nenhuma abertura exclusiva fora do Wait-ExeUnlocked.
+        self.assertEqual(self.update.count("[System.IO.File]::Open"), 1)
+        self.assertLess(self.update.index("Wait-ExeUnlocked $exe"),
+                        self.update.index("Copy-WithRetry $stagedExe $exe"))
+
     def test_servico_parado_continua_parado(self):
         for script in (self.install, self.update):
             self.assertIn("serviceWasRunning", script)

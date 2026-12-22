@@ -1,11 +1,11 @@
 (() => {
   const $ = id => document.getElementById(id);
   const sections = [
-    {key:'home',title:'Página inicial e suprimentos',help:'Seletores para níveis, nomes e estado do monitor.',fields:[
+    {key:'home',icon:'fa-home',badge:'obrigatória',title:'Página inicial e suprimentos',help:'Seletores para níveis, nomes e estado do monitor.',fields:[
       ['home.tonerItems','Blocos de suprimentos','CSS aplicado a cada item de nível.'],['home.levelCandidates','Elementos do nível','CSS dos descendentes que podem guardar o nível bruto.'],['home.tonerImage','Imagem do suprimento','CSS da imagem dentro do bloco.'],['home.tonerName','Nome do suprimento','CSS do elemento com nome ou atributos alt/title.'],['home.tonerMonitorContainer','Área de estado','CSS do contêiner de estado operacional.'],['home.tonerMonitorStatus','Mensagem de estado','CSS do texto de status dentro ou fora do contêiner.'],['home.normalMonitorStatusPattern','Estados normais do monitor','Expressão regular que identifica status sem alerta.'],['home.levelAttribute','Atributo do nível','Atributo HTML com o valor numérico, por exemplo height.'],['home.levelStylePattern','Padrão do nível no estilo','Expressão regular; o primeiro grupo captura o número.'],['home.levelMaximum','Valor máximo','Valor bruto que representa 100%, por exemplo 57 pixels.','number'],['home.nameAttributes','Atributos do nome','Lista separada por vírgula, por exemplo alt, title.','list'],['home.fallbackName','Nome reserva','Usado quando a página não informa o nome do item.'],['home.monitorFallbackPath','Página alternativa do monitor','Caminho relativo opcional, por exemplo monitor.html.']]},
-    {key:'login',title:'Login do equipamento',help:'Seletores e atributos do formulário enviados para autenticar na impressora.',fields:[
+    {key:'login',icon:'fa-lock',badge:'opcional',title:'Login do equipamento',help:'Seletores e atributos do formulário enviados para autenticar na impressora.',fields:[
       ['login.passwordInput','Campo de senha','CSS para detectar autenticação e localizar o campo.'],['login.form','Formulário','CSS do formulário a ser enviado.'],['login.inputFields','Campos input','CSS dos campos input que devem ser enviados.'],['login.selectFields','Campos select','CSS das listas que devem ser enviadas.'],['login.selectOptions','Opções das listas','CSS das opções enviadas.'],['login.selectedOption','Opção selecionada','CSS para encontrar a opção marcada; vazio usa a primeira.'],['login.formActionAttribute','Atributo de destino','Atributo do formulário com a rota de envio.'],['login.formMethodAttribute','Atributo do método','Atributo do formulário com get ou post.']]},
-    {key:'maintenance',title:'Manutenção, contadores e vida útil',help:'Estrutura dos grupos, rótulos, valores e histórico de erros. Esses dados alimentam consumíveis e contadores.',fields:[
+    {key:'maintenance',icon:'fa-gear',badge:'opcional',title:'Manutenção, contadores e vida útil',help:'Estrutura dos grupos, rótulos, valores e histórico de erros. Esses dados alimentam consumíveis e contadores.',fields:[
       ['maintenance.path','Caminho de manutenção','Rota relativa fixa; vazio permite localizar por link.'],['maintenance.navigationLinks','Links de navegação','CSS dos links usados para encontrar manutenção.'],['maintenance.navigationKeywords','Palavras do link','Palavras separadas por vírgula usadas no texto e href.','list'],['maintenance.content','Raiz dos dados','CSS da área que contém manutenção e histórico.'],['maintenance.sectionGroups','Grupos de dados','CSS dos grupos que agrupam rótulos e valores.'],['maintenance.sectionTitle','Título da seção','Seletor CSS do título associado ao grupo.'],['maintenance.itemLabels','Rótulos dos campos','CSS de cada rótulo do dado.'],['maintenance.itemValues','Valores dos campos','CSS do valor associado ao rótulo.'],['maintenance.errorTable','Tabela de erros','CSS da tabela de eventos/erros.'],['maintenance.errorRows','Linhas da tabela','CSS das linhas do histórico.'],['maintenance.errorCells','Células da tabela','CSS das células e cabeçalhos.'],['maintenance.errorHeaderCells','Células de cabeçalho','CSS usado para reconhecer cabeçalhos.'],['maintenance.percentagePattern','Padrão percentual','Expressão regular; primeiro grupo captura o número.'],['maintenance.lifeRemainingPattern','Rótulo de vida restante','Expressão regular que identifica esse campo especial.'],['maintenance.consumablesSectionPattern','Título das seções de suprimentos','Expressão regular de vida útil dos consumíveis.'],['maintenance.counterSectionPattern','Título da seção do contador','Expressão regular para a seção que contém o contador total.'],['maintenance.counterLabelPattern','Rótulo do contador','Expressão regular do rótulo do contador de páginas.'],['maintenance.sectionFallbackTitle','Título reserva','Usado quando o grupo não tem título.'],['maintenance.emptyMaintenanceMessage','Mensagem sem dados','Texto mostrado quando a página não corresponde aos seletores.']]}
   ];
   let profiles = [], blankProfile = null, currentId = '', fields = [];
@@ -21,7 +21,7 @@
   }
   function drawFields(){
     const host=$('selectorSections');host.replaceChildren();
-    for(const section of sections){const card=document.createElement('section');card.className='selector-card';const title=document.createElement('h2');title.textContent=section.title;const help=document.createElement('p');help.textContent=section.help;card.append(title,help);for(const field of section.fields)card.append(makeInput(field));host.append(card)}
+    for(const section of sections){const card=document.createElement('section');card.className='selector-card';const title=document.createElement('h2');const icon=document.createElement('i');icon.className=`fas ${section.icon}`;icon.setAttribute('aria-hidden','true');const badge=document.createElement('span');badge.className='selector-badge';badge.textContent=section.badge;title.append(icon,document.createTextNode(section.title),badge);const help=document.createElement('p');help.className='selector-help';help.textContent=section.help;const grid=document.createElement('div');grid.className='selector-fields';for(const field of section.fields)grid.append(makeInput(field));card.append(title,help,grid);host.append(card)}
     fields=[...host.querySelectorAll('[data-path]')];
   }
   function setForm(profile){
@@ -63,6 +63,29 @@
       const profile=currentProfile(),next=profiles.filter(item=>item.id!==currentId);
       if(next.some(item=>item.id===profile.id||item.name.toLocaleLowerCase('pt-BR')===profile.name.toLocaleLowerCase('pt-BR')))throw Error('Esse identificador ou nome já está em uso.');
       next.push(profile);const response=await (window.PrintersShell?.fetch||fetch)('/api/settings/printer-profiles',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({schemaVersion:1,manufacturers:next})});const result=await response.json();if(!response.ok)throw Error(result.error||'Não foi possível salvar os perfis.');profiles=result.manufacturers;renderProfiles(profile.id);message('Perfis salvos. O perfil já está disponível no cadastro de impressoras.','success');
+    }catch(error){message(error.message,'error')}
+  });
+
+  async function downloadCsv(url,fallbackName){
+    try{const response=await (window.PrintersShell?.fetch||fetch)(url,{cache:'no-store'});if(!response.ok){const data=await response.json().catch(()=>({}));throw Error(data.error||'Não foi possível exportar o CSV.')}
+      const blob=await response.blob(),link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download=fallbackName;link.click();URL.revokeObjectURL(link.href);message('CSV exportado.','success')}
+    catch(error){message(error.message,'error')}
+  }
+  $('downloadTemplate').addEventListener('click',()=>downloadCsv('/api/settings/printer-profiles/template.csv','printers-perfil-template.csv'));
+  $('exportProfile').addEventListener('click',()=>{if(!currentId){message('Salve o perfil antes de exportar.','error');return}downloadCsv(`/api/settings/printer-profiles/export.csv?id=${encodeURIComponent(currentId)}`,`printers-perfil-${currentId}.csv`)});
+  $('importProfile').addEventListener('click',()=>$('importFile').click());
+  $('importFile').addEventListener('change',async event=>{
+    const file=event.target.files[0];event.target.value='';if(!file)return;
+    try{const csv=await file.text();
+      const send=async overwrite=>{const response=await (window.PrintersShell?.fetch||fetch)('/api/settings/printer-profiles/import-csv',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({csv,overwrite})});return {response,result:await response.json()}};
+      let {response,result}=await send(false);
+      if(!response.ok&&/já existente/.test(result.error||'')){
+        if(!confirm(`${result.error}\n\nSobrescrever o(s) perfil(is) existente(s)?`))return;
+        ({response,result}=await send(true));
+      }
+      if(!response.ok)throw Error(result.error||'Não foi possível importar o CSV.');
+      profiles=result.manufacturers;renderProfiles(result.imported?.[0]||'');
+      message(`CSV importado: ${(result.imported||[]).join(', ')}${result.overwritten?.length?` (sobrescreveu ${result.overwritten.join(', ')})`:''}.`,'success');
     }catch(error){message(error.message,'error')}
   });
   drawFields();load();

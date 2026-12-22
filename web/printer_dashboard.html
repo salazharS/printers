@@ -133,7 +133,6 @@
                 <table class="printers-table" id="printersTable" style="display: none;">
                     <thead>
                         <tr>
-                            <th><input type="checkbox" id="selectAll" aria-label="Selecionar todas as impressoras desta página"></th>
                             <th>Nome da Impressora</th>
                             <th>Patrimônio</th>
                             <th>Número de série</th>
@@ -594,7 +593,7 @@
                                     <div style="margin-top: 0.5rem;">
                                         <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
                                             ${getConsumables(printer).map(consumable => `
-                                                <span style="background: white; padding: 0.25rem 0.5rem; border-radius: 4px; font-size: 0.8rem; border: 1px solid var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,#dfe7ef)))))));">
+                                                <span style="background: var(--theme-surface,#ffffff); color: var(--theme-text,#24364b); padding: 0.25rem 0.5rem; border-radius: 4px; font-size: 0.8rem; border: 1px solid var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,#dfe7ef)))))));">
                                                     <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: ${consumable.color}; margin-right: 0.25rem;"></span>
                                                     ${escapeHtml(consumable.name)}: ${escapeHtml(consumable.percentage)}
                                                 </span>
@@ -923,7 +922,7 @@
             if (pageData.length === 0) {
                 const row = document.createElement('tr');
                 const cell = document.createElement('td');
-                cell.colSpan = 10;
+                cell.colSpan = 9;
                 cell.className = 'loading';
                 cell.textContent = 'Nenhuma impressora encontrada com os filtros aplicados.';
                 row.appendChild(cell);
@@ -938,7 +937,6 @@
                 const row = document.createElement('tr');
                 const safeId = Number(printer.id);
                 row.innerHTML = `
-                    <td><input type="checkbox" value="${safeId}"></td>
                     <td><div class="printer-name">${escapeHtml(printer.name)}</div><div class="printer-ip">${escapeHtml(printer.ip)}</div></td>
                     <td>${escapeHtml(printer.assetTag || '')}</td>
                     <td>${escapeHtml(printer.serial || '')}</td>
@@ -948,7 +946,6 @@
                     <td class="printer-pool-cell">${escapeHtml(printer.printerPoolName || 'Sem pool')}</td>
                     <td class="consumables-cell">${compactConsumablesHtml(printer)}</td>
                     <td><div class="action-buttons"></div></td>`;
-                row.querySelector('input[type="checkbox"]').setAttribute('aria-label', `Selecionar impressora ${printer.name || printer.serial || safeId}`);
                 const actionCell = row.lastElementChild.firstElementChild;
                 const detailButton = document.createElement('button');
                 detailButton.className = 'btn-icon printer-details-toggle';
@@ -985,7 +982,7 @@
                     expansionRow.className = 'printer-expansion-row';
                     expansionRow.dataset.printerId = String(printer.id);
                     const cell = document.createElement('td');
-                    cell.colSpan = 10;
+                    cell.colSpan = 9;
                     cell.appendChild(buildPrinterExpansion(printer));
                     expansionRow.appendChild(cell);
                     tbody.appendChild(expansionRow);
@@ -1008,9 +1005,6 @@
             rowsPerPage = parseInt(this.value, 10);
             currentPage = 1;
             renderTable();
-        });
-        document.getElementById('selectAll').addEventListener('change', function() {
-            document.querySelectorAll('#printersTableBody input[type="checkbox"]').forEach(cb => cb.checked = this.checked);
         });
 
         function applyFilters() {

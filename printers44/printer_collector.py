@@ -12,6 +12,7 @@ import getpass
 import threading
 from urllib.parse import urljoin
 from .ping_checker import monitor_status_is_alert
+from .printer_profiles import select_all as profile_select_all, select_one as profile_select_one
 from .consumable_history import record_collection
 from .printer_connection import printer_base_url, resolve_auth_scheme, resolve_tls_verify
 from .collection_pipeline import (
@@ -221,10 +222,10 @@ def _is_login_page(soup, profile):
     if not section_enabled(profile.get("selectors") or {}, "login"):
         return False
     selectors = profile["selectors"]["login"]
-    password_input = soup.select_one(selectors["passwordInput"])
+    password_input = profile_select_one(soup, selectors["passwordInput"])
     if password_input is None:
         return False
-    return any(password_input in form.descendants for form in soup.select(selectors["form"]))
+    return any(password_input in form.descendants for form in profile_select_all(soup, selectors["form"]))
 
 
 _cached_printer_password = None
@@ -251,16 +252,16 @@ def _login(session, page_url, soup, auth_config, profile, settings=None, deadlin
         raise ValueError("Senha da impressora ausente. Configure config/printer_credentials.txt ou a variável de ambiente.")
 
     selectors = profile["selectors"]["login"]
-    password_input = soup.select_one(selectors["passwordInput"])
-    forms = soup.select(selectors["form"])
+    password_input = profile_select_one(soup, selectors["passwordInput"])
+    forms = profile_select_all(soup, selectors["form"])
     form = next((candidate for candidate in forms if password_input and password_input in candidate.descendants), None)
     form = form or (forms[0] if forms else None)
     if form is None:
         raise ValueError("A impressora pediu login, mas o formulário não foi reconhecido.")
 
     payload = {}
-    password_input = form.select_one(selectors["passwordInput"])
-    for field in form.select(selectors["inputFields"]):
+    password_input = profile_select_one(form, selectors["passwordInput"])
+    for field in profile_select_all(form, selectors["inputFields"]):
         name = field.get("name")
         if not name:
             continue
@@ -273,10 +274,10 @@ def _login(session, page_url, soup, auth_config, profile, settings=None, deadlin
             payload[name] = username
         elif kind in ("submit", "button") and field.has_attr("value"):
             payload[name] = field["value"]
-    for field in form.select(selectors["selectFields"]):
+    for field in profile_select_all(form, selectors["selectFields"]):
         name = field.get("name")
-        option = field.select_one(selectors["selectedOption"]) if selectors.get("selectedOption") else None
-        option = option or field.select_one(selectors["selectOptions"])
+        option = profile_select_one(field, selectors["selectedOption"]) if selectors.get("selectedOption") else None
+        option = option or profile_select_one(field, selectors["selectOptions"])
         if name and option:
             payload[name] = option.get("value", option.get_text(strip=True))
 
@@ -315,7 +316,7 @@ def _maintenance_url(base_url, soup, printer, profile):
     if path:
         return urljoin(base_url.rstrip("/") + "/", path)
     maintenance_selectors = profile["selectors"]["maintenance"]
-    for link in soup.select(maintenance_selectors["navigationLinks"]):
+    for link in profile_select_all(soup, maintenance_selectors["navigationLinks"]):
         if not link.get("href"):
             continue
         label = " ".join((link.get_text(" ", strip=True), link.get("href", ""))).lower()

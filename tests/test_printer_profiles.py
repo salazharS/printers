@@ -6,7 +6,7 @@ import unittest
 
 from bs4 import BeautifulSoup
 
-from printers44.printer_profiles import SELECTOR_FIELDS, extract_profile, load_profiles, validate_profiles
+from printers44.printer_profiles import SELECTOR_FIELDS, extract_profile, import_profiles_csv, load_profiles, parse_profiles_csv, profile_csv_template, profile_to_csv, select_all, select_one, split_selectors, validate_profiles
 from printers44.seeds import initial_profile_seed as default_brother_profile
 from printers44.printer_info_collector import extract_printer_info
 from printers44.consumables_collector import extract_consumables
@@ -65,6 +65,73 @@ class PrinterProfileTests(unittest.TestCase):
         profile = default_brother_profile()
         with self.assertRaises(ValueError):
             validate_profiles({"schemaVersion": 1, "manufacturers": [profile, profile.copy()]})
+
+    def test_seletores_multiplos_fallback_por_ponto_e_virgula(self):
+        soup = BeautifulSoup('<div class="novo" title="a;b">x</div><span class="outro">y</span>', "html.parser")
+        # Primeiro falha, segundo casa.
+        self.assertEqual("x", select_one(soup, ".inexistente; .novo").get_text())
+        self.assertEqual(1, len(select_all(soup, ".inexistente; .outro")))
+        # Ambos falham = ausência, nunca zero/inventado.
+        self.assertIsNone(select_one(soup, ".a; .b"))
+        self.assertEqual([], select_all(soup, ".a; .b"))
+        # ';' dentro de atributo entre aspas não separa.
+        self.assertEqual(['[title="a;b"]'], split_selectors('[title="a;b"]'))
+        self.assertEqual("x", select_one(soup, '[title="a;b"]; .outro').get_text())
+        # Extração real: perfil com alternativa no campo principal.
+        import copy
+        profile = copy.deepcopy(self.profile)
+        profile["selectors"]["home"]["tonerItems"] = ".nao-existe; " + profile["selectors"]["home"]["tonerItems"]
+        html = (self.fixtures / "brother_home.html").read_text(encoding="utf-8")
+        self.assertEqual(49, extract_profile(profile, BeautifulSoup(html, "html.parser"))["toners"][0]["level"])
+        # Validação: parte inválida e parte vazia rejeitam; antigo intacto valida.
+        validate_profiles({"schemaVersion": 1, "manufacturers": [copy.deepcopy(self.profile)]})
+        for bad in (".ok; [broken", ".ok;; .outro", "; .ok"):
+            payload = {"schemaVersion": 1, "manufacturers": [copy.deepcopy(self.profile)]}
+            payload["manufacturers"][0]["selectors"]["home"]["tonerItems"] = bad
+            with self.assertRaises(ValueError, msg=bad):
+                validate_profiles(payload)
+
+    def test_csv_template_import_export_roundtrip_e_conflito(self):
+        import copy
+        # Template pensado para agents: instruções, header e exemplos;
+        # importado como está, valida (login/manutenção ausentes).
+        template = profile_csv_template()
+        self.assertIn("# Printers - CSV de perfil", template)
+        self.assertIn("profile_id,section,field,value,required,type,description,example", template)
+        parsed = parse_profiles_csv(template)
+        self.assertEqual("exemplo-fabricante", parsed[0]["id"])
+        self.assertEqual({"enabled": False}, parsed[0]["selectors"]["login"])
+        # Roundtrip export -> import preserva o perfil.
+        original = copy.deepcopy(self.profile)
+        esperado = copy.deepcopy(original)
+        validate_profiles({"schemaVersion": 1, "manufacturers": [esperado]})
+        # Opcional vazio vira ausente no CSV (path "" == sem path).
+        if not esperado["selectors"]["maintenance"].get("path"):
+            esperado["selectors"]["maintenance"].pop("path", None)
+        self.assertEqual(esperado, parse_profiles_csv(profile_to_csv(original))[0])
+        with tempfile.TemporaryDirectory() as root:
+            config = Path(root) / "config"; config.mkdir()
+            (config / "printer_selectors.json").write_text(
+                json.dumps({"schemaVersion": 1, "manufacturers": [original]}), encoding="utf-8")
+            # Conflito sem overwrite: erro e nada salvo.
+            with self.assertRaisesRegex(ValueError, "já existente"):
+                import_profiles_csv(profile_to_csv(original), root)
+            # Com overwrite explícito: substitui.
+            result = import_profiles_csv(profile_to_csv(original), root, overwrite=True)
+            self.assertEqual([original["id"]], result["overwritten"])
+            # Perfil novo entra sem tocar o existente.
+            novo = parse_profiles_csv(template)[0]
+            result = import_profiles_csv(profile_to_csv(novo), root)
+            self.assertEqual(2, len(result["manufacturers"]))
+        # Erro claro por linha/campo: desconhecido, duplicado, tipo inválido.
+        for bad, trecho in (
+            (template + "exemplo-fabricante,home,campoInventado,x,,,\n", "campo desconhecido"),
+            (template + "exemplo-fabricante,home,tonerItems,.x,,,\n", "duplicado"),
+            (template.replace(",100,", ",abc,"), "numérico inválido"),
+            ("profile_id,section\n", "coluna obrigatória"),
+        ):
+            with self.assertRaisesRegex(ValueError, trecho):
+                parse_profiles_csv(bad)
 
 
 if __name__ == "__main__":

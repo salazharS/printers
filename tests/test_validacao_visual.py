@@ -8,6 +8,7 @@ Nome curto/fabricante vêm do cadastro, mesmo com índice antigo sem eles.
 
 import json
 import tempfile
+from datetime import datetime, timedelta, timezone
 import unittest
 from pathlib import Path
 
@@ -53,7 +54,10 @@ class EstadoConsistenteEntreTelasTests(unittest.TestCase):
             "monitorAlert": False, "errorMessage": None, "errorKind": None,
             "pageCounter": 21000,
             "toners": [{"name": "Toner Preto", "level": 80}],
-            "lastUpdate": "2026-12-20T10:00:00-03:00"})
+            # Recente de propósito: snapshot velho vira alerta por idade,
+            # e este teste é sobre "Ready" não ser alerta.
+            "lastUpdate": (datetime.now(timezone.utc)
+                           - timedelta(hours=1)).isoformat()})
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -143,11 +147,14 @@ class AjustesVisuaisTests(unittest.TestCase):
         for color in ("#1767a8", "#5b6b7c"):  # status é imutável (#16845b/#f39c12/#c43d3d), fora do mínimo
             self.assertGreaterEqual(ratio(color), 4.5, color)
 
-    def test_dark_mode_e_configuracoes_fixo(self):
+    def test_dark_mode_e_configuracoes_cor_de_texto(self):
         from printers44.app_config import theme_stylesheet, THEME_DEFAULT
         css = theme_stylesheet(THEME_DEFAULT)
         self.assertIn("prefers-color-scheme: dark", css)
-        self.assertIn(".settings-category strong{color:#1767a8!important}", css)
+        self.assertIn(".settings-category strong{color:var(--theme-text)!important}", css)
+        self.assertIn(":is(.settings-category-icon,.settings-card-icon){background:color-mix(in srgb,var(--theme-text) 8%,var(--theme-surface))!important;color:var(--theme-text)!important}", css)
+        self.assertNotIn(".settings-category strong{color:#1767a8!important}", css)
+        self.assertNotIn(".settings-category strong{color:#8fc3e8!important}", css)
         custom = theme_stylesheet({"preset": "custom", "mode": "dark", "colors": {
             "brand": "#111111", "sidebar": "#222222", "accent": "#8fc3e8",
             "background": "#0f1720", "surface": "#16222e", "text": "#e6eef6",

@@ -113,23 +113,14 @@ def contrast_ratio(foreground, background):
     return (lighter + 0.05) / (darker + 0.05)
 
 
-def _lighten(hex_color, amount=0.45):
-    channels = [int(hex_color[i:i + 2], 16) for i in (1, 3, 5)]
-    mixed = [round(c + (255 - c) * amount) for c in channels]
-    return "#" + "".join(f"{c:02x}" for c in mixed)
-
 
 def dark_palette(colors):
     """Paleta efetiva do modo escuro a partir das cores escolhidas."""
     palette = dict(colors)
     palette.update(THEME_DARK_TOKENS)
-    accent = colors["accent"]
-    for amount in (0.45, 0.6, 0.75):
-        candidate = _lighten(accent, amount)
-        if contrast_ratio(candidate, palette["surface"]) >= THEME_MIN_CONTRAST:
-            accent = candidate
-            break
-    palette["accent"] = accent
+    # Sem ajuste de tom: accent (e demais cores escolhidas) valem
+    # exatamente como o usuário escolheu, mesmo com baixa visibilidade
+    # (decisão do Felipe, 2026-12-22).
     return palette
 
 
@@ -245,7 +236,12 @@ def theme_stylesheet(theme):
     palette = validated["colors"]
     mode = validated["mode"]
     variables = ":root{" + ";".join(f"--theme-{key}:{palette[key]}" for key in THEME_COLOR_KEYS) + "}"
-    css = variables + """
+    # Status (ajuste fino 2026-12-22): claro = pares EXATOS do original
+    # (#d5f4e6/#27ae60, #fff3cd/#f39c12, #f8d7da/#e74c3c), sem tint
+    # derivado; escuro sobrescreve para o sólido imutável abaixo.
+    status_vars = """:root{--status-success-bg:#d5f4e6;--status-success-fg:#27ae60;--status-warning-bg:#fff3cd;--status-warning-fg:#f39c12;--status-danger-bg:#f8d7da;--status-danger-fg:#e74c3c;--kpi-blue-bg:#d8edfa;--kpi-blue-fg:#1688c5;--kpi-purple-bg:#eee4f8;--kpi-purple-fg:#8055b8}
+"""
+    css = variables + status_vars + """
 body.auth-page{background:var(--theme-background)!important;color:var(--theme-text)!important}
 body.auth-page .auth-header,body.auth-page .auth-card-head{background:var(--theme-brand)!important;color:#fff!important}
 body.auth-page .auth-card{background:var(--theme-surface)!important;border-color:var(--theme-border)!important}
@@ -268,36 +264,33 @@ body:not(.auth-page) :is(.breadcrumb,.page-heading p,.section-description,.stat-
 body:not(.auth-page) a:not(.logo):not(.auth-brand):not(.sidebar-link):not(.header-nav a){color:var(--theme-accent)}
 body:not(.auth-page) :is(.btn-primary,.button-primary,#openAddPrinter,#openAddConsumable,#openManualExchange){background:var(--theme-accent)!important;border-color:var(--theme-accent)!important;color:#fff!important}
 body:not(.auth-page) :is(.btn-primary,.button-primary,#openAddPrinter,#openAddConsumable,#openManualExchange):hover{filter:brightness(.92)}
-body:not(.auth-page) :is(.settings-category-icon,.settings-card-icon){background:color-mix(in srgb,#1767a8 12%,var(--theme-surface))!important;color:#1767a8!important}
-body:not(.auth-page) .settings-category strong{color:#1767a8!important}
+body:not(.auth-page) :is(.settings-category-icon,.settings-card-icon){background:color-mix(in srgb,var(--theme-text) 8%,var(--theme-surface))!important;color:var(--theme-text)!important}
+body:not(.auth-page) .settings-category strong{color:var(--theme-text)!important}
 body:not(.auth-page) :is(input,select,textarea,button,.btn):focus-visible{outline-color:var(--theme-accent)!important}
 body:not(.auth-page) :is(input,select,textarea):focus{border-color:var(--theme-accent)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--theme-accent) 18%,transparent)!important}
 body.has-sidebar .sidebar-link[aria-current=page]{box-shadow:inset 2px 0 var(--theme-accent)!important}
 body:not(.auth-page) :is(.settings-category,.settings-card,.app-card,.stat-card,.filter-card,.chart-card,.data-card,.filters-section,.data-table th,.data-table td){border-color:var(--theme-border)}
-body.printer-dashboard .status-online{background:var(--theme-success)!important;color:#fff!important}
-body.printer-dashboard .status-alerta{background:var(--theme-warning)!important;color:#111!important}
-body.printer-dashboard :is(.status-error,.status-critical){background:var(--theme-danger)!important;color:#fff!important}
-body:not(.auth-page) .home-dashboard :is(.home-panel-count.critical,.home-row-icon.critical){background:var(--theme-danger)!important;color:#fff!important}
-body:not(.auth-page) .home-dashboard :is(.home-panel-count.alert,.home-row-icon.alert){background:var(--theme-warning)!important;color:#111!important}
-body:not(.auth-page) :is(.table-container,.table-section,.table-header,.printers-table,.toner-all-table,.toner-purchase-table,.eco-table-card,.eco-table-scroll,.eco-spotlight,.toast,.modal-content,.columns-dialog){background-color:var(--theme-surface)!important;color:var(--theme-text)!important;border-color:var(--theme-border)!important}
+body.printer-dashboard .status-online{background:var(--status-success-bg)!important;color:var(--status-success-fg)!important}
+body.printer-dashboard .status-alerta{background:var(--status-warning-bg)!important;color:var(--status-warning-fg)!important}
+body.printer-dashboard :is(.status-error,.status-critical){background:var(--status-danger-bg)!important;color:var(--status-danger-fg)!important}
+body:not(.auth-page) .home-dashboard :is(.home-panel-count.critical,.home-row-icon.critical){background:var(--status-danger-bg)!important;color:var(--status-danger-fg)!important}
+body:not(.auth-page) .home-dashboard :is(.home-panel-count.alert,.home-row-icon.alert){background:var(--status-warning-bg)!important;color:var(--status-warning-fg)!important}
+body:not(.auth-page) :is(.table-container,.table-section,.table-header,.printers-table,.toner-all-table,.toner-purchase-table,.eco-table-card,.eco-table-scroll,.toast,.modal-content,.columns-dialog){background-color:var(--theme-surface)!important;color:var(--theme-text)!important;border-color:var(--theme-border)!important}
 body:not(.auth-page) :is(table,.data-table,.printers-table,.toner-all-table,.eco-printer-table){background-color:var(--theme-surface)!important;color:var(--theme-text)!important}
 body:not(.auth-page) :is(thead th,.data-table th){background-color:color-mix(in srgb,var(--theme-text) 8%,var(--theme-surface))!important;color:var(--theme-text)!important;border-color:var(--theme-border)!important}
 body:not(.auth-page) :is(tbody td,.data-table td){background-color:var(--theme-surface)!important;color:var(--theme-text)!important;border-color:var(--theme-border)!important}
 body:not(.auth-page) tbody tr:hover td{background-color:color-mix(in srgb,var(--theme-accent) 8%,var(--theme-surface))!important}
-body:not(.auth-page) :is(.toast-title,.toast-message,.toast-text,.table-title,.eco-spotlight-label,.eco-spotlight-note){color:var(--theme-text)!important}
+body:not(.auth-page) :is(.toast-title,.toast-message,.toast-text,.table-title){color:var(--theme-text)!important}
 body:not(.auth-page) :is(.pagination button,.pagination-controls button,.action-buttons button,.table-actions button,.row-actions button,.icon-btn,.btn-icon){background-color:var(--theme-surface)!important;color:var(--theme-text)!important;border-color:var(--theme-border)!important}
-body:not(.auth-page) .eco-spotlight{background:linear-gradient(145deg,color-mix(in srgb,var(--theme-success) 14%,var(--theme-surface)),var(--theme-surface))!important}
 body:not(.auth-page) .made-by,body:not(.auth-page) footer .made-by p{color:color-mix(in srgb,var(--theme-text) 16%,var(--theme-background))!important}
 """
     dark = dark_palette(palette)
     dark_vars = ":root{" + ";".join(
         f"--theme-{key}:{dark[key]}" for key in THEME_COLOR_KEYS if key in dark) + "}"
     dark_css = dark_vars + """
-body:not(.auth-page) :is(.settings-category-icon,.settings-card-icon){background:color-mix(in srgb,#8fc3e8 14%,var(--theme-surface))!important;color:#8fc3e8!important}
-body:not(.auth-page) .settings-category strong{color:#8fc3e8!important}
+:root{--status-success-bg:var(--theme-success);--status-success-fg:#fff;--status-warning-bg:var(--theme-warning);--status-warning-fg:#111;--status-danger-bg:var(--theme-danger);--status-danger-fg:#fff;--kpi-blue-bg:#1767a8;--kpi-blue-fg:#fff;--kpi-purple-bg:#8055b8;--kpi-purple-fg:#fff}
 body:not(.auth-page) :is(.btn-primary,.button-primary,#openAddPrinter,#openAddConsumable,#openManualExchange),body.auth-page :is(.auth-submit,.btn-primary){color:#0f1720!important}
-body:not(.auth-page) .eco-main-panel::before{display:none!important}
-body:not(.auth-page) :is(.eco-main-panel,.eco-spotlight){background-image:none!important;box-shadow:none!important}
+:root{--eco-night:1}
 body:not(.auth-page) .home-badge{background:color-mix(in srgb,var(--theme-accent) 18%,var(--theme-surface))!important;border-color:var(--theme-border)!important}
 """
     if mode == "dark":

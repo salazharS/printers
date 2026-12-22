@@ -38,6 +38,40 @@ function Copy-WithRetry($from, $to, [int]$tries = 30) {
         }
     }
 }
+function Wait-ExeUnlocked([string]$path, [int]$timeoutSeconds = 60) {
+    # SCM Stopped e PID do servico fora nao garantem imagem liberada:
+    # processo filho (PyInstaller), antivirus ou indexador podem segurar
+    # o exe por segundos. Retry com backoff na abertura exclusiva;
+    # nunca matar quem segura -- se estourar, nomear os processos.
+    if (-not (Test-Path -LiteralPath $path)) { return }
+    $deadline = (Get-Date).AddSeconds($timeoutSeconds)
+    $delayMs = 500
+    $warned = $false
+    while ($true) {
+        try {
+            $check = [System.IO.File]::Open($path, [System.IO.FileMode]::Open,
+                [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+            $check.Dispose()
+            return
+        }
+        catch [System.IO.IOException] {
+            if ((Get-Date) -ge $deadline) {
+                $holders = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+                    Where-Object { $_.ExecutablePath -and $_.ExecutablePath -ieq $path } |
+                    ForEach-Object { "$($_.Name) (PID $($_.ProcessId))" })
+                $who = if ($holders.Count -gt 0) { $holders -join ', ' }
+                       else { 'nenhum processo com esse caminho (antivirus/indexador?)' }
+                throw "Executavel continua travado apos ${timeoutSeconds}s: $path. Segurando: $who. Feche esse processo (ou aguarde o antivirus) e rode a atualizacao de novo; nada foi trocado."
+            }
+            if (-not $warned) {
+                Write-Host "Aguardando o executavel ser liberado: $path"
+                $warned = $true
+            }
+            Start-Sleep -Milliseconds $delayMs
+            if ($delayMs -lt 5000) { $delayMs = [Math]::Min(5000, $delayMs * 2) }
+        }
+    }
+}
 function Get-ServiceInfo([string]$name) {
     $escaped = $name.Replace("'", "''")
     $cim = Get-CimInstance Win32_Service -Filter "Name='$escaped'" -ErrorAction SilentlyContinue
@@ -69,9 +103,11 @@ function Sync-CodeDirectory([string]$sourceDir, [string]$destinationDir) {
 }
 function Stop-ServiceAndWait([string]$name, [int]$processId) {
     $service = Get-Service -Name $name -ErrorAction SilentlyContinue
-    if (-not $service -or $service.Status -eq 'Stopped') { return }
-    Stop-Service -Name $name -Force
-    (Get-Service -Name $name).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(90))
+    if (-not $service) { return }
+    if ($service.Status -ne 'Stopped') {
+        Stop-Service -Name $name -Force
+        (Get-Service -Name $name).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(90))
+    }
     # O SCM pode dizer Stopped um instante antes de o processo liberar
     # a imagem do exe; aguardar o PID exato sair antes de copiar.
     if ($processId -gt 0) {
@@ -149,11 +185,7 @@ try {
         Stop-ServiceAndWait $ServiceName $previousInfo.ProcessId
         $weStopped = $true
     }
-    if (Test-Path -LiteralPath $exe) {
-        $fileCheck = [System.IO.File]::Open($exe, [System.IO.FileMode]::Open,
-            [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
-        $fileCheck.Dispose()
-    }
+    Wait-ExeUnlocked $exe
     Copy-WithRetry $stagedExe $exe
     $replaced = $true
 
@@ -189,7 +221,7 @@ catch {
             $currentPid = if ($currentInfo) { $currentInfo.ProcessId } else { 0 }
             Stop-ServiceAndWait $ServiceName $currentPid
             $backupExe = Join-Path $backupDir 'printers44.exe'
-            if (Test-Path -LiteralPath $backupExe) { Copy-WithRetry $backupExe $exe }
+            if (Test-Path -LiteralPath $backupExe) { Wait-ExeUnlocked $exe; Copy-WithRetry $backupExe $exe }
             elseif (-not $exeExisted -and (Test-Path -LiteralPath $exe)) {
                 Remove-Item -LiteralPath $exe -Force
             }

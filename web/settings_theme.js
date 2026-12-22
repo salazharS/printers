@@ -44,19 +44,10 @@
       .map(c => c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
     return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
   }
-  function lighten(hex, amount) {
-    const channels = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
-    return '#' + channels.map(c => Math.round(c + (255 - c) * amount).toString(16).padStart(2, '0')).join('');
-  }
   function darkPalette(colors) {
     const palette = {...colors, background: '#0f1720', surface: '#16222e', text: '#e6eef6',
       muted: '#a8bdd1', border: '#2b3d4f'};
-    for (const amount of [0.45, 0.6, 0.75]) {
-      const candidate = lighten(colors.accent, amount);
-      const [l, d] = [luminance(candidate), luminance(palette.surface)].sort((a, b) => b - a);
-      palette.accent = candidate;
-      if ((l + 0.05) / (d + 0.05) >= 4.5) break;
-    }
+    // Sem ajuste de tom: a cor vale como foi escolhida.
     return palette;
   }
   function contrastErrors(colors) {
@@ -83,7 +74,7 @@
     const errors = contrastErrors(currentColors());
     contrastWarning.hidden = errors.length === 0;
     contrastWarning.textContent = errors.length
-      ? `Aviso: com essas cores parte do texto pode ficar difícil de ler. ${errors.join(' ')} Você pode salvar assim mesmo, se quiser.`
+      ? 'Talvez você não consiga ler os textos dependendo da cor do fundo.'
       : '';
     $('saveTheme').disabled = false;
     return errors;
@@ -109,8 +100,19 @@
   function currentColors() {
     return Object.fromEntries(colorInputs.map(input => [input.dataset.color, input.value.toLowerCase()]));
   }
+  function effectiveDark() {
+    const mode = selectedMode();
+    return mode === 'dark' || (mode === 'system'
+      && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  }
   function paintPreview(colors = currentColors()) {
-    for (const [key, value] of Object.entries(colors)) preview.style.setProperty(`--preview-${key}`, value);
+    // A prévia reflete o modo EFETIVO em edição (claro/escuro/sistema),
+    // não as cores claras cruas: em Escuro o painel de exemplo escurece.
+    const dark = effectiveDark();
+    const palette = dark ? darkPalette(colors) : colors;
+    for (const [key, value] of Object.entries(palette)) preview.style.setProperty(`--preview-${key}`, value);
+    preview.style.setProperty('--preview-button-text', dark ? '#0f1720' : '#ffffff');
+    preview.dataset.mode = dark ? 'dark' : 'light';
   }
   function applyThemeColors(theme) {
     // Aplica a paleta EFETIVA (claro/escuro conforme o modo), nunca as cores
@@ -128,6 +130,7 @@
   let appliedTheme = null;
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
     if (appliedTheme?.mode === 'system') applyThemeColors(appliedTheme);
+    if (selectedMode() === 'system') paintPreview();
   });
   function refreshThemeStylesheet() {
     let stylesheet = document.querySelector('link[data-printers-theme]');
@@ -194,6 +197,7 @@
     }
   }
   modeInputs.forEach(input => input.addEventListener('change', () => {
+    paintPreview();
     refreshContrast();
     setFeedback({light: 'Modo Claro selecionado. Salve para aplicar.',
       dark: 'Modo Escuro selecionado. Salve para aplicar.',

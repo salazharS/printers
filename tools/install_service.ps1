@@ -58,6 +58,40 @@ function Copy-WithRetry($from, $to, [int]$tries = 30) {
         }
     }
 }
+function Wait-ExeUnlocked([string]$path, [int]$timeoutSeconds = 60) {
+    # SCM Stopped e PID do servico fora nao garantem imagem liberada:
+    # processo filho (PyInstaller), antivirus ou indexador podem segurar
+    # o exe por segundos. Retry com backoff na abertura exclusiva;
+    # nunca matar quem segura -- se estourar, nomear os processos.
+    if (-not (Test-Path -LiteralPath $path)) { return }
+    $deadline = (Get-Date).AddSeconds($timeoutSeconds)
+    $delayMs = 500
+    $warned = $false
+    while ($true) {
+        try {
+            $check = [System.IO.File]::Open($path, [System.IO.FileMode]::Open,
+                [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+            $check.Dispose()
+            return
+        }
+        catch [System.IO.IOException] {
+            if ((Get-Date) -ge $deadline) {
+                $holders = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue |
+                    Where-Object { $_.ExecutablePath -and $_.ExecutablePath -ieq $path } |
+                    ForEach-Object { "$($_.Name) (PID $($_.ProcessId))" })
+                $who = if ($holders.Count -gt 0) { $holders -join ', ' }
+                       else { 'nenhum processo com esse caminho (antivirus/indexador?)' }
+                throw "Executavel continua travado apos ${timeoutSeconds}s: $path. Segurando: $who. Feche esse processo (ou aguarde o antivirus) e rode a atualizacao de novo; nada foi trocado."
+            }
+            if (-not $warned) {
+                Write-Host "Aguardando o executavel ser liberado: $path"
+                $warned = $true
+            }
+            Start-Sleep -Milliseconds $delayMs
+            if ($delayMs -lt 5000) { $delayMs = [Math]::Min(5000, $delayMs * 2) }
+        }
+    }
+}
 function Test-DirectoryNonEmpty([string]$path) {
     if (-not (Test-Path -LiteralPath $path -PathType Container)) { return $false }
     return $null -ne (Get-ChildItem -LiteralPath $path -Force | Select-Object -First 1)
@@ -94,8 +128,12 @@ function Set-ProtectedAcl([string]$path, $serviceRights) {
     if ($serviceRights) { $entries += , @($script:svcSid, $serviceRights) }
     $inheritance = if ($isDirectory) { 'ContainerInherit,ObjectInherit' } else { 'None' }
     foreach ($item in $entries) {
+        # Construtor explicito: cast de string para SecurityIdentifier
+        # pode ser resolvido como nome de conta e falhar o mapeamento
+        # (S-1-5-32-544, PC do Felipe 2026-12-22).
+        $sid = New-Object Security.Principal.SecurityIdentifier($item[0])
         $rule = New-Object System.Security.AccessControl.FileSystemAccessRule(
-            [Security.Principal.SecurityIdentifier]$item[0], $item[1],
+            $sid, $item[1],
             $inheritance, 'None', 'Allow')
         $acl.AddAccessRule($rule)
     }
@@ -260,6 +298,7 @@ try {
         Step 'Origem e destino sao a mesma instalacao; copia dos arquivos ignorada.'
     }
     else {
+        Wait-ExeUnlocked $exe
         Copy-WithRetry (Join-Path $Source 'printers44.exe') $exe
         foreach ($dir in 'web', 'printers44', 'tools', 'tests') {
             $exclude = if ($dir -eq 'tools') { $runningScriptExclude } else { '' }
@@ -278,6 +317,19 @@ try {
 
     # 6. ACL coerente (Fase 0 + banco canonico da Fase 2).
     Set-ProtectedAcl $Root 'ReadAndExecute'
+    # .git nao e do servico: a heranca da raiz trancava o repositorio e
+    # impedia commit/push sem elevacao (2026-12-22). Devolve o .git a
+    # Administradores + usuario que instalou, sem abrir config/data.
+    $gitDir = Join-Path $Root '.git'
+    if (Test-Path -LiteralPath $gitDir -PathType Container) {
+        # icacls so aceita SID com prefixo '*'; sem ele trata como nome de
+        # conta e falha o mapeamento (2026-12-22). Usuario tambem por SID.
+        $installerSid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+        # Via cmd: stderr de comando nativo com ErrorActionPreference
+        # Stop viraria falha fatal da atualizacao inteira.
+        cmd /c "icacls.exe `"$gitDir`" /inheritance:r /grant:r *S-1-5-32-544:(OI)(CI)F /grant:r *S-1-5-18:(OI)(CI)F /grant:r *$installerSid`:(OI)(CI)M /T /Q >nul 2>&1"
+        if ($LASTEXITCODE -ne 0) { Step 'Aviso: nao foi possivel liberar a ACL do .git.' }
+    }
     foreach ($dir in 'config', 'data', 'certs') {
         Set-ProtectedAcl (Join-Path $Root $dir) 'Modify'
     }
@@ -394,7 +446,7 @@ catch {
         }
         if ($backupInfo) {
             $backupExe = Join-Path $backupDir 'printers44.exe'
-            if (Test-Path -LiteralPath $backupExe) { Copy-WithRetry $backupExe $exe }
+            if (Test-Path -LiteralPath $backupExe) { Wait-ExeUnlocked $exe; Copy-WithRetry $backupExe $exe }
             elseif (-not $codeExisted.exe -and (Test-Path -LiteralPath $exe)) {
                 Remove-Item -LiteralPath $exe -Force
             }

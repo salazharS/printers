@@ -10,7 +10,7 @@ import mimetypes
 import os
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler
-from urllib.parse import quote, unquote, urlparse
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from . import app_auth
 from .app_config import (
@@ -356,6 +356,30 @@ class PrintersRequestHandler(BaseHTTPRequestHandler):
                 settings["access"].pop("adminMembers", None)
             self.send_json(200, settings)
             return
+        if parsed.path in ("/api/settings/printer-profiles/template.csv",
+                           "/api/settings/printer-profiles/export.csv"):
+            try:
+                from .printer_profiles import get_profile, profile_csv_template, profile_to_csv
+                if parsed.path.endswith("template.csv"):
+                    text, filename = profile_csv_template(), "printers-perfil-template.csv"
+                else:
+                    profile = get_profile(parse_qs(parsed.query).get("id", [""])[0],
+                                          self.server.project_root)
+                    if not profile:
+                        self.send_json(404, error_payload("Perfil não encontrado.", kind="not_found", code="not_found"))
+                        return
+                    text, filename = profile_to_csv(profile), f"printers-perfil-{profile['id']}.csv"
+                raw = text.encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/csv; charset=utf-8")
+                self.send_header("Content-Disposition", f'attachment; filename="{filename}"')
+                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(raw)
+            except (OSError, ValueError, json.JSONDecodeError):
+                self._send_internal_error("Falha ao exportar CSV de perfil")
+            return
         if parsed.path == "/api/printer-profiles":
             try:
                 from .printer_profiles import SELECTOR_FIELDS, load_profiles
@@ -464,7 +488,7 @@ class PrintersRequestHandler(BaseHTTPRequestHandler):
         if not session:
             return
         try:
-            maximum = 1_000_000 if path == "/api/settings/printer-profiles" else (16_384 if path.startswith("/api/settings/") else 1_000_000)
+            maximum = 1_000_000 if path in ("/api/settings/printer-profiles", "/api/settings/printer-profiles/import-csv") else (16_384 if path.startswith("/api/settings/") else 1_000_000)
             payload = self._read_json_payload(maximum)
             if isinstance(payload, dict) and not payload.get("idempotencyKey"):
                 header_key = self.headers.get("Idempotency-Key")
@@ -528,6 +552,12 @@ class PrintersRequestHandler(BaseHTTPRequestHandler):
                     raise ValueError("Não remova um perfil associado a impressoras cadastradas.")
                 profiles = save_profiles(payload, self.server.project_root)
                 self.send_json(200, {"saved": True, "manufacturers": profiles})
+            elif path == "/api/settings/printer-profiles/import-csv":
+                from .printer_profiles import import_profiles_csv
+                result = import_profiles_csv(
+                    payload.get("csv", ""), self.server.project_root,
+                    overwrite=bool(payload.get("overwrite")))
+                self.send_json(200, {"saved": True, **result})
             elif path == "/api/settings/ldap/connection-test":
                 from .authentication import test_ldap_connection
                 from .secret_storage import read_ldap_bind_credential

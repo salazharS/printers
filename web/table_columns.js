@@ -7,7 +7,7 @@
     const header=[...table.tHead.rows[0].cells];
     if(!table.dataset.columnsId)table.dataset.columnsId=table.id||table.className.split(/\s+/)[0]||`table-${tables.indexOf(table)+1}`;
     if(!table.dataset.canonicalColumns){
-      header.forEach((th,i)=>{th.dataset.columnKey=th.dataset.columnKey||`${slug(th.innerText)||'coluna'}-${i+1}`;if(th.querySelector('input[type=checkbox]'))th.dataset.columnFixed='true'});
+      const slugs=header.map(th=>slug(th.innerText));header.forEach((th,i)=>{const base=slugs[i]||'coluna';th.dataset.columnKey=th.dataset.columnKey||(slugs.filter(x=>x===base).length>1?`${base}-${i+1}`:base);if(th.querySelector('input[type=checkbox]'))th.dataset.columnFixed='true'});
       table.dataset.canonicalColumns=JSON.stringify(header.map(th=>th.dataset.columnKey));
     }
     return header;
@@ -22,8 +22,14 @@
     if(configs.has(table))return configs.get(table);
     const headers=headersFor(table),canonical=headers.map(h=>h.dataset.columnKey),fixed= headers.filter(h=>h.dataset.columnFixed==='true').map(h=>h.dataset.columnKey);
     let saved={};try{saved=JSON.parse(localStorage.getItem(key)||'{}')}catch{}
-    const order=[...fixed,...(Array.isArray(saved.order)?saved.order.filter(k=>canonical.includes(k)&&!fixed.includes(k)):[]),...canonical.filter(k=>!fixed.includes(k)&&!(saved.order||[]).includes(k))];
-    const visible=new Set(Array.isArray(saved.visible)?saved.visible.filter(k=>canonical.includes(k)):canonical);
+    /* Migração: chaves antigas levavam sufixo de índice (nome-2); quando uma
+       coluna some (ex.: checkbox), os índices mudam e a preferência salva
+       escondia TODAS as colunas. Casa pelo slug sem o sufixo. */
+    const migrate=k=>canonical.includes(k)?k:canonical.find(c=>c===String(k).replace(/-\d+$/,''));
+    const savedOrder=(Array.isArray(saved.order)?saved.order:[]).map(migrate).filter(Boolean);
+    const order=[...fixed,...savedOrder.filter(k=>!fixed.includes(k)),...canonical.filter(k=>!fixed.includes(k)&&!savedOrder.includes(k))];
+    let visible=new Set(Array.isArray(saved.visible)?saved.visible.map(migrate).filter(Boolean):canonical);
+    if(!visible.size)visible=new Set(canonical); /* nunca tabela invisível */
     fixed.forEach(k=>visible.add(k));
     const cfg={key,canonical,fixed,order:[...new Set(order)],visible};configs.set(table,cfg);return cfg;
   }
