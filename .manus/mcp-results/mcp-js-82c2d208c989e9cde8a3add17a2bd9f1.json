@@ -1,0 +1,8 @@
+Computer Use JS state was preserved. Completed actions were not rolled back; refresh stale UI handles and continue only the remaining work.
+{"code":"ACTION_DISPATCH_FAILED","method":"press_key","callIndex":1,"nextAction":"refresh_state_or_stop","progress":{"completedPhaseCount":0,"budget":{"limit":64,"used":1,"remaining":63,"pending":0},"phase":null,"lastCompletedCall":{},"completedCallCount":0,"completedPhases":[],"completedCallIndices":[]}}
+press_key (call 1): [computer_use.meta/v1] {"code":"ACTION_DISPATCH_FAILED","control":{"helperIntegrity":"medium","helperUIAccess":false,"supported":true,"targetIntegrity":"medium"},"nextAction":"refresh_state_or_stop","sameCallRetryable":false,"status":"error","target":{"app":"msedge.exe","className":"Chrome_WidgetWin_1","processIdentifier":14812,"title":"Registrar troca · Printers 4.4 — [InPrivate] — Microsoft​ Edge","windowId":1706876},"tool":"press_key","type":"computer_use.error"}
+target window is not foreground; physical input was cancelled to avoid affecting another app
+Next action: refresh_state_or_stop.
+[computer_use.meta/v1] {"code":"ACTION_DISPATCH_FAILED","control":{"helperIntegrity":"medium","helperUIAccess":false,"supported":true,"targetIntegrity":"medium"},"nextAction":"refresh_state_or_stop","sameCallRetryable":false,"status":"error","target":{"app":"msedge.exe","className":"Chrome_WidgetWin_1","processIdentifier":14812,"title":"Registrar troca · Printers 4.4 — [InPrivate] — Microsoft​ Edge","windowId":1706876},"tool":"press_key","type":"computer_use.error"}
+target window is not foreground; physical input was cancelled to avoid affecting another app
+Next action: refresh_state_or_stop.

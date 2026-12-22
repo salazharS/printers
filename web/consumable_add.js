@@ -3,9 +3,10 @@
   const message=document.getElementById('consumableAddMessage');
   const submit=form.querySelector('[type="submit"]');
   const availability=document.getElementById('consumableAvailability');
+  form.setAttribute('aria-busy','true');
   const api=async(path,payload)=>{
     let response;
-    try{response=await fetch(path,payload?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}:{cache:'no-store'})}
+    try{response=await (window.PrintersShell?.fetch||fetch)(path,payload?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}:{cache:'no-store'})}
     catch{throw Error('Não foi possível conectar ao serviço Printers.')}
     const result=await response.json();if(!response.ok)throw Error(result.error||'Falha ao processar solicitação.');return result;
   };
@@ -41,13 +42,13 @@
       form.elements.printerSerial.addEventListener('change',updateConsumables);
       form.elements.consumableKey.addEventListener('change',refreshScopes);
       updateConsumables();
-      formReady=true;submit.disabled=form.elements.consumableKey.disabled;message.textContent='';message.classList.remove('error');
-    }catch(error){fail(error)}
+      formReady=true;submit.disabled=form.elements.consumableKey.disabled;message.textContent='';message.classList.remove('error');form.setAttribute('aria-busy','false');
+    }catch(error){fail(error);form.setAttribute('aria-busy','false')}
   };
   form.addEventListener('submit',async event=>{
-    event.preventDefault();if(!formReady)return;message.textContent='';message.classList.remove('error');submit.disabled=true;
+    event.preventDefault();if(!formReady)return;message.textContent='Registrando compra…';message.classList.remove('error');submit.disabled=true;form.setAttribute('aria-busy','true');
     const payload=Object.fromEntries(new FormData(form));
-    try{const result=await api('/api/consumables',payload);message.textContent=`${result.added} unidade(s) de ${result.consumable} cadastrada(s) em ${result.targetPrinterPoolName||result.targetPrinterSerial||'estoque compartilhado'}.`;setTimeout(()=>location.assign('toner_dashboard.html'),850)}catch(error){fail(error);submit.disabled=false}
+    try{const result=await api('/api/consumables',payload);message.textContent=`${result.added} unidade(s) de ${result.consumable} cadastrada(s) em ${result.targetPrinterPoolName||result.targetPrinterSerial||'estoque compartilhado'}.`;setTimeout(()=>location.assign('toner_dashboard.html'),850)}catch(error){fail(error);submit.disabled=false;form.setAttribute('aria-busy','false')}
   });
   init();
 })();

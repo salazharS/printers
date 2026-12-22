@@ -3,98 +3,87 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ECO · Printers 4.4</title>
-  <link rel="stylesheet" href="app_theme.css">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <title>ECO · Printers</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg"><link rel="stylesheet" href="app_theme.css">
+  <link rel="stylesheet" href="icons.css">
   <style>
-    .eco-page{--eco-forest:#145b48;--eco-green:#21855f;--eco-muted:#687c72;--eco-line:#dfeae4;--eco-wash:#f3f8f4}
-    .eco-page .page-heading{align-items:center}
-    .eco-page .eco-heading-mark{display:grid;flex:0 0 48px;width:48px;height:48px;place-items:center;border:1px solid #d6e8dc;border-radius:14px;background:linear-gradient(145deg,#eff9f1,#dceddf);color:#21855f;font-size:1.25rem;box-shadow:inset 0 1px 0 #fff,0 4px 12px #174b3010}
-    .eco-page .eco-heading-copy{display:flex;align-items:center;gap:.9rem}
-    .eco-page .eco-filter-card,.eco-page .eco-table-card,.eco-page .eco-method-card{overflow:hidden;border:1px solid #e1e9e5;border-radius:12px;background:#fff;box-shadow:0 4px 15px #1c3a2b0c}
-    .eco-page .eco-filter-card{margin-bottom:1.15rem;padding:1.05rem 1.2rem 1.1rem;background:linear-gradient(135deg,#fbfdfb,#f5f9f6)}
-    .eco-page .eco-filter-heading{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:.85rem}
-    .eco-page .eco-filter-heading h2{margin:0;color:#2e4c3f;font-size:1rem}
-    .eco-page .eco-filter-heading p{margin:.25rem 0 0;color:#78887f;font-size:.83rem}
-    .eco-page .eco-filter-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(210px,.8fr) auto;align-items:end;gap:1rem}
-    .eco-page .eco-period-options{display:flex;flex-wrap:wrap;gap:.4rem}
-    .eco-page .eco-period-options button{min-height:36px;padding:.4rem .72rem;border:1px solid #d7e2db;border-radius:999px;background:#fff;color:#587063;font:inherit;font-size:.82rem;cursor:pointer;transition:all .15s ease}
-    .eco-page .eco-period-options button:hover{border-color:#a8c7b5;background:#f4faf5}
-    .eco-page .eco-period-options button.active{border-color:#348f67;background:#e8f5ec;color:#176443;font-weight:700;box-shadow:0 0 0 2px #348f6715}
-    .eco-page .eco-date-range{display:flex;flex-wrap:wrap;gap:.7rem;margin-top:.8rem}
-    .eco-page .eco-date-range[hidden]{display:none}
-    .eco-page .eco-date-range .field{flex:1 1 180px}
-    .eco-page .field label{display:block;margin-bottom:.35rem;color:#536b5e;font-size:.82rem;font-weight:650}
-    .eco-page .field select,.eco-page .field input{box-sizing:border-box;width:100%;min-height:42px;padding:.55rem .7rem;border:1px solid #d1ded5;border-radius:8px;background:#fff;color:#2e493b;font:inherit}
-    .eco-page .field select:focus,.eco-page .field input:focus{outline:0;border-color:#53a477;box-shadow:0 0 0 3px #53a47722}
-    .eco-page .eco-filter-actions{display:flex;justify-content:flex-end;gap:.55rem}
-    .eco-page .eco-filter-actions .btn-primary{border-color:#247d59;background:#25845e}
-    .eco-page .eco-filter-actions .btn-primary:hover{background:#176c4a}
-    .eco-page .eco-error{display:none;margin:0 0 1rem}
-    .eco-page .eco-error.show{display:block}
-    .eco-page .eco-main-panel{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,290px);align-items:center;gap:1.5rem;overflow:hidden;margin-bottom:1rem;padding:1.5rem 1.7rem;border:1px solid #b9d9c7;border-radius:16px;background:radial-gradient(ellipse at 12% 0%,#ffffff68 0,transparent 36%),linear-gradient(112deg,#edf7ef 0%,#e4f2e7 55%,#d8ecdf 100%);box-shadow:inset 0 1px 0 #fff,0 9px 24px #214b3411}
-    .eco-page .eco-main-panel::before{position:absolute;z-index:-1;top:-150px;right:80px;width:420px;height:420px;border:1px solid #24855d16;border-radius:50%;background:radial-gradient(circle at 40% 38%,#ffffff99 0,#ffffff30 44%,transparent 68%);content:""}
-    .eco-page .eco-main-copy{position:relative;z-index:1;max-width:760px}
-    .eco-page .eco-overline{display:inline-flex;align-items:center;gap:.45rem;color:#317454;font-size:.72rem;font-weight:750;letter-spacing:.14em;text-transform:uppercase}
-    .eco-page .eco-main-copy h1{margin:.55rem 0 .35rem;color:#174f3d;font-size:clamp(1.55rem,2.4vw,2.05rem);letter-spacing:-.025em;line-height:1.15}
-    .eco-page .eco-main-copy p{max-width:690px;margin:0;color:#567162;font-size:.9rem;line-height:1.5}
-    .eco-page .eco-big-number{display:flex;align-items:baseline;flex-wrap:wrap;gap:.25rem .7rem;margin-top:1rem;color:#16533e}
-    .eco-page .eco-big-number strong{font-size:clamp(2.4rem,4.5vw,3.35rem);font-weight:760;letter-spacing:-.055em;line-height:1}
-    .eco-page .eco-big-number span{font-size:.95rem;font-weight:650}
-    .eco-page .eco-spotlight{position:relative;z-index:1;display:grid;min-height:190px;align-content:center;justify-items:start;gap:.45rem;padding:1.25rem;border:1px solid #ffffffad;border-radius:16px;background:linear-gradient(145deg,#ffffffbb,#ffffff72);box-shadow:inset 0 1px 0 #fff,0 12px 32px #24604413;backdrop-filter:blur(10px)}
-    .eco-page .eco-spotlight-icon{display:grid;width:42px;height:42px;place-items:center;border:1px solid #c9e4d1;border-radius:13px;background:#e8f5eb;color:#238459;font-size:1.05rem}
-    .eco-page .eco-spotlight-label{margin-top:.35rem;color:#52725f;font-size:.82rem;font-weight:650}
-    .eco-page .eco-spotlight-value{color:#145c43;font-size:clamp(1.55rem,2.6vw,2.2rem);font-weight:760;letter-spacing:-.035em;line-height:1.1;transition:opacity .4s ease,transform .4s ease}
-    .eco-page .eco-spotlight-value.is-changing{opacity:0;transform:translateY(8px)}
-    .eco-page .eco-spotlight-note{max-width:28ch;color:#708679;font-size:.74rem;line-height:1.45}
-    @media(prefers-reduced-motion:reduce){.eco-page .eco-spotlight-value{transition:none}}
-    .eco-page .eco-table-card{margin-bottom:1rem}
-    .eco-page .eco-table-summary{padding:1rem 1rem .9rem;border-bottom:1px solid #e6eee8;background:linear-gradient(135deg,#f7fbf7,#f1f7f2)}
-    .eco-page .eco-table-summary-label{display:flex;align-items:center;gap:.45rem;margin:0 0 .7rem;color:#658071;font-size:.72rem;font-weight:750;letter-spacing:.08em;text-transform:uppercase}
-    .eco-page .eco-table-summary-label i{color:#31815a}
-    .eco-page .eco-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.7rem;margin:0}
-    .eco-page .eco-metric{position:relative;display:flex;min-width:0;min-height:92px;align-items:center;gap:.7rem;padding:.75rem .85rem;border:1px solid #e2ebe5;border-radius:10px;background:linear-gradient(145deg,#fff,#fbfdfb);box-shadow:0 2px 8px #173e2d08,inset 0 1px 0 #fff}
-    .eco-page .eco-metric-icon{display:grid;flex:0 0 42px;width:42px;height:42px;place-items:center;border:1px solid #ffffffc9;border-radius:12px;background:#eaf5ed;color:#26845d;font-size:1.05rem;box-shadow:inset 0 1px 3px #fff,0 2px 7px #185f3d10}
-    .eco-page .eco-water .eco-metric-icon{background:#e8f4f3;color:#33858a}.eco-page .eco-carbon .eco-metric-icon{background:#ecf2f1;color:#547e7b}.eco-page .eco-trees .eco-metric-icon{background:#e9f4e7;color:#50834d}.eco-page .eco-cost .eco-metric-icon{background:#f1f3e7;color:#7e873f}
-    .eco-page .eco-metric-copy{display:grid;min-width:0;gap:.14rem}
-    .eco-page .eco-metric-label{color:#687d70;font-size:.78rem;font-weight:650;line-height:1.25}
-    .eco-page .eco-metric-copy strong{color:#294b3a;font-size:clamp(1.08rem,1.5vw,1.38rem);font-variant-numeric:tabular-nums;line-height:1.25;overflow-wrap:anywhere}
-    .eco-page .eco-metric-copy small{color:#8a9b90;font-size:.72rem}
-    .eco-page .eco-table-heading{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1rem 1.15rem;border-bottom:1px solid #e8efea;background:linear-gradient(105deg,#f8fbf8,#f0f6f1)}
-    .eco-page .eco-table-heading h2{margin:0;color:#2c4d3e;font-size:1rem}
-    .eco-page .eco-table-heading p{margin:.2rem 0 0;color:#7b8c81;font-size:.8rem}
-    .eco-page .eco-table-scope{display:inline-flex;align-items:center;gap:.4rem;padding:.38rem .62rem;border:1px solid #dce9df;border-radius:999px;background:#fff;color:#4c735c;font-size:.74rem;font-weight:650;white-space:nowrap}
-    .eco-page .eco-table-scroll{overflow-x:auto}
-    .eco-page .eco-printer-table{width:100%;min-width:840px;border-collapse:collapse}
-    .eco-page .eco-printer-table th,.eco-page .eco-printer-table td{padding:.85rem 1rem;border-bottom:1px solid #edf2ee;text-align:left;white-space:nowrap}
-    .eco-page .eco-printer-table th{background:#fff;color:#73847a;font-size:.72rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
-    .eco-page .eco-printer-table th i{margin-right:.38rem;color:#438266}
-    .eco-page .eco-printer-table tbody tr{transition:background .18s ease}
-    .eco-page .eco-printer-table tbody tr:nth-child(even){background:#fbfdfb}
-    .eco-page .eco-printer-table tbody tr:hover{background:#f1f8f2}
-    .eco-page .eco-printer-table tbody tr:last-child td{border-bottom:0}
-    .eco-page .eco-printer-table tfoot th,.eco-page .eco-printer-table tfoot td{padding:.9rem 1rem;border-top:1px solid #dfeae3;background:#f5faf6;color:#315d45;font-weight:750;font-variant-numeric:tabular-nums}
-    .eco-page .eco-printer-cell{min-width:210px}
-    .eco-page .eco-printer-identity{display:flex;align-items:center;gap:.65rem}
-    .eco-page .eco-printer-copy{display:grid;gap:.15rem}
-    .eco-page .eco-printer-copy strong{color:#304e3e;font-size:.84rem;font-weight:700}
-    .eco-page .eco-printer-copy small{color:#91a096;font-size:.7rem;font-weight:400}
-    .eco-page .eco-pages-cell{display:grid;min-width:155px;gap:.28rem}
-    .eco-page .eco-pages-cell strong,.eco-page .eco-value strong{color:#334f40;font-size:.84rem;font-weight:700;font-variant-numeric:tabular-nums}
-    .eco-page .eco-pages-cell small,.eco-page .eco-value small{color:#8a9a90;font-size:.69rem}
-    .eco-page .eco-value{color:#415d4d;font-size:.84rem;font-variant-numeric:tabular-nums}
-    .eco-page .eco-tree-grove{display:flex;flex-wrap:wrap;align-items:center;gap:.22rem;min-height:1.35rem;color:#23845d}
-    .eco-page .eco-tree-full{color:#23845d;font-size:1rem;line-height:1}
-    .eco-page .eco-tree-half{position:relative;display:inline-grid;width:1rem;height:1.2rem;place-items:center;color:#dce8de;font-size:1rem;line-height:1}
-    .eco-page .eco-tree-half .eco-tree-half-fill{position:absolute;inset:0;color:#23845d;clip-path:inset(0 50% 0 0)}
-    .eco-page .eco-empty{padding:1.5rem!important;color:#829087!important;text-align:center!important}
-    .eco-page .eco-method-card{margin-top:1rem;padding:1rem 1.15rem;background:linear-gradient(120deg,#fbfdfb,#f5f9f6)}
-    .eco-page .eco-methodology{border:0;background:transparent;padding:0}
-    .eco-page .eco-methodology summary{color:#41624f}
-    .eco-page .eco-methodology ul{color:#687c70}
-    .eco-page .eco-methodology a{color:#176b9f}
-    @media(max-width:1000px){.eco-page .eco-filter-grid{grid-template-columns:1fr 1fr}.eco-page .eco-filter-actions{grid-column:1/-1}.eco-page .eco-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
-    @media(max-width:620px){.eco-page .eco-heading-mark{flex-basis:42px;width:42px;height:42px}.eco-page .eco-filter-grid{grid-template-columns:1fr}.eco-page .eco-filter-actions{grid-column:auto}.eco-page .eco-filter-actions .btn{flex:1}.eco-page .eco-main-panel{grid-template-columns:1fr;gap:.9rem;padding:1.1rem}.eco-page .eco-spotlight{min-height:145px}.eco-page .eco-main-copy h1{font-size:1.45rem}.eco-page .eco-main-copy p{font-size:.82rem}.eco-page .eco-big-number strong{font-size:2.2rem}.eco-page .eco-metrics{gap:.55rem}.eco-page .eco-metric{min-height:98px;gap:.5rem;padding:.7rem}.eco-page .eco-metric-icon{flex-basis:32px;width:32px;height:32px;font-size:.88rem}.eco-page .eco-metric-label{font-size:.7rem}.eco-page .eco-metric-copy strong{font-size:1rem}.eco-page .eco-metric-copy small{font-size:.66rem}.eco-page .eco-period-options{gap:.3rem}.eco-page .eco-period-options button{padding:.36rem .58rem;font-size:.76rem}}
+    /* ECO floresta (2026-12-22): cena SVG própria, cores derivadas dos
+       tokens do tema — no escuro vira floresta à noite via --eco-night
+       (theme_stylesheet). Sem imagem externa/CDN. */
+    :root{--eco-night:0}.eco-page{--eco-pine:color-mix(in srgb,var(--theme-success,#16845b) 68%,#06231a);--eco-pine-soft:color-mix(in srgb,var(--theme-success,#16845b) 38%,var(--theme-surface,#fff));--eco-sky:color-mix(in srgb,var(--theme-success,#16845b) 12%,var(--theme-background,#eef3f7));--eco-sand:color-mix(in srgb,#d9a441 calc(100% - var(--eco-night)*55%),#2a3040);--eco-dry:#8a6b35}
+    /* Floresta-grafico (Felipe, 2026-12-22): arvores no fundo (20 ate 9 impressoras,
+       +1 por impressora adicional, teto 40), cada uma = 5 eq.; a cada
+       5 eq. uma vira toco e o cenario degrada ate o deserto.
+       --eco-degrade (0..1) e posto pelo JS conforme o periodo filtrado. */
+    .eco-hero{--eco-degrade:0;position:relative;overflow:hidden;margin-bottom:1rem;padding:2rem 2.2rem 7.5rem;border:1px solid var(--theme-border,#dfe7ef);border-radius:16px;background:linear-gradient(180deg,color-mix(in srgb,var(--eco-sand) calc(var(--eco-degrade)*45%),var(--eco-sky)),color-mix(in srgb,var(--eco-sand) calc(var(--eco-degrade)*70%),color-mix(in srgb,var(--theme-success,#16845b) 20%,var(--theme-surface,#fff))))}
+    .eco-scene{position:absolute;inset:auto 0 0;width:100%;height:clamp(150px,20vw,220px);pointer-events:none}
+    /* Ceu separado das colinas: sol/lua/estrelas ancorados no canto
+       superior direito, sempre visiveis em qualquer largura/zoom;
+       so as colinas usam slice ancorado embaixo (corte vira ceu). */
+    .eco-sky{position:absolute;top:1rem;right:1.6rem;width:clamp(150px,20vw,260px);height:auto;pointer-events:none}
+    .eco-scene .hill-back{fill:color-mix(in srgb,var(--eco-sand) calc(var(--eco-degrade)*85%),color-mix(in srgb,var(--theme-success,#16845b) 26%,var(--theme-surface,#fff)))}
+    .eco-scene .hill-mid{fill:color-mix(in srgb,var(--eco-sand) calc(var(--eco-degrade)*90%),color-mix(in srgb,var(--theme-success,#16845b) 45%,var(--theme-surface,#fff)))}
+    .eco-scene .hill-front{fill:color-mix(in srgb,var(--eco-sand) calc(var(--eco-degrade)*95%),var(--eco-pine))}
+    .eco-scene .pine{fill:color-mix(in srgb,var(--eco-dry) calc(var(--eco-degrade)*55%),var(--eco-pine))}
+    .eco-scene .pine-soft{fill:color-mix(in srgb,var(--eco-dry) calc(var(--eco-degrade)*55%),color-mix(in srgb,var(--theme-success,#16845b) 55%,var(--theme-surface,#fff)))}
+    .eco-scene .eco-tree .stump{display:none}
+    .eco-scene .eco-tree.is-cut .canopy{display:none}
+    .eco-scene .eco-tree.is-cut .stump{display:block;fill:color-mix(in srgb,#6b4a2a calc(100% - var(--eco-night)*40%),#141a24)}
+    .eco-scene .eco-desert{opacity:calc((var(--eco-degrade) - .6)*2.5)}
+    .eco-scene .cactus{fill:color-mix(in srgb,#3f7d4e calc(100% - var(--eco-night)*45%),#101820)}
+    .eco-scene .cracks{stroke:color-mix(in srgb,#9a6b2f calc(100% - var(--eco-night)*40%),#141a24);stroke-width:2;fill:none;stroke-linecap:round}
+    .eco-hero .sun{fill:#f5b921;opacity:calc(1 - var(--eco-night))}
+    .eco-hero .moon,.eco-hero .stars{fill:#e8eef7;opacity:var(--eco-night)}
+    .eco-hero-copy{position:relative;z-index:1}
+    .eco-hero h1{margin:.4rem 0 0;color:var(--theme-text,#24364b);font-size:1.1rem;letter-spacing:.02em}
+    .eco-big{display:flex;align-items:baseline;flex-wrap:wrap;gap:.3rem .8rem;margin-top:.6rem;color:var(--theme-text,#24364b)}
+    .eco-big strong{font-size:clamp(3rem,7vw,5.2rem);font-weight:800;letter-spacing:-.05em;line-height:.95;font-variant-numeric:tabular-nums}
+    .eco-big span{font-size:1.05rem;font-weight:650;color:var(--theme-muted,#5b6b7c)}
+    .eco-spotlight{position:relative;z-index:1;display:inline-flex;align-items:center;gap:1rem;min-width:min(340px,100%);margin-top:1.2rem;padding:1rem 1.6rem;border:1px solid var(--theme-border,#dfe7ef);border-radius:999px;background:color-mix(in srgb,var(--theme-surface,#fff) 88%,transparent);color:var(--theme-text,#24364b)}
+    .eco-spotlight i{color:var(--eco-pine);font-size:1.7rem}
+    .eco-spotlight strong{font-size:1.8rem;line-height:1.1;font-variant-numeric:tabular-nums;transition:opacity .4s ease}
+    .eco-spotlight strong.is-changing{opacity:0}
+    .eco-spotlight small{color:var(--theme-muted,#5b6b7c);font-size:.92rem;font-weight:650}
+    @media(prefers-reduced-motion:reduce){.eco-spotlight strong{transition:none}}
+    .eco-error{display:none;margin:0 0 1rem}.eco-error.show{display:block}
+    .eco-filters{display:flex;flex-wrap:wrap;align-items:end;gap:.8rem;margin-bottom:1rem;padding:.9rem 1.1rem;border:1px solid var(--theme-border,#dfe7ef);border-radius:12px;background:var(--theme-surface,#fff)}
+    .eco-period-options{display:flex;flex-wrap:wrap;gap:.35rem}
+    .eco-period-options button{min-height:34px;padding:.35rem .7rem;border:1px solid var(--theme-border,#dfe7ef);border-radius:999px;background:var(--theme-surface,#fff);color:var(--theme-muted,#5b6b7c);font:inherit;font-size:.82rem;cursor:pointer}
+    .eco-period-options button.active{border-color:var(--eco-pine);background:color-mix(in srgb,var(--theme-success,#16845b) 16%,var(--theme-surface,#fff));color:var(--eco-pine);font-weight:700}
+    .eco-filters .field label,.eco-filters .filter-label{display:block;margin-bottom:.35rem;color:var(--theme-muted,#5b6b7c);font-size:.8rem;font-weight:650}
+    .eco-filters select,.eco-filters input{min-height:38px;padding:.45rem .65rem;border:1px solid var(--theme-border,#dfe7ef);border-radius:8px;background:var(--theme-surface,#fff);color:var(--theme-text,#24364b);font:inherit}
+    .eco-date-range{display:flex;gap:.6rem}.eco-date-range[hidden]{display:none}
+    .eco-filter-actions{display:flex;gap:.5rem;margin-left:auto}
+    .eco-filter-status{flex-basis:100%;margin:0;color:var(--theme-muted,#5b6b7c);font-size:.8rem}
+    .eco-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.8rem;margin-bottom:1rem}
+    .eco-metric{padding:1.1rem 1.15rem;border:1px solid var(--theme-border,#dfe7ef);border-radius:14px;background:linear-gradient(160deg,color-mix(in srgb,var(--theme-success,#16845b) 10%,var(--theme-surface,#fff)),var(--theme-surface,#fff) 65%)}
+    .eco-metric i{color:var(--eco-pine);font-size:1.5rem}
+    .eco-metric strong{display:block;margin-top:.55rem;color:var(--theme-text,#24364b);font-size:clamp(1.5rem,2.6vw,2.1rem);font-weight:780;letter-spacing:-.03em;line-height:1.05;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+    .eco-metric span{display:block;margin-top:.3rem;color:var(--theme-muted,#5b6b7c);font-size:.8rem;font-weight:650}
+    .eco-table-card{overflow:hidden;margin-bottom:1rem;border:1px solid var(--theme-border,#dfe7ef);border-radius:14px;background:var(--theme-surface,#fff)}
+    .eco-table-heading{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;padding:1rem 1.15rem .4rem}
+    .eco-table-heading h2{margin:0;color:var(--theme-text,#24364b);font-size:1rem}
+    .eco-table-heading p{margin:0;color:var(--theme-muted,#5b6b7c);font-size:.8rem}
+    .eco-table-scroll{overflow-x:auto}
+    .eco-printer-table{width:100%;min-width:760px;border-collapse:collapse}
+    .eco-printer-table th,.eco-printer-table td{padding:.8rem 1rem;border-bottom:1px solid var(--theme-border,#dfe7ef);text-align:left;white-space:nowrap;vertical-align:top}
+    .eco-printer-table th{color:var(--theme-muted,#5b6b7c);font-size:.7rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
+    .eco-printer-table tfoot td,.eco-printer-table tfoot th{border-top:2px solid var(--eco-pine-soft);border-bottom:0;font-weight:750}
+    .eco-printer-copy{display:grid;gap:.12rem}.eco-printer-copy strong{color:var(--theme-text,#24364b);font-size:.88rem}.eco-printer-copy small{color:var(--theme-muted,#5b6b7c);font-size:.7rem}
+    .eco-pages-cell{display:grid;min-width:220px;gap:.32rem}
+    .eco-pages-cell>strong,.eco-value strong{color:var(--theme-text,#24364b);font-size:.92rem;font-variant-numeric:tabular-nums}
+    .eco-pages-cell small{color:var(--theme-muted,#5b6b7c);font-size:.72rem}
+    .eco-share-bar{display:block;height:8px;border-radius:99px;background:color-mix(in srgb,var(--theme-success,#16845b) 14%,var(--theme-surface,#fff));overflow:hidden}
+    .eco-share-bar span{display:block;height:100%;border-radius:99px;background:var(--eco-pine)}
+    .eco-tree-grove{display:flex;flex-wrap:wrap;gap:.2rem;color:var(--eco-pine);font-size:.95rem;line-height:1}
+    .eco-tree-half{position:relative;display:inline-grid;width:.95rem;height:1.1rem;place-items:center;color:var(--eco-pine-soft)}
+    .eco-tree-half .eco-tree-half-fill{position:absolute;inset:0;color:var(--eco-pine);clip-path:inset(0 50% 0 0)}
+    .eco-empty{padding:1.5rem!important;color:var(--theme-muted,#5b6b7c)!important;text-align:center!important}
+    .eco-method-card{padding:.4rem 1.15rem;border:1px solid var(--theme-border,#dfe7ef);border-radius:12px;background:var(--theme-surface,#fff)}
+    .eco-methodology summary{padding:.6rem 0;color:var(--theme-text,#24364b);cursor:pointer;font-weight:650}
+    .eco-methodology ul{color:var(--theme-muted,#5b6b7c);font-size:.85rem;line-height:1.55}
+    @media(max-width:900px){.eco-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.eco-filter-actions{margin-left:0}}
+    @media(max-width:620px){.eco-hero{padding:1.3rem 1.2rem 6.5rem}.eco-scene{height:140px}.eco-sky{top:.7rem;right:.8rem;width:120px}.eco-spotlight{padding:.85rem 1.15rem}.eco-spotlight strong{font-size:1.5rem}.eco-metrics{gap:.55rem}.eco-metric{padding:.85rem}.eco-metric strong{font-size:1.35rem}}
   </style>
 </head>
 <body class="eco-page">
@@ -106,61 +95,128 @@
     <nav class="breadcrumb" aria-label="Você está em"><a href="home.html"><i class="fas fa-home" aria-hidden="true"></i> Início</a><i class="fas fa-chevron-right" aria-hidden="true"></i><span>ECO</span></nav>
     <div class="notice eco-error" id="ecoNotice" role="status" aria-live="polite"></div>
 
-    <section class="eco-main-panel" aria-labelledby="ecoMainTitle">
-      <div class="eco-main-copy"><span class="eco-overline"><i class="fas fa-seedling" aria-hidden="true"></i> Indicadores do papel · estimativas</span><h1 id="ecoMainTitle">Pegada Ambiental</h1><p id="ecoDescription">Veja o que sua empresa está causando para o meio ambiente.</p><div class="eco-big-number"><strong id="ecoPages">—</strong><span>páginas impressas</span></div></div>
-      <div class="eco-spotlight" aria-live="polite" aria-atomic="true"><span class="eco-spotlight-icon"><i id="ecoSpotlightIcon" class="fas fa-tree" aria-hidden="true"></i></span><span class="eco-spotlight-label" id="ecoSpotlightLabel">Equivalente em árvores</span><strong class="eco-spotlight-value" id="ecoSpotlightValue">—</strong><small class="eco-spotlight-note" id="ecoSpotlightNote">Estimativa equivalente, não contagem de árvores abatidas.</small></div>
+    <section class="eco-hero" aria-labelledby="ecoMainTitle">
+      <svg class="eco-sky" viewBox="0 0 260 120" aria-hidden="true" focusable="false">
+        <circle class="sun" cx="208" cy="50" r="27"/>
+        <path class="moon" d="M196 16a32 32 0 1 0 19 56 25 25 0 1 1-19-56Z"/>
+        <g class="stars"><circle cx="18" cy="22" r="2.2"/><circle cx="64" cy="48" r="1.7"/><circle cx="112" cy="18" r="2.2"/><circle cx="150" cy="58" r="1.6"/><circle cx="92" cy="82" r="1.5"/><circle cx="34" cy="92" r="1.6"/><circle cx="140" cy="96" r="1.4"/></g>
+      </svg>
+      <svg class="eco-scene" id="ecoForest" viewBox="0 0 1600 220" preserveAspectRatio="xMidYMax slice" role="img" aria-label="" focusable="false">
+        <defs>
+          <path id="ecoPine" d="M0-46 L13-18 L6-18 L17 4 L7 4 L19 28 L3 28 L3 40 L-3 40 L-3 28 L-19 28 L-7 4 L-17 4 L-6-18 L-13-18 Z"/>
+          <g id="ecoStump"><path d="M-9 40 L-6 18 L6 18 L9 40 Z"/><ellipse cx="0" cy="18" rx="6" ry="2.4" fill="#c9a06b"/></g>
+          <path id="ecoCactus" d="M-4 40 V-24 a4 4 0 0 1 8 0 V40 Z M-16 8 V-8 a4 4 0 0 1 8 0 V2 h4 v8 h-12 Z M16 14 V-2 a4 4 0 0 0-8 0 V8 H4 v8 h12 Z"/>
+        </defs>
+        <path class="hill-back" d="M0 152 Q 340 96 720 138 T 1600 126 V220 H0 Z"/>
+        <path class="hill-mid" d="M0 178 Q 420 128 850 166 T 1600 158 V220 H0 Z"/>
+        <path class="hill-front" d="M0 202 Q 500 164 1010 192 T 1600 186 V220 H0 Z"/>
+        <g class="eco-desert" aria-hidden="true">
+          <use class="cactus" href="#ecoCactus" transform="translate(240 186) scale(.9)"/>
+          <use class="cactus" href="#ecoCactus" transform="translate(1180 192) scale(1.1)"/>
+          <use class="cactus" href="#ecoCactus" transform="translate(1490 184) scale(.8)"/>
+          <path class="cracks" d="M420 208 l26-6 18 8 M700 212 l30-8 16 6 M980 206 l24-6 20 8"/>
+        </g>
+        <g id="ecoForestTrees"></g>
+      </svg>
+      <div class="eco-hero-copy">
+        <h1 id="ecoMainTitle">Impacto Ambiental</h1>
+        <div class="eco-big"><strong id="ecoPages">—</strong><span>páginas impressas</span></div>
+        <div class="eco-spotlight"><i id="ecoSpotlightIcon" class="fas fa-tree" aria-hidden="true"></i><span><small id="ecoSpotlightLabel">Equivalente em árvores</small><br><strong id="ecoSpotlightValue">—</strong></span></div>
+      </div>
+    </section>
+
+
+    <section class="eco-metrics" aria-label="Indicadores ambientais estimados do período">
+      <article class="eco-metric"><i class="fas fa-tree" aria-hidden="true"></i><strong id="ecoTrees">—</strong><span>árvores equivalentes</span></article>
+      <article class="eco-metric"><i class="fas fa-droplet" aria-hidden="true"></i><strong id="ecoWater">—</strong><span>de água associada</span></article>
+      <article class="eco-metric"><i class="fas fa-cloud" aria-hidden="true"></i><strong id="ecoCo2">—</strong><span>de CO₂e do papel</span></article>
+      <article class="eco-metric"><i class="fas fa-coins" aria-hidden="true"></i><strong id="ecoCost">—</strong><span>custo do papel</span></article>
     </section>
 
     <section class="eco-table-card" aria-labelledby="ecoPrinterTitle">
-      <div class="eco-table-heading"><div><h2 id="ecoPrinterTitle">Impacto por impressora</h2><p id="ecoCoverage">Contadores disponíveis para — impressoras</p></div><span class="eco-table-scope"><i class="fas fa-chart-column" aria-hidden="true"></i> Visão por equipamento</span></div>
-      <div class="eco-table-summary"><p class="eco-table-summary-label"><i class="fas fa-leaf" aria-hidden="true"></i> Indicadores do período selecionado</p>
-        <section class="eco-metrics" aria-label="Indicadores ambientais estimados" aria-live="polite">
-          <article class="eco-metric eco-water"><span class="eco-metric-icon"><i class="fas fa-droplet" aria-hidden="true"></i></span><div class="eco-metric-copy"><span class="eco-metric-label">Água associada</span><strong id="ecoWater">—</strong><small>produção do papel</small></div></article>
-          <article class="eco-metric eco-carbon"><span class="eco-metric-icon"><i class="fas fa-cloud" aria-hidden="true"></i></span><div class="eco-metric-copy"><span class="eco-metric-label">CO₂e estimado</span><strong id="ecoCo2">—</strong><small>papel de escritório</small></div></article>
-          <article class="eco-metric eco-trees"><span class="eco-metric-icon"><i class="fas fa-tree" aria-hidden="true"></i></span><div class="eco-metric-copy"><span class="eco-metric-label">Equivalente em árvores</span><strong id="ecoTrees">—</strong><small>referência de massa de papel</small></div></article>
-          <article class="eco-metric eco-cost"><span class="eco-metric-icon"><i class="fas fa-coins" aria-hidden="true"></i></span><div class="eco-metric-copy"><span class="eco-metric-label">Custo estimado do papel</span><strong id="ecoCost">—</strong><small>sem toner ou energia</small></div></article>
-        </section>
-      </div>
-      <div class="eco-table-scroll"><table class="eco-printer-table"><thead><tr><th><i class="fas fa-print" aria-hidden="true"></i> Impressora</th><th><i class="fas fa-file-lines" aria-hidden="true"></i> Páginas e árvores equivalentes</th><th><i class="fas fa-droplet" aria-hidden="true"></i> Água associada</th><th><i class="fas fa-cloud" aria-hidden="true"></i> CO₂e estimado</th><th><i class="fas fa-coins" aria-hidden="true"></i> Custo do papel</th></tr></thead><tbody id="ecoPrinterRows"><tr><td class="eco-empty" colspan="5">Carregando dados…</td></tr></tbody><tfoot id="ecoPrinterFoot"></tfoot></table></div>
+      <div class="eco-table-heading"><h2 id="ecoPrinterTitle">Por impressora</h2><p id="ecoCoverage">Contadores disponíveis para — impressoras</p></div>
+      <div class="eco-table-scroll"><table class="eco-printer-table"><thead><tr><th>Impressora</th><th>Páginas · árvores</th><th>Água</th><th>CO₂e</th><th>Papel</th></tr></thead><tbody id="ecoPrinterRows"><tr><td class="eco-empty" colspan="5">Carregando dados…</td></tr></tbody><tfoot id="ecoPrinterFoot"></tfoot></table></div>
     </section>
 
-    <section class="eco-filter-card" aria-labelledby="ecoFiltersTitle">
-      <div class="eco-filter-heading"><div><h2 id="ecoFiltersTitle">Filtros dos indicadores</h2><p>Os filtros afetam os quatro indicadores e a tabela acima. O painel principal mantém o total de todo o período.</p></div><span class="eco-scope-pill"><i class="fas fa-sliders" aria-hidden="true"></i><span id="ecoScopeLabel">Todo o período</span></span></div>
-      <div class="eco-filter-grid">
-        <div class="field"><span class="filter-label">Período</span><div class="eco-period-options" id="ecoPeriodOptions" role="group" aria-label="Selecionar período"><button type="button" data-period="all" class="active">Todo o período</button><button type="button" data-period="today">Hoje</button><button type="button" data-period="month">Este mês</button><button type="button" data-period="sixMonths">Últimos 6 meses</button><button type="button" data-period="year">Último ano</button><button type="button" data-period="custom">Personalizado</button></div><div class="eco-date-range" id="ecoDateRange" hidden><div class="field"><label for="ecoFrom">Data inicial</label><input type="date" id="ecoFrom"></div><div class="field"><label for="ecoTo">Data final</label><input type="date" id="ecoTo"></div></div></div>
-        <div class="field"><label for="ecoPrinter">Impressora</label><select id="ecoPrinter"><option value="">Todas as impressoras</option></select></div>
-        <div class="eco-filter-actions"><button class="btn" id="ecoClear" type="button">Limpar</button><button class="btn btn-primary" id="ecoApply" type="button"><i class="fas fa-filter" aria-hidden="true"></i> Aplicar</button></div>
-      </div>
+    <section class="eco-filters" aria-label="Filtros dos indicadores">
+      <div class="field"><span class="filter-label">Período</span><div class="eco-period-options" id="ecoPeriodOptions" role="group" aria-label="Selecionar período"><button type="button" data-period="all" class="active" aria-pressed="true">Todo o período</button><button type="button" data-period="today" aria-pressed="false">Hoje</button><button type="button" data-period="month" aria-pressed="false">Este mês</button><button type="button" data-period="sixMonths" aria-pressed="false">Últimos 6 meses</button><button type="button" data-period="year" aria-pressed="false">Último ano</button><button type="button" data-period="custom" aria-pressed="false">Personalizado</button></div>
+      <div class="eco-date-range" id="ecoDateRange" hidden><div class="field"><label for="ecoFrom">Data inicial</label><input type="date" id="ecoFrom"></div><div class="field"><label for="ecoTo">Data final</label><input type="date" id="ecoTo"></div></div></div>
+      <div class="field"><label for="ecoPrinter">Impressora</label><select id="ecoPrinter"><option value="">Todas as impressoras</option></select></div>
+      <div class="eco-filter-actions"><button class="btn" id="ecoClear" type="button">Limpar</button><button class="btn btn-primary" id="ecoApply" type="button"><i class="fas fa-filter" aria-hidden="true"></i> Aplicar</button></div>
+      <p id="ecoFilterStatus" class="eco-filter-status" role="status" aria-live="polite"></p>
+      <span id="ecoScopeLabel" hidden>Todo o período</span>
     </section>
 
     <section class="eco-method-card" aria-label="Premissas dos indicadores">
-      <details class="eco-methodology"><summary>Premissas e referências das estimativas</summary>
+      <details class="eco-methodology"><summary>Premissas e referências</summary>
         <ul>
-          <li>O contador considera cada página como uma folha A4 simples; impressão frente e verso, tamanho, cobertura e origem do papel não são conhecidos.</li>
-          <li>Em “Todo o período”, usa-se a leitura mais recente de cada impressora. Em períodos delimitados, soma-se a variação entre leituras observadas no intervalo.</li>
-          <li>Água: 7,5 L por folha como referência de produção do papel; não significa água consumida pela impressora ou pela pela empresa</li>
-          <li>CO₂e: 4,64 g por folha A4; a estimativa considera o papel, não energia da impressora ou toner.</li>
-          <li>Custo: R$ 0,06 por folha, hipótese de resma com 500 folhas por cerca de R$ 30; sem toner, energia ou mão de obra.</li>
-          <li>Equivalente em árvores usa massa estimada do papel e a referência de 17 árvores por tonelada curta economizada. É uma equivalência, não uma contagem de árvores abatidas.</li>
+          <li>Cada página conta como uma folha A4 simples; frente e verso, tamanho, cobertura e origem do papel não são conhecidos.</li>
+          <li>“Todo o período” usa a leitura mais recente de cada impressora; períodos delimitados somam a variação entre leituras no intervalo.</li>
+          <li>Água: 7,5 L por folha (produção do papel). CO₂e: 4,64 g por folha. Custo: fator ECO da política. Sem toner ou energia.</li>
+          <li>Árvores: massa do papel × 17 árvores por tonelada curta. Equivalência estimada, não contagem de árvores abatidas. Na floresta do topo, cada árvore representa 5 equivalentes do período filtrado; são 20 árvores até 9 impressoras, mais uma por impressora adicional, até 40. Com todas cortadas, o cenário vira deserto.</li>
+          <li>Referências: estudo de ciclo de vida do papel (ScienceDirect), Universidade de Twente e EPA — endereços no README.</li>
         </ul>
-        <div class="eco-sources">Referências: <a href="https://www.sciencedirect.com/science/article/abs/pii/S0959652611004409" target="_blank" rel="noopener noreferrer">estudo de ciclo de vida do papel</a>, <a href="https://research.utwente.nl/en/publications/the-green-and-blue-water-footprint-of-paper-products-methodologic/" target="_blank" rel="noopener noreferrer">Universidade de Twente</a> e <a href="https://19january2017snapshot.epa.gov/sites/production/files/2015-09/documents/tesol.pdf" target="_blank" rel="noopener noreferrer">EPA</a>.</div>
       </details>
     </section>
   </main>
-  <footer><div style="color:grey;opacity:.2;font-size:12px;text-align:center;margin:2rem 0 20px"><p>Made by Felps</p></div></footer>
+  <footer><div class="made-by"><p>Made by Felps</p></div></footer>
   <script>
     (()=>{
       const $=id=>document.getElementById(id);
-      const numberFormat=new Intl.NumberFormat('pt-BR');
-      const factors={water:7.5,co2:0.00464,paper:0.06,trees:(0.06237*0.08*17)/907.185};
+      let regionalLocale=document.documentElement.lang||regionalLocale,regionalCurrency='BRL';
+      const numberFormat={format:value=>new Intl.NumberFormat(regionalLocale).format(value)};
+      let factors={water:0,co2:0,paper:0,trees:0};
       let period='all',applied={period:'all',from:'',to:'',printer:''},printers=[],observations=[],latestCounters=new Map(),spotlightMetrics=[],spotlightIndex=0;
       const spotlightIcon=$('ecoSpotlightIcon'),spotlightValue=$('ecoSpotlightValue');
+      /* Floresta-grafico: cada arvore = 5 eq. Quantidade pela frota,
+         transicao suave (Felipe, 2026-12-22): base 20 arvores ate 9
+         impressoras, +1 por impressora adicional, teto 40
+         (10 impressoras=21, 19=30, 29+=40). Deserto com todas
+         cortadas: 100/150/200 eq. conforme a quantidade. */
+      const ECO_EQ_PER_TREE=5;
+      const ecoForestTreeCount=fleet=>Math.min(40,20+Math.max(0,fleet-9));
+      let ecoForestBuiltFor=0;
+      function buildForest(treeCount){
+        if(treeCount===ecoForestBuiltFor)return;
+        ecoForestBuiltFor=treeCount;
+        const group=$('ecoForestTrees'),ns=$('ecoForest').namespaceURI;
+        group.replaceChildren();
+        for(let index=0;index<treeCount;index++){
+          const x=50+(1500/(treeCount-1))*index;
+          const wave=Math.sin(index*2.39)*22+Math.cos(index*1.13)*10;
+          const y=178+wave*.55;
+          const scale=.72+((index*37)%10)/22;
+          const tree=document.createElementNS(ns,'g');
+          tree.setAttribute('class',`eco-tree ${index%3===1?'pine-soft':'pine'}`);
+          tree.setAttribute('transform',`translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${scale.toFixed(2)})`);
+          const canopy=document.createElementNS(ns,'use');
+          canopy.setAttribute('href','#ecoPine');canopy.setAttribute('class','canopy');
+          const stump=document.createElementNS(ns,'use');
+          stump.setAttribute('href','#ecoStump');stump.setAttribute('class','stump');
+          tree.append(canopy,stump);group.append(tree);
+        }
+      }
+      function renderForest(treeEq,hasData){
+        const treeCount=ecoForestTreeCount(printers.length);
+        buildForest(treeCount);
+        const eq=hasData?Math.max(0,treeEq):0;
+        const cut=Math.min(treeCount,Math.floor(eq/ECO_EQ_PER_TREE));
+        const hero=document.querySelector('.eco-hero');
+        hero.style.setProperty('--eco-degrade',String(cut/treeCount));
+        hero.classList.toggle('is-desert',cut>=treeCount);
+        /* Cortes espalhados pela floresta, nao em bloco de um lado. */
+        const order=[...Array(treeCount).keys()].sort((a,b)=>((a*17)%treeCount)-((b*17)%treeCount)||a-b);
+        const cutSet=new Set(order.slice(0,cut));
+        document.querySelectorAll('#ecoForestTrees .eco-tree').forEach((tree,index)=>tree.classList.toggle('is-cut',cutSet.has(index)));
+        $('ecoForest').setAttribute('aria-label',hasData?`Floresta com ${treeCount-cut} de ${treeCount} árvores de pé; cada árvore cortada representa ${ECO_EQ_PER_TREE} árvores equivalentes do período filtrado.`:'Floresta do impacto ambiental, sem dados no período.');
+        return cut;
+      }
       function showSpotlightMetric(index,animate=false){
         if(!spotlightMetrics.length)return;
         spotlightIndex=index%spotlightMetrics.length;
         const metric=spotlightMetrics[spotlightIndex];
         if(animate)spotlightValue.classList.add('is-changing');
-        setTimeout(()=>{const current=spotlightMetrics[spotlightIndex];if(!current)return;$('ecoSpotlightLabel').textContent=current.label;spotlightValue.textContent=current.value;$('ecoSpotlightNote').textContent=current.note;spotlightIcon.className=`fas ${current.icon}`;spotlightValue.classList.remove('is-changing')},animate?220:0);
+        setTimeout(()=>{const current=spotlightMetrics[spotlightIndex];if(!current)return;$('ecoSpotlightLabel').textContent=current.label;spotlightValue.textContent=current.value;spotlightIcon.className=`fas ${current.icon}`;spotlightValue.classList.remove('is-changing')},animate?220:0);
       }
       const todayKey=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
       const dateKey=value=>{if(!value)return '';if(/^\d{4}-\d{2}-\d{2}$/.test(String(value)))return String(value);const d=new Date(value);return Number.isNaN(d.getTime())?String(value).slice(0,10):`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`};
@@ -168,9 +224,10 @@
       const inRange=(date,from,to)=>{const key=dateKey(date);return (!from||key>=from)&&(!to||key<=to)};
       const parseCounter=value=>{if(value===null||value===undefined||value==='')return null;if(typeof value==='number')return Number.isFinite(value)?value:null;const match=String(value).replace(/\u00a0/g,' ').match(/\d[\d.,]*/);if(!match)return null;const n=Number(match[0].replace(/\D/g,''));return Number.isFinite(n)?n:null};
       function counterFrom(snapshot){const direct=parseCounter(snapshot?.pageCounter);if(direct!==null)return direct;for(const section of snapshot?.maintenance?.sections||[]){const item=(section.items||[]).find(entry=>entry.dataType==='page_counter');const found=parseCounter(item?.value);if(found!==null)return found}return null}
-      async function json(path){const response=await fetch(`${path}${path.includes('?')?'&':'?'}t=${Date.now()}`,{cache:'no-store'});if(!response.ok)throw new Error(`HTTP ${response.status}`);return response.json()}
+      async function json(path){const response=await (window.PrintersShell?.fetch||fetch)(`${path}${path.includes('?')?'&':'?'}t=${Date.now()}`,{cache:'no-store'});if(!response.ok)throw new Error(`HTTP ${response.status}`);return response.json()}
       async function load(){
         try{
+          try{const policy=await json('api/policy');if(policy.regional){regionalLocale=policy.regional.locale||regionalLocale;regionalCurrency=policy.regional.currency||regionalCurrency}const eco=policy.ecoFactors||{};factors={water:eco.waterLitersPerPage||0,co2:eco.co2KgPerPage||0,paper:eco.paperCostPerPage||0,trees:eco.treesPerPage||0}}catch(policyError){console.error(policyError);factors=null;$('ecoNotice').textContent='Fatores ambientais indisponíveis; os indicadores estimados não são exibidos como zero.';$('ecoNotice').classList.add('show')}
           const index=await json('data/history/index.json');
           const records=await Promise.all((index.printers||[]).map(async meta=>{
             const snapshotFile=meta.snapshotFile||(meta.replacementsFile||'').replace('replacements.json','latest.json');
@@ -183,10 +240,10 @@
             if(counter===null&&readings.length)counter=parseCounter(readings[readings.length-1].pageCounter);
             return {serial,name:snapshot?.name||snapshot?.printerName||meta.name||serial,counter,readings};
           }));
-          printers=records.filter(item=>item.serial).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
+          printers=records.filter(item=>item.serial).sort((a,b)=>a.name.localeCompare(b.name,regionalLocale));
           printers.forEach(printer=>{if(printer.counter!==null)latestCounters.set(printer.serial,printer.counter);observations.push(...printer.readings)});
           const select=$('ecoPrinter');printers.forEach(printer=>select.add(new Option(printer.name,printer.serial)));
-          $('ecoApply').disabled=false;renderMainPanel();render();
+          $('ecoApply').disabled=false;render();
         }catch(error){$('ecoNotice').textContent='Não foi possível carregar o histórico de impressões. Abra esta página pelo serviço Printers e tente novamente.';$('ecoNotice').classList.add('show');$('ecoCoverage').textContent='Dados indisponíveis';$('ecoPrinterRows').innerHTML='<tr><td class="eco-empty" colspan="5">Histórico indisponível.</td></tr>';console.error(error)}
       }
       function pageRows(){
@@ -194,58 +251,60 @@
         if(applied.period==='all')return selected.map(item=>({printer:item,pages:latestCounters.has(item.serial)?latestCounters.get(item.serial):null}));
         return selected.map(item=>{const readings=item.readings;let total=0,measured=false;for(let i=1;i<readings.length;i++){const before=parseCounter(readings[i-1].pageCounter),after=parseCounter(readings[i].pageCounter),date=readings[i].collectedAt;if(before!==null&&after!==null&&after>=before&&inRange(date,applied.from,applied.to)){total+=after-before;measured=true}}return {printer:item,pages:measured?total:null}});
       }
-      const compact=value=>{if(value>=1e6)return `${new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1}).format(value/1e6)} mi`;if(value>=1e3)return `${new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1}).format(value/1e3)} mil`;return numberFormat.format(value)};
-      const currency=value=>new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(value);
-      const co2=value=>{const kg=value*factors.co2;return kg>=1000?`${new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1}).format(kg/1000)} t`:`${new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(kg)} kg`};
-      function renderMainPanel(){
-        const allTimeRows=printers.map(printer=>({printer,pages:latestCounters.has(printer.serial)?latestCounters.get(printer.serial):null}));
-        const allTimeKnown=allTimeRows.filter(item=>item.pages!==null),allTimeTotal=allTimeKnown.reduce((sum,item)=>sum+item.pages,0),hasAllTime=allTimeKnown.length>0;
-        $('ecoPages').textContent=hasAllTime?compact(allTimeTotal):'—';
+      const compact=value=>{if(value>=1e6)return `${new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:1}).format(value/1e6)} mi`;if(value>=1e3)return `${new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:1}).format(value/1e3)} mil`;return numberFormat.format(value)};
+      const currency=value=>new Intl.NumberFormat(regionalLocale,{style:'currency',currency:regionalCurrency}).format(value);
+      const co2=value=>{const kg=value*factors.co2;return kg>=1000?`${new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:1}).format(kg/1000)} t`:`${new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:2}).format(kg)} kg`};
+      function updateHero(total,has,knownCount){
+        $('ecoPages').textContent=knownCount>0?compact(total):'—';
         spotlightMetrics=[
-          {label:'Equivalente em árvores',value:hasAllTime?`${new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(allTimeTotal*factors.trees)} eq.`:'—',note:'Estimativa equivalente, não contagem de árvores abatidas.',icon:'fa-tree'},
-          {label:'Custo estimado do papel',value:hasAllTime?currency(allTimeTotal*factors.paper):'—',note:'Todo o período; papel A4, sem toner, energia ou mão de obra.',icon:'fa-coins'},
-          {label:'Água associada',value:hasAllTime?`${compact(allTimeTotal*factors.water)} L`:'—',note:'Todo o período; referência de produção do papel.',icon:'fa-droplet'},
-          {label:'CO₂e emitido pelo papel',value:hasAllTime?co2(allTimeTotal):'—',note:'Todo o período; estimativa associada ao papel.',icon:'fa-cloud'},
+          {label:'Equivalente em árvores',value:has?`${new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:2}).format(total*factors.trees)} eq.`:'—',icon:'fa-tree'},
+          {label:'Custo estimado do papel',value:has?currency(total*factors.paper):'—',icon:'fa-coins'},
+          {label:'Água associada',value:has?`${compact(total*factors.water)} L`:'—',icon:'fa-droplet'},
+          {label:'CO₂e emitido pelo papel',value:has?co2(total):'—',icon:'fa-cloud'},
         ];
         spotlightIndex=0;showSpotlightMetric(spotlightIndex);
+        renderForest(has?total*factors.trees:0,has);
       }
       function render(){
-        const rows=pageRows(),known=rows.filter(item=>item.pages!==null),total=known.reduce((sum,item)=>sum+item.pages,0),has=known.length>0;
+        const rows=pageRows(),known=rows.filter(item=>item.pages!==null),total=known.reduce((sum,item)=>sum+item.pages,0),has=known.length>0&&!!factors;
         const periodLabels={all:'Todo o período',today:'Hoje',month:'Este mês',sixMonths:'Últimos 6 meses',year:'Último ano',custom:'Período personalizado'};
         const label=period==='custom'?`${applied.from||'início'} a ${applied.to||'hoje'}`:periodLabels[period];
         $('ecoScopeLabel').textContent=label;
-        $('ecoWater').textContent=has?`${compact(total*factors.water)} L`:'—';$('ecoCo2').textContent=has?co2(total):'—';$('ecoTrees').textContent=has?`${new Intl.NumberFormat('pt-BR',{maximumFractionDigits:2}).format(total*factors.trees)} eq.`:'—';$('ecoCost').textContent=has?currency(total*factors.paper):'—';
+        $('ecoWater').textContent=has?`${compact(total*factors.water)} L`:'—';$('ecoCo2').textContent=has?co2(total):'—';$('ecoTrees').textContent=has?`${new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:2}).format(total*factors.trees)} eq.`:'—';$('ecoCost').textContent=has?currency(total*factors.paper):'—';
         $('ecoCoverage').textContent=`Contadores disponíveis para ${known.length} de ${rows.length} impressoras`;
+        updateHero(total,has,known.length);
         const body=$('ecoPrinterRows'),foot=$('ecoPrinterFoot');body.replaceChildren();foot.replaceChildren();
         if(!rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=5;td.className='eco-empty';td.textContent='Nenhuma impressora disponível para os filtros.';tr.append(td);body.append(tr);return}
-        rows.sort((a,b)=>(b.pages??-1)-(a.pages??-1)||a.printer.name.localeCompare(b.printer.name,'pt-BR')).forEach(item=>{
+        rows.sort((a,b)=>(b.pages??-1)-(a.pages??-1)||a.printer.name.localeCompare(b.printer.name,regionalLocale)).forEach(item=>{
           const tr=document.createElement('tr'),name=document.createElement('td');name.className='eco-printer-cell';
           const identity=document.createElement('div');identity.className='eco-printer-identity';
           const copy=document.createElement('span');copy.className='eco-printer-copy';const printerName=document.createElement('strong');printerName.textContent=item.printer.name;const serial=document.createElement('small');serial.textContent=item.printer.serial;copy.append(printerName,serial);identity.append(copy);name.append(identity);
           const pages=document.createElement('td');pages.className='eco-pages-cell';const pageValue=document.createElement('strong'),share=document.createElement('small');
           if(item.pages===null){pageValue.textContent='—';share.textContent='sem contador no período';pages.append(pageValue,share)}
           else {
-            const ratio=total?item.pages/total*100:0,treeEstimate=item.pages*factors.trees,displayedTrees=Math.round(treeEstimate*2)/2,completeTrees=Math.floor(displayedTrees),hasHalfTree=displayedTrees-completeTrees>=.5;
-            const treeCountText=new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1}).format(displayedTrees);
-            pageValue.textContent=numberFormat.format(item.pages);share.textContent=`${new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1}).format(ratio)}% do total · ${treeCountText} eq. em árvores`;
+            const ratio=total?item.pages/total*100:0,treeEstimate=factors?item.pages*factors.trees:0,displayedTrees=Math.round(treeEstimate*2)/2,completeTrees=Math.floor(displayedTrees),hasHalfTree=displayedTrees-completeTrees>=.5;
+            const treeCountText=new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:1}).format(displayedTrees);
+            pageValue.textContent=numberFormat.format(item.pages);share.textContent=`${new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:1}).format(ratio)}% do total · ${treeCountText} eq. em árvores`;
             const grove=document.createElement('span');grove.className='eco-tree-grove';grove.setAttribute('role','img');grove.setAttribute('aria-label',`Aproximadamente ${treeCountText} árvores equivalentes ao papel. Cada ícone inteiro representa uma árvore e o último pode representar meia árvore; não é contagem real de árvores abatidas.`);grove.title='Cada árvore inteira equivale a 1 unidade estimada; a meia árvore final equivale a 0,5. Não representa árvores efetivamente abatidas.';
             for(let index=0;index<completeTrees;index++){const tree=document.createElement('i');tree.className='fas fa-tree eco-tree-full';tree.setAttribute('aria-hidden','true');grove.append(tree)}
             if(hasHalfTree){const tree=document.createElement('span');tree.className='fas fa-tree eco-tree-half';tree.setAttribute('aria-hidden','true');const fill=document.createElement('i');fill.className='fas fa-tree eco-tree-half-fill';fill.setAttribute('aria-hidden','true');tree.append(fill);grove.append(tree)}
-            pages.append(pageValue,share,grove)
+            const bar=document.createElement('span');bar.className='eco-share-bar';const fill=document.createElement('span');fill.style.width=`${Math.max(2,ratio)}%`;bar.append(fill);pages.append(pageValue,bar,share,grove)
           }
-          const water=document.createElement('td');water.className='eco-value';const waterValue=document.createElement('strong');waterValue.textContent=item.pages===null?'—':`${compact(item.pages*factors.water)} L`;water.append(waterValue);
-          const carbon=document.createElement('td');carbon.className='eco-value';const carbonValue=document.createElement('strong');carbonValue.textContent=item.pages===null?'—':co2(item.pages);carbon.append(carbonValue);
-          const cost=document.createElement('td');cost.className='eco-value';const costValue=document.createElement('strong');costValue.textContent=item.pages===null?'—':currency(item.pages*factors.paper);cost.append(costValue);
+          const water=document.createElement('td');water.className='eco-value';const waterValue=document.createElement('strong');waterValue.textContent=item.pages===null||!factors?'—':`${compact(item.pages*factors.water)} L`;water.append(waterValue);
+          const carbon=document.createElement('td');carbon.className='eco-value';const carbonValue=document.createElement('strong');carbonValue.textContent=item.pages===null||!factors?'—':co2(item.pages);carbon.append(carbonValue);
+          const cost=document.createElement('td');cost.className='eco-value';const costValue=document.createElement('strong');costValue.textContent=item.pages===null||!factors?'—':currency(item.pages*factors.paper);cost.append(costValue);
           tr.append(name,pages,water,carbon,cost);body.append(tr)
         });
         const totalRow=document.createElement('tr'),totalLabel=document.createElement('th');totalLabel.scope='row';totalLabel.textContent='Total do período';totalRow.append(totalLabel);
         [has?numberFormat.format(total):'—',has?`${compact(total*factors.water)} L`:'—',has?co2(total):'—',has?currency(total*factors.paper):'—'].forEach(value=>{const cell=document.createElement('td');cell.className='eco-value';const strong=document.createElement('strong');strong.textContent=value;cell.append(strong);totalRow.append(cell)});
         foot.append(totalRow);
       }
-      $('ecoPeriodOptions').addEventListener('click',event=>{const button=event.target.closest('button[data-period]');if(!button)return;period=button.dataset.period;$('ecoPeriodOptions').querySelectorAll('button').forEach(item=>item.classList.toggle('active',item===button));$('ecoDateRange').hidden=period!=='custom'});
-      $('ecoApply').addEventListener('click',()=>{const range=periodRange(period);if(period==='custom'&&!range.from){$('ecoNotice').textContent='Informe a data inicial para usar o período personalizado.';$('ecoNotice').classList.add('show');return}if(period==='custom'&&range.from&&range.to&&range.from>range.to){$('ecoNotice').textContent='A data inicial precisa ser anterior à data final.';$('ecoNotice').classList.add('show');return}$('ecoNotice').classList.remove('show');applied={period,from:range.from,to:range.to,printer:$('ecoPrinter').value};render()});
-      $('ecoClear').addEventListener('click',()=>{period='all';applied={period:'all',from:'',to:'',printer:''};$('ecoPrinter').value='';$('ecoFrom').value='';$('ecoTo').value='';$('ecoDateRange').hidden=true;$('ecoPeriodOptions').querySelectorAll('button').forEach(button=>button.classList.toggle('active',button.dataset.period==='all'));$('ecoNotice').classList.remove('show');render()});
-      setInterval(()=>{if(spotlightMetrics.length)showSpotlightMetric(spotlightIndex+1,true)},5000);
+      const periodNames={all:'Todo o período',today:'Hoje',month:'Este mês',sixMonths:'Últimos 6 meses',year:'Último ano',custom:'Personalizado'};
+      function updateEcoFilterStatus(){const periodText=applied.period==='custom'?`${applied.from||'sem data inicial'} a ${applied.to||'sem data final'}`:(periodNames[applied.period]||applied.period);const printerName=applied.printer?printers.find(item=>item.serial===applied.printer)?.name||'impressora selecionada':'todas as impressoras';$('ecoFilterStatus').textContent=`Filtros aplicados: ${periodText}; ${printerName}.`}
+      $('ecoPeriodOptions').addEventListener('click',event=>{const button=event.target.closest('button[data-period]');if(!button)return;period=button.dataset.period;$('ecoPeriodOptions').querySelectorAll('button').forEach(item=>{const active=item===button;item.classList.toggle('active',active);item.setAttribute('aria-pressed',String(active))});$('ecoDateRange').hidden=period!=='custom'});
+      $('ecoApply').addEventListener('click',()=>{const range=periodRange(period);if(period==='custom'&&!range.from){$('ecoNotice').textContent='Informe a data inicial para usar o período personalizado.';$('ecoNotice').classList.add('show');return}if(period==='custom'&&range.from&&range.to&&range.from>range.to){$('ecoNotice').textContent='A data inicial precisa ser anterior à data final.';$('ecoNotice').classList.add('show');return}$('ecoNotice').classList.remove('show');applied={period,from:range.from,to:range.to,printer:$('ecoPrinter').value};render();updateEcoFilterStatus()});
+      $('ecoClear').addEventListener('click',()=>{period='all';applied={period:'all',from:'',to:'',printer:''};$('ecoPrinter').value='';$('ecoFrom').value='';$('ecoTo').value='';$('ecoDateRange').hidden=true;$('ecoPeriodOptions').querySelectorAll('button').forEach(button=>{const active=button.dataset.period==='all';button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active))});$('ecoNotice').classList.remove('show');render();updateEcoFilterStatus()});
+      PrintersShell.every(5000,()=>{if(spotlightMetrics.length)showSpotlightMetric(spotlightIndex+1,true)});
       load();
     })();
   </script>

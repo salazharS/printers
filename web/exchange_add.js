@@ -4,15 +4,16 @@
   const errorBox=document.getElementById('exchangeFormError');
   const submit=form.querySelector('[type="submit"]');
   const dateField=form.elements.replacementDate,unknownDate=form.elements.dateUnknown;
+  form.setAttribute('aria-busy','true');
   const eventId=new URLSearchParams(location.search).get('eventId');
   let catalog=null,editingEvent=null,formReady=false;
   const api=async(path,payload)=>{
     let response;
-    try{response=await fetch(path,payload?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}:{cache:'no-store'})}
+    try{response=await (window.PrintersShell?.fetch||fetch)(path,payload?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}:{cache:'no-store'})}
     catch{throw Error('Não foi possível conectar ao serviço Printers.')}
     const result=await response.json();if(!response.ok)throw Error(result.error||'Falha ao processar solicitação.');return result;
   };
-  const fail=error=>{errorBox.textContent=error.message;errorBox.hidden=false;message.textContent='';submit.disabled=true};
+  const fail=error=>{errorBox.textContent=error.message;errorBox.hidden=false;message.textContent='';submit.disabled=true;form.setAttribute('aria-busy','false')};
   const populateConsumables=selectedKey=>{
     const printer=catalog.printers.find(item=>item.serial===form.elements.serial.value);
     const options=(printer?.consumables||[]).map(item=>new Option(`${item.name} · ${item.key}`,item.key));
@@ -37,7 +38,7 @@
         document.getElementById('exchangeBreadcrumb').textContent='Editar troca';
         document.getElementById('exchangeSubmitLabel').textContent='Salvar alterações';
         if(!catalog.printers.some(printer=>printer.serial===editingEvent.serial)){
-          form.elements.serial.add(new Option(`${editingEvent.printerName||editingEvent.serial} · fora da frota ativa`,editingEvent.serial));
+          form.elements.serial.add(new Option(`${editingEvent.printerName||editingEvent.serial} · fora das impressoras ativas`,editingEvent.serial));
         }
         form.elements.serial.value=editingEvent.serial||'';
       }else{
@@ -51,18 +52,18 @@
         const date=editingEvent.detectedAt&&editingEvent.dateStatus!=='unknown'?String(editingEvent.detectedAt).slice(0,10):'';
         dateField.value=date;setUnknownDate(!date);
       }
-      formReady=true;message.textContent='';errorBox.hidden=true;updateSubmitAvailability();
+      formReady=true;message.textContent='';errorBox.hidden=true;updateSubmitAvailability();form.setAttribute('aria-busy','false');
     }catch(error){fail(error);form.querySelectorAll('input,select,button[type="submit"]').forEach(field=>field.disabled=true)}
   };
   unknownDate.addEventListener('change',()=>setUnknownDate(unknownDate.checked));
   form.addEventListener('submit',async event=>{
-    event.preventDefault();if(!formReady||submit.disabled)return;message.textContent='';message.classList.remove('error');submit.disabled=true;
+    event.preventDefault();if(!formReady||submit.disabled)return;message.textContent='Registrando troca…';message.classList.remove('error');submit.disabled=true;form.setAttribute('aria-busy','true');
     const payload={serial:form.elements.serial.value,consumableKey:form.elements.consumableKey.value,replacementDate:unknownDate.checked?'':dateField.value};
     try{
       const result=editingEvent?await api('/api/replacements/manual/update',{...payload,eventId:editingEvent.eventId}):await api('/api/replacements/manual',payload);
       message.textContent=editingEvent?'Alterações salvas.':result.stockUnitsConsumed?'Troca registrada; uma unidade disponível foi baixada do estoque.':unknownDate.checked?'Troca registrada sem data; o estoque não foi alterado.':'Troca registrada.';
       setTimeout(()=>location.assign('trocas_dashboard.html'),850);
-    }catch(error){message.textContent=error.message;message.classList.add('error');submit.disabled=false}
+    }catch(error){message.textContent=error.message;message.classList.add('error');submit.disabled=false;form.setAttribute('aria-busy','false')}
     finally{if(formReady&&!message.classList.contains('error'))updateSubmitAvailability()}
   });
   init();

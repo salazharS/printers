@@ -2,12 +2,25 @@ __pycache__/
 *.py[cod]
 *.tmp
 .env
-config/*.json
-config/*.dpapi
-config/*.txt
-config/*.key
-config/*.pem
+# Dados operacionais e segredos nunca entram no git.
+# (arquivos já rastreados, como exemplos, não são afetados)
+config/
 data/
+logs/
+*.log
+*.dpapi
+*.key
+*.pem
+*.pfx
+*.crt
 .build/
 *.exe
 *.zip
+
+.backup-pre-roadmap/
+*.bak-*
+-novo.txt
+*-novo.txt
+# Notas locais de trabalho, fora do repo.
+/AUDITORIA_VISUAL_E_ROADMAP.md
+/DIARIO.md

@@ -3,10 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Impressoras</title>
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-    <script defer src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
-    <link rel="stylesheet" href="app_theme.css">
+    <title>Impressoras · Printers</title>
+    <link rel="stylesheet" href="icons.css">
+  <script src="escape.js"></script>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg"><link rel="stylesheet" href="app_theme.css">
     <script src="maintenance_display.js"></script>
 </head>
 <body class="printer-dashboard">
@@ -24,47 +24,47 @@
   <main class="main-content">
     <nav class="breadcrumb" aria-label="Você está em"><a href="home.html"><i class="fas fa-home" aria-hidden="true"></i> Início</a><i class="fas fa-chevron-right" aria-hidden="true"></i><span>Impressoras</span></nav>
     <header class="page-heading report-page-heading">
-      <div><h1>Painel de impressoras</h1><p>Status, localização, contadores e manutenção dos equipamentos.</p></div>
+      <div><h1>Impressoras</h1><p>Status, localização, contadores e manutenção dos equipamentos.</p></div>
     </header>
 
         <!-- Stats Cards -->
         <div class="stats-grid">
-            <div class="stat-card" onclick="showPrintersByStatus('all')">
+            <button class="stat-card" type="button" data-status-filter="all" aria-haspopup="dialog" aria-controls="statusModal">
                 <div class="stat-header">
                     <div class="stat-title">Total de Impressoras</div>
                     <div class="stat-icon online">
-                        <i class="fas fa-print"></i>
+                        <i class="fas fa-print" aria-hidden="true"></i>
                     </div>
                 </div>
                 <div class="stat-value" id="totalPrinters">—</div>
-            </div>
-            <div class="stat-card" onclick="showPrintersByStatus('online')">
+            </button>
+            <button class="stat-card" type="button" data-status-filter="online" aria-haspopup="dialog" aria-controls="statusModal">
                 <div class="stat-header">
                     <div class="stat-title">Saudáveis</div>
                     <div class="stat-icon online">
-                        <i class="fas fa-check-circle"></i>
+                        <i class="fas fa-check-circle" aria-hidden="true"></i>
                     </div>
                 </div>
                 <div class="stat-value" id="onlinePrinters">—</div>
-            </div>
-            <div class="stat-card" onclick="showPrintersByStatus('alert')">
+            </button>
+            <button class="stat-card" type="button" data-status-filter="alert" aria-haspopup="dialog" aria-controls="statusModal">
                 <div class="stat-header">
                     <div class="stat-title">Alerta</div>
                     <div class="stat-icon alerta">
-                        <i class="fas fa-exclamation-triangle"></i>
+                        <i class="fas fa-exclamation-triangle" aria-hidden="true"></i>
                     </div>
                 </div>
                 <div class="stat-value" id="alertPrinters">—</div>
-            </div>
-            <div class="stat-card" onclick="showPrintersByStatus('error')">
+            </button>
+            <button class="stat-card" type="button" data-status-filter="error" aria-haspopup="dialog" aria-controls="statusModal">
                 <div class="stat-header">
                     <div class="stat-title">Com Problemas</div>
                     <div class="stat-icon error">
-                        <i class="fas fa-times-circle"></i>
+                        <i class="fas fa-times-circle" aria-hidden="true"></i>
                     </div>
                 </div>
                 <div class="stat-value" id="errorPrinters">—</div>
-            </div>
+            </button>
         </div>
 
         <!-- Filters Section -->
@@ -75,7 +75,7 @@
         <div class="filters-section">
             <div class="filters-grid">
                 <div class="filter-group">
-                    <label>Status</label>
+                    <label for="statusFilter">Status</label>
                     <select id="statusFilter">
                         <option value="">Todos os Status</option>
                         <option value="online">Conectada</option>
@@ -85,7 +85,7 @@
                     </select>
                 </div>
                 <div class="filter-group">
-                    <label>Localização</label>
+                    <label for="locationFilter">Localização</label>
                     <select id="locationFilter">
                         <option value="">Todas as Localizações</option>
                     </select>
@@ -133,14 +133,13 @@
                 <table class="printers-table" id="printersTable" style="display: none;">
                     <thead>
                         <tr>
-                            <th><input type="checkbox" id="selectAll"></th>
                             <th>Nome da Impressora</th>
                             <th>Patrimônio</th>
                             <th>Número de série</th>
                             <th>Modelo</th>
                             <th>Localização</th>
                             <th>Status</th>
-                            <th>Pool de suprimentos</th>
+                            <th title="Estoque compartilhado entre impressoras compatíveis">Pool de suprimentos</th>
                             <th>Consumíveis</th>
                             <th>Ações</th>
                         </tr>
@@ -160,11 +159,11 @@
             </div>
         </div>
     <!-- Modal de status acompanha o conteúdo principal na navegação interna. -->
-    <div id="statusModal" class="modal">
-        <div class="modal-content">
+    <div id="statusModal" class="modal" aria-hidden="true">
+        <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="statusModalTitle" tabindex="-1">
             <div class="modal-header">
                 <h2 class="modal-title" id="statusModalTitle">Impressoras por Status</h2>
-                <button class="close" onclick="closeStatusModal()">&times;</button>
+                <button class="close" type="button" id="closeStatusModal" aria-label="Fechar lista de impressoras">&times;</button>
             </div>
             <div class="modal-body">
                 <div id="statusModalContent">
@@ -175,23 +174,6 @@
     </div>
     </main>
 
-    <div id="reportContent" style="display:none;">
-        <h1>Relatório de Impressoras</h1>
-        
-        <h2>Resumo</h2>
-        <div>
-            Total: <span id="r_totalPrinters"></span> |
-            Conectadas: <span id="r_onlinePrinters"></span> |
-            Erro: <span id="r_errorPrinters"></span> |
-            Alertas: <span id="r_alertPrinters"></span>
-        </div>
-
-        <h2>Status das Impressoras</h2>
-        <canvas id="statusChart"></canvas>
-
-        <h2>Relatório Detalhado</h2>
-        <div id="r_table"></div>
-     </div>
     <!-- Toast Container -->
     <div class="toast-container" id="toastContainer"></div>
 
@@ -203,6 +185,8 @@
         let currentPage = 1;
         let rowsPerPage = 20;
         let expandedPrinterId = null;
+        let barsAnimatedOnce = false;
+        let expansionSettledOpen = false;
         let printersDataAvailable = false;
         let printerDataStateMessage = 'Os retratos das impressoras ainda não estão disponíveis.';
 
@@ -212,8 +196,8 @@
         let lastError;
         for (let attempt = 0; attempt < 2; attempt++) {
             try {
-                const response = await fetch(url, options);
-                if (!response.ok) throw new Error(`Falha HTTP ${response.status} ao carregar dados da frota`);
+                const response = await PrintersShell.fetch(url, options);
+                if (!response.ok) throw new Error(`Falha HTTP ${response.status} ao carregar dados das impressoras`);
                 return await response.json();
             } catch (error) {
                 lastError = error;
@@ -225,32 +209,11 @@
 
     async function loadPrinterData() {
         try {
-            const timestamp = new Date().getTime();
-            const index = await fetchJsonWithRetry(`data/history/index.json?t=${timestamp}`, {
-                cache: 'no-cache',
-                headers: { 'Cache-Control': 'no-cache', 'Pragma': 'no-cache' }
-            });
-
-
-
-            if (!Array.isArray(index.printers)) throw new Error('Índice inválido');
-            const printers = (await Promise.all(index.printers.map(async printer => {
-                const snapshotFile = printer.snapshotFile || (printer.replacementsFile || '').replace('replacements.json', 'latest.json');
-                if (!snapshotFile) throw new Error('Snapshot não informado');
-                const snapshot = await fetchJsonWithRetry(`data/history/${snapshotFile}?t=${timestamp}`, {cache:'no-cache'});
-
-
-                if (!snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot) || typeof snapshot.status !== 'string') throw new Error('Snapshot inválido');
-                return snapshot;
-            })));
-            if (!printers.length) {
-                const legacyResponse = await fetch(`collected_data.json?t=${timestamp}`, {cache:'no-cache'});
-                if (legacyResponse.ok) {
-                    const legacy = await legacyResponse.json();
-                    if (!Array.isArray(legacy) || legacy.some(snapshot => !snapshot || typeof snapshot !== 'object' || Array.isArray(snapshot) || typeof snapshot.status !== 'string')) throw new Error('Retratos legados inválidos');
-                    printers.push(...legacy);
-                }
-            }
+            // Agregado do backend: retratos já com displayStatus/tone,
+            // sem baixar índice e um snapshot por impressora.
+            const payload = await fetchJsonWithRetry('/api/printer-status', {cache: 'no-store'});
+            const printers = Array.isArray(payload.printers) ? payload.printers : [];
+            if (printers.some(snapshot => !snapshot || typeof snapshot !== 'object' || typeof snapshot.status !== 'string')) throw new Error('Retratos inválidos');
 
             if (!printers.length) {
                 printersData = [];
@@ -309,21 +272,21 @@
             });
         }
 
-        function isMonitorStatusAlert(status) {
-            const normalized = String(status || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR');
-            return Boolean(normalized && !['em espera', 'imprimindo', 'pronta', 'sleep'].includes(normalized));
+        function isMonitorStatusAlert(printer) {
+            // Estado calculado no backend (operationalState/monitorAlert);
+            // a página só renderiza, sem lista de estados normais.
+            if (printer.operationalState) return Boolean(printer.operationalState.monitorAlert);
+            return Boolean(printer.monitorAlert);
         }
 
         function getPrinterAlertMessages(printer) {
             const messages = [];
             const monitorStatus = String(printer.monitorStatus || '').trim();
-            if (isMonitorStatusAlert(monitorStatus)) {
+            if (isMonitorStatusAlert(printer)) {
                 messages.push(`Alerta: ${monitorStatus}`);
             }
-            getConsumables(printer).forEach(consumable => {
-                if (consumable.percentage > 0 && consumable.percentage <= 10) {
-                    messages.push(`Alerta: ${consumable.name} em ${consumable.percentage}%`);
-                }
+            (printer.operationalState?.lowSupplies || []).forEach(consumable => {
+                messages.push(`Alerta: ${consumable.name} em ${consumable.percentage}%`);
             });
             return [...new Set(messages)];
         }
@@ -500,6 +463,9 @@
 
         // Função para obter cor do status
         function getStatusColor(printer) {
+            // Estado calculado no backend (/api/printer-status); o cálculo
+            // abaixo é só compatibilidade com retrato sem displayStatus.
+            if (printer.displayStatus) return printer.displayStatus;
             if (printer.errorMessage) return 'error';
             if (printer.status === 'error') return 'error';
             if (printer.status === 'offline') return 'offline';
@@ -519,22 +485,23 @@
             toast.className = `toast ${type}`;
             
             const iconMap = {
-                'error': '!',
-                'alerta': '⚠',
-                'success': '✓'
+                'error': 'fa-times-circle',
+                'alerta': 'fa-triangle-exclamation',
+                'success': 'fa-check-circle'
             };
             
             toast.innerHTML = `
                 <div class="toast-content">
-                    <div class="toast-icon">${iconMap[type] || '!'}</div>
+                    <div class="toast-icon"><i class="fas ${iconMap[type] || 'fa-triangle-exclamation'}" aria-hidden="true"></i></div>
                     <div class="toast-message">
                         <div class="toast-title">${escapeHtml(title)}</div>
                         <div class="toast-text">${escapeHtml(message)}</div>
                     </div>
                 </div>
-                <button class="toast-close" onclick="removeToast(this.parentElement)">&times;</button>
+                <button class="toast-close" type="button" aria-label="Fechar aviso">&times;</button>
             `;
             
+            toast.querySelector('.toast-close').addEventListener('click', () => removeToast(toast));
             toastContainer.appendChild(toast);
             
             // Auto remove after duration
@@ -558,14 +525,13 @@
         // Notifica níveis críticos de qualquer consumível percentual
         function checkLowConsumables() {
             printersData.forEach(printer => {
-                getConsumables(printer).forEach(consumable => {
-                    if (consumable.percentage <= 0) {
-                        createToast('error', 'Consumível esgotado',
-                            `${printer.name} - ${consumable.name} está em 0%`);
-                    } else if (consumable.percentage <= 10) {
-                        createToast('alerta', 'Alerta de consumível',
-                            `${printer.name} - ${consumable.name} está em ${consumable.percentage}%`);
-                    }
+                (printer.operationalState?.emptySupplies || []).forEach(consumable => {
+                    createToast('error', 'Consumível esgotado',
+                        `${printer.name} - ${consumable.name} está em 0%`);
+                });
+                (printer.operationalState?.lowSupplies || []).forEach(consumable => {
+                    createToast('alerta', 'Alerta de consumível',
+                        `${printer.name} - ${consumable.name} está em ${consumable.percentage}%`);
                 });
                 
                 if (printer.status === 'error') {
@@ -610,17 +576,17 @@
             const content = document.getElementById('statusModalContent');
             
             if (filteredPrinters.length === 0) {
-                content.innerHTML = '<p style="text-align: center; color: #666; padding: 2rem;">Nenhuma impressora encontrada nesta categoria.</p>';
+                content.innerHTML = '<p style="text-align: center; color: var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,#5b6b7c))))))); padding: 2rem;">Nenhuma impressora encontrada nesta categoria.</p>';
             } else {
                 content.innerHTML = `
                     <div style="display: grid; gap: 1rem;">
                         ${filteredPrinters.map(printer => `
-                            <div style="background: #f8f9fa; border-radius: 8px; padding: 1rem; border-left: 4px solid ${getStatusColorHex(getStatusColor(printer))};">
+                            <div style="background: color-mix(in srgb,var(--theme-muted,#5b6b7c) 6%,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,#ffffff)))))))); border-radius: 8px; padding: 1rem; border-left: 4px solid ${getStatusColorHex(getStatusColor(printer))};">
                                 <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
                                     <strong>${escapeHtml(printer.name)}</strong>
                                     <span class="status-badge status-${escapeHtml(getStatusColor(printer))}">${escapeHtml(getStatusText(getStatusColor(printer)))}</span>
                                 </div>
-                                <div style="color: #666; font-size: 0.9rem;">
+                                <div style="color: var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,#5b6b7c))))))); font-size: 0.9rem;">
                                     <div>Patrimônio: ${escapeHtml(printer.assetTag || '')} | Número de série: ${escapeHtml(printer.serial || '')}</div>
                                     <div>IP: ${escapeHtml(printer.ip || '')} | Localização: ${escapeHtml(printer.location || '')}</div>
                                 </div>
@@ -629,7 +595,7 @@
                                     <div style="margin-top: 0.5rem;">
                                         <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
                                             ${getConsumables(printer).map(consumable => `
-                                                <span style="background: white; padding: 0.25rem 0.5rem; border-radius: 4px; font-size: 0.8rem; border: 1px solid #ddd;">
+                                                <span style="background: var(--theme-surface,#ffffff); color: var(--theme-text,#24364b); padding: 0.25rem 0.5rem; border-radius: 4px; font-size: 0.8rem; border: 1px solid var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,#dfe7ef)))))));">
                                                     <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: ${consumable.color}; margin-right: 0.25rem;"></span>
                                                     ${escapeHtml(consumable.name)}: ${escapeHtml(consumable.percentage)}
                                                 </span>
@@ -644,14 +610,15 @@
             }
             
             document.getElementById('statusModal').style.display = 'block';
+            document.getElementById('statusModal').setAttribute('aria-hidden', 'false');
         }
 
         function getStatusColorHex(status) {
             switch(status) {
-                case 'error': return '#e74c3c';
-                case 'alerta': return '#f39c12';
-                case 'online': return '#27ae60';
-                default: return '#3498db';
+                case 'error': return 'var(--theme-danger,#c43d3d)';
+                case 'alerta': return 'var(--theme-warning,#f39c12)';
+                case 'online': return 'var(--theme-success,#16845b)';
+                default: return 'var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,#1767a8)))))))';
             }
         }
 
@@ -667,6 +634,7 @@
 
         function closeStatusModal() {
             document.getElementById('statusModal').style.display = 'none';
+            document.getElementById('statusModal').setAttribute('aria-hidden', 'true');
         }
 
         function updateStats() {
@@ -685,13 +653,11 @@
             document.getElementById('alertPrinters').textContent = alertPrinters.length;
         }
 
-        function escapeHtml(value) {
-            return String(value ?? '').replace(/[&<>"']/g, character => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[character]));
-        }
+        const escapeHtml = window.PrintersEscape.html;
 
         function getConsumableColor(name) {
             const value = String(name || '').toLowerCase();
-            if (/toner|cartucho/.test(value)) return '#202124';
+            if (/toner|cartucho/.test(value)) return 'var(--toner-meter,#202124)';
             if (/drum|tambor|cilindro/.test(value)) return '#2878b5';
             if (/fuser|fusor/.test(value)) return '#e67e22';
             if (/laser|l[aá]ser/.test(value)) return '#8e44ad';
@@ -718,7 +684,7 @@
                 });
             });
             if (!consumables.some(item => /toner|cartucho/i.test(item.name))) {
-                (printer.toners || []).forEach(toner => add(translateMaintenanceText(`Toner ${toner.name}`), toner.level));
+                (printer.toners || []).forEach(toner => add(translateMaintenanceText(/^toner\b/i.test(String(toner.name || '')) ? toner.name : `Toner ${toner.name}`), toner.level));
             }
             return consumables;
         }
@@ -844,7 +810,7 @@
             root.appendChild(title);
 
             const monitorStatus = String(printer.monitorStatus || '').trim();
-            if (isMonitorStatusAlert(monitorStatus)) {
+            if (isMonitorStatusAlert(printer)) {
                 const alert = document.createElement('div');
                 alert.className = 'printer-monitor-alert';
                 alert.textContent = `Alerta: ${monitorStatus}`;
@@ -944,9 +910,24 @@
             return root;
         }
 
+        const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        function collapsePrinterDetails() {
+            const anim = document.querySelector('.printer-expansion-anim.open');
+            expandedPrinterId = null;
+            expansionSettledOpen = false;
+            if (!anim || reducedMotion()) { renderTable(); return; }
+            anim.classList.remove('open');
+            setTimeout(renderTable, 290);
+        }
         function togglePrinterDetails(id) {
-            expandedPrinterId = expandedPrinterId === id ? null : id;
+            if (expandedPrinterId === id) { collapsePrinterDetails(); return; }
+            expandedPrinterId = id;
+            expansionSettledOpen = false;
             renderTable();
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+                document.querySelector('.printer-expansion-anim')?.classList.add('open');
+                expansionSettledOpen = true;
+            }));
         }
 
         function renderTable() {
@@ -958,7 +939,7 @@
             if (pageData.length === 0) {
                 const row = document.createElement('tr');
                 const cell = document.createElement('td');
-                cell.colSpan = 10;
+                cell.colSpan = 9;
                 cell.className = 'loading';
                 cell.textContent = 'Nenhuma impressora encontrada com os filtros aplicados.';
                 row.appendChild(cell);
@@ -973,7 +954,6 @@
                 const row = document.createElement('tr');
                 const safeId = Number(printer.id);
                 row.innerHTML = `
-                    <td><input type="checkbox" value="${safeId}"></td>
                     <td><div class="printer-name">${escapeHtml(printer.name)}</div><div class="printer-ip">${escapeHtml(printer.ip)}</div></td>
                     <td>${escapeHtml(printer.assetTag || '')}</td>
                     <td>${escapeHtml(printer.serial || '')}</td>
@@ -986,13 +966,15 @@
                 const actionCell = row.lastElementChild.firstElementChild;
                 const detailButton = document.createElement('button');
                 detailButton.className = 'btn-icon printer-details-toggle';
-                detailButton.title = expandedPrinterId === printer.id ? 'Recolher detalhes' : 'Ver detalhes abaixo';
-                detailButton.setAttribute('aria-expanded', expandedPrinterId === printer.id ? 'true' : 'false');
-                detailButton.innerHTML = `<i class="fas ${expandedPrinterId === printer.id ? 'fa-chevron-up' : 'fa-chevron-down'}"></i>`;
-                detailButton.addEventListener('click', () => togglePrinterDetails(printer.id));
+                detailButton.title = expandedPrinterId === (printer.id ?? printer.serial) ? 'Recolher detalhes' : 'Ver detalhes abaixo';
+                detailButton.setAttribute('aria-label', `${detailButton.title} de ${printer.name || printer.serial || ''}`);
+                detailButton.setAttribute('aria-expanded', expandedPrinterId === (printer.id ?? printer.serial) ? 'true' : 'false');
+                detailButton.innerHTML = `<i class="fas ${expandedPrinterId === (printer.id ?? printer.serial) ? 'fa-chevron-up' : 'fa-chevron-down'}"></i>`;
+                detailButton.addEventListener('click', () => togglePrinterDetails(printer.id ?? printer.serial));
                 const openButton = document.createElement('button');
                 openButton.className = 'btn-icon';
                 openButton.title = 'Abrir página da impressora';
+                openButton.setAttribute('aria-label', `Abrir página de ${printer.name || printer.serial || 'impressora'}`);
                 openButton.innerHTML = '<i class="fas fa-external-link-alt"></i>';
                 openButton.addEventListener('click', () => openPrinterPage(printer.ip, printer.baseUrl || ''));
                 const editButton = document.createElement('button');
@@ -1005,24 +987,34 @@
                 const removeButton = document.createElement('button');
                 removeButton.className = 'btn-icon printer-remove';
                 removeButton.type = 'button';
-                removeButton.title = 'Remover da frota';
-                removeButton.setAttribute('aria-label', `Remover ${printer.name} da frota`);
+                removeButton.title = 'Remover das impressoras';
+                removeButton.setAttribute('aria-label', `Remover ${printer.name} das impressoras`);
                 removeButton.dataset.serial = printer.serial || '';
                 removeButton.innerHTML = '<i class="fas fa-trash"></i>';
                 actionCell.append(detailButton, openButton, editButton, removeButton);
                 tbody.appendChild(row);
 
-                if (expandedPrinterId === printer.id) {
+                if (expandedPrinterId === (printer.id ?? printer.serial)) {
                     const expansionRow = document.createElement('tr');
                     expansionRow.className = 'printer-expansion-row';
-                    expansionRow.dataset.printerId = String(printer.id);
+                    expansionRow.dataset.printerId = String(printer.id ?? printer.serial);
                     const cell = document.createElement('td');
-                    cell.colSpan = 10;
-                    cell.appendChild(buildPrinterExpansion(printer));
+                    cell.colSpan = 9;
+                    const anim = document.createElement('div');
+                    anim.className = 'printer-expansion-anim' + ((reducedMotion() || expansionSettledOpen) ? ' open' : '');
+                    const animInner = document.createElement('div');
+                    animInner.appendChild(buildPrinterExpansion(printer));
+                    anim.appendChild(animInner);
+                    cell.appendChild(anim);
                     expansionRow.appendChild(cell);
                     tbody.appendChild(expansionRow);
                 }
             });
+            if (!barsAnimatedOnce && pageData.length) {
+                barsAnimatedOnce = true;
+                tbody.classList.add('animate-bars-once');
+                setTimeout(() => tbody.classList.remove('animate-bars-once'), 800);
+            }
             updatePaginationInfo();
             renderPaginationControls();
         }
@@ -1034,15 +1026,12 @@
         document.getElementById('openPrinterFilters').addEventListener('click', () => { printerFiltersModal.style.display = 'block'; printerFiltersModal.setAttribute('aria-hidden', 'false'); document.getElementById('statusFilter').focus(); });
         document.getElementById('closePrinterFilters').addEventListener('click', closePrinterFilters);
         printerFiltersModal.addEventListener('click', event => { if (event.target === printerFiltersModal) closePrinterFilters(); });
-        document.addEventListener('keydown', event => { if (event.key === 'Escape' && printerFiltersModal.getAttribute('aria-hidden') === 'false') closePrinterFilters(); });
+        PrintersShell.on(document, 'keydown', event => { if (event.key === 'Escape' && printerFiltersModal.getAttribute('aria-hidden') === 'false') closePrinterFilters(); });
         document.getElementById('printerSearch').addEventListener('input', applyFilters);
         document.getElementById('rowsPerPage').addEventListener('change', function() {
             rowsPerPage = parseInt(this.value, 10);
             currentPage = 1;
             renderTable();
-        });
-        document.getElementById('selectAll').addEventListener('change', function() {
-            document.querySelectorAll('#printersTableBody input[type="checkbox"]').forEach(cb => cb.checked = this.checked);
         });
 
         function applyFilters() {
@@ -1107,7 +1096,8 @@
             // Previous button
             const prevBtn = document.createElement('button');
             prevBtn.className = 'page-btn';
-            prevBtn.innerHTML = '<i class="fas fa-chevron-left"></i>';
+            prevBtn.innerHTML = '<i class="fas fa-chevron-left" aria-hidden="true"></i>';
+            prevBtn.setAttribute('aria-label', 'Página anterior');
             prevBtn.disabled = currentPage === 1;
             prevBtn.onclick = () => {
                 if (currentPage > 1) {
@@ -1135,7 +1125,8 @@
             // Next button
             const nextBtn = document.createElement('button');
             nextBtn.className = 'page-btn';
-            nextBtn.innerHTML = '<i class="fas fa-chevron-right"></i>';
+            nextBtn.innerHTML = '<i class="fas fa-chevron-right" aria-hidden="true"></i>';
+            nextBtn.setAttribute('aria-label', 'Próxima página');
             nextBtn.disabled = currentPage === totalPages;
             nextBtn.onclick = () => {
                 if (currentPage < totalPages) {
@@ -1147,7 +1138,22 @@
         }
 
         function openPrinterPage(ip, baseUrl) {
-            window.open(baseUrl || `http://${ip}`, '_blank');
+            // Valida antes de abrir: só http/https com host; nada de
+            // esquema arbitrário vindo do cadastro (javascript:, data:).
+            let target = null;
+            try {
+                if (baseUrl) {
+                    target = new URL(baseUrl);
+                } else if (ip && /^[A-Za-z0-9.-]+$/.test(String(ip).trim())) {
+                    target = new URL(`//${String(ip).trim()}`, location.href);
+                    target.protocol = 'http:';
+                }
+            } catch { target = null; }
+            if (!target || !['http:', 'https:'].includes(target.protocol) || !target.hostname) {
+                createToast('error', 'Endereço inválido', 'O endereço cadastrado da impressora não é uma URL http/https válida.');
+                return;
+            }
+            window.open(target.href, '_blank', 'noopener');
         }
 
         // Inicia no primeiro carregamento e também na navegação interna sem recarga.
@@ -1157,33 +1163,15 @@
             loadPrinterData();
         }
 
-            function generateCharts() {
-        const ctx = document.getElementById('statusChart').getContext('2d');
-        new Chart(ctx, {
-            type: 'pie',
-            data: {
-            labels: ['Conectadas', 'Erro', 'Alerta'],
-            datasets: [{
-                data: [
-                printersData.filter(p => getStatusColor(p) === 'online').length,
-                printersData.filter(p => getStatusColor(p) === 'error').length,
-                printersData.filter(p => getStatusColor(p) === 'alerta').length
-                ],
-                backgroundColor: ['#27ae60', '#e74c3c', '#f39c12']
-            }]
-            }
-        });
-        }
 
         // Recolher a expansão ao clicar em qualquer área externa.
-    window.addEventListener('click', function(event) {
+    PrintersShell.on(window, 'click', function(event) {
     const statusModal = document.getElementById('statusModal');
 
     if (expandedPrinterId !== null && !event.target.closest('.printer-details-toggle')) {
         const expandedRow = document.querySelector(`.printer-expansion-row[data-printer-id="${expandedPrinterId}"]`);
         if (expandedRow && !expandedRow.contains(event.target)) {
-            expandedPrinterId = null;
-            renderTable();
+            collapsePrinterDetails();
         }
     }
 
@@ -1192,16 +1180,14 @@
     }
 });
 
-    window.showPrintersByStatus = showPrintersByStatus;
-    window.closeStatusModal = closeStatusModal;
-    window.removeToast = removeToast;
+    document.querySelectorAll('[data-status-filter]').forEach(card =>
+        card.addEventListener('click', () => showPrintersByStatus(card.dataset.statusFilter)));
+    document.getElementById('closeStatusModal')?.addEventListener('click', closeStatusModal);
 
     </script>
   <script src="panel_management.js"></script>
     <footer>
-        <div style="color: grey; opacity: 0.2; font-size: 12px; text-align: center; margin-bottom: 20px;">
-            <p>Made by Felps</p>
-        </div>
+        <div class="made-by"><p>Made by Felps</p></div>
     </footer>
   <script src="table_conditions.js"></script>
   <script src="table_columns.js"></script>

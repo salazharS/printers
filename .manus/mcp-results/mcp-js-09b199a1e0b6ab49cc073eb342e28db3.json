@@ -1,0 +1,17 @@
+Computer Use JS state was preserved. Completed actions were not rolled back; refresh stale UI handles and continue only the remaining work.
+{"location":"at <anonymous> (computer-use.js:2:131)"}
+Unknown help topic: Windows accessibility safely; call cu.help() for the topic list
+## Handle foreground and background requirements explicitly
+
+A state read performed without activation proves only that inspection stayed in the background. It does not prove that clicks, typing, scrolling, or accessibility actions can also remain in the background.
+
+When the user requires background-only operation:
+
+1. Establish which app is currently foreground and whether the target is already running.
+2. Read the matching platform reference before selecting any input method.
+3. Use only methods whose actual result proves the foreground app and pointer were preserved.
+4. Stop immediately if the target unexpectedly becomes foreground.
+5. If the platform cannot perform the required input without foreground activation, explain the limitation and ask before using a foreground fallback.
+
+Never silently relax a background requirement. Do not infer background preservation from `activate:false` alone.
+undefined

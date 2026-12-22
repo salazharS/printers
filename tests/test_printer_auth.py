@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from bs4 import BeautifulSoup
 
-from printers44.printer_profiles import default_brother_profile
+from printers44.seeds import initial_profile_seed as default_brother_profile
 from printers44.secret_storage import read_printer_credentials, write_printer_credentials
 
 

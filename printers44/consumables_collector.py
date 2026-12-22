@@ -11,15 +11,28 @@ def normalize_name(value):
 
 
 def extract_consumables(printer_sample):
-    """Extrai toner e itens de vida útil em um formato comum para o histórico."""
+    """Extrai toner e itens de vida útil em um formato comum para o histórico.
+
+    Um nível por consumível: a lista ``toners`` já vem da fonte declarada
+    no perfil (``consumablesSource`` home|maintenance, aplicada no
+    coletor) e manda; a seção de manutenção só completa os demais
+    suprimentos (tambor, fusor, kits), nunca um segundo toner. A chave
+    do toner é canônica pela cor (home "Black" = manutenção "Toner" =
+    ``black``), para a troca de fonte não abrir partição duplicada no
+    histórico — foi o que duplicou os anéis da home.
+    """
+    from .consumable_catalog import consumable_identity, with_catalog_fields
+
     readings = {}
-    toners = printer_sample.get("toners") or []
-    for toner in toners:
+    for toner in printer_sample.get("toners") or []:
         name = str(toner.get("name") or "Toner").strip()
-        key = normalize_name(name) or "toner"
         level = toner.get("level")
-        if level is not None:
-            readings[key] = {"key": key, "name": name, "level": float(level), "source": "toner"}
+        if level is None:
+            continue
+        item = {"key": normalize_name(name) or "toner", "name": name,
+                "level": float(level), "source": toner.get("source") or "toner",
+                **({"type": toner["type"]} if toner.get("type") else {})}
+        readings.setdefault(consumable_identity(item), item)
 
     maintenance = printer_sample.get("maintenance") or {}
     for section in maintenance.get("sections", []):
@@ -33,12 +46,23 @@ def extract_consumables(printer_sample):
             key = normalize_name(name)
             if not key:
                 continue
-            # Em impressoras Brother, o painel inicial identifica toner por cor,
-            # enquanto a manutenção pode repetir o mesmo nível como "Toner".
-            if "toner" in key and readings:
-                continue
-            readings.setdefault(key, {"key": key, "name": name, "level": float(level), "source": "maintenance"})
-    return list(readings.values())
+            entry = {"key": key, "name": name, "level": float(level),
+                     "source": "maintenance"}
+            # Toner já veio da fonte declarada; manutenção não repete.
+            # Sem toner na fonte declarada, a manutenção ainda completa
+            # (compatibilidade com amostras legadas sem consumablesSource).
+            readings.setdefault(consumable_identity(entry), entry)
+
+    result = []
+    for identity, item in readings.items():
+        item = with_catalog_fields(item)
+        if identity[0] == "toner":
+            # Chave canônica pela cor: preserva a partição histórica
+            # "black" (e compras/eventos nela) nas duas fontes.
+            item["key"] = identity[1]
+            item["color"] = identity[1]
+        result.append(item)
+    return result
 
 
 def _printer_key(printer):

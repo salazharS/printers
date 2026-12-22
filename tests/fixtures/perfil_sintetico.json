@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "manufacturers": [
+    {
+      "id": "sintetico",
+      "name": "Sintético",
+      "selectors": {
+        "home": {
+          "tonerItems": ".supply-card",
+          "levelCandidates": ".bar-fill",
+          "tonerImage": ".supply-icon",
+          "tonerName": ".supply-name",
+          "tonerMonitorContainer": "#status-box",
+          "tonerMonitorStatus": ".state",
+          "normalMonitorStatusPattern": "^(ready|printing|idle)$",
+          "levelAttribute": "data-level",
+          "levelStylePattern": "width\\s*:\\s*(\\d+)\\s*%",
+          "levelMaximum": 100,
+          "nameAttributes": [
+            "data-name"
+          ],
+          "fallbackName": "Suprimento"
+        },
+        "login": {
+          "passwordInput": "input[type=\"password\"]",
+          "form": "form",
+          "inputFields": "input",
+          "selectFields": "select",
+          "selectOptions": "option",
+          "selectedOption": "option[selected]",
+          "formActionAttribute": "action",
+          "formMethodAttribute": "method"
+        },
+        "maintenance": {
+          "path": "",
+          "navigationLinks": "a[href]",
+          "navigationKeywords": [
+            "maintenance",
+            "manutenc",
+            "errorhistory",
+            "error_history"
+          ],
+          "content": "#details",
+          "sectionGroups": "ul.spec-list",
+          "sectionTitle": "h2",
+          "itemLabels": "span.k",
+          "itemValues": "span.v",
+          "errorTable": "table.faults",
+          "errorRows": "tr",
+          "errorCells": "th, td",
+          "errorHeaderCells": "th",
+          "percentagePattern": "(-?\\d+(?:[.,]\\d+)?)\\s*%",
+          "lifeRemainingPattern": "life remaining",
+          "consumablesSectionPattern": "remaining life|supplies",
+          "counterSectionPattern": "usage totals",
+          "counterLabelPattern": "^total pages$",
+          "sectionFallbackTitle": "Manutenção",
+          "emptyMaintenanceMessage": "A página acessível não corresponde ao perfil de seletores configurado."
+        }
+      }
+    }
+  ]
+}

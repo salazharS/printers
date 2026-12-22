@@ -25,6 +25,11 @@ def configure(root=None):
             temporary = config_path.with_name(".config-credentials.tmp")
             temporary.write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
             os.replace(temporary, config_path)
+            from .secret_storage import restrict_sensitive_file
+            try:
+                restrict_sensitive_file(config_path)
+            except (OSError, RuntimeError) as exc:
+                print("Aviso: não foi possível restringir a ACL de config/config.json:", exc)
     print("Credencial atualizada em config/printer_credentials.txt (DPAPI da máquina).")
 
 

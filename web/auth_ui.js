@@ -9,14 +9,43 @@
     }
   } catch {}
 
+  // Shell com ciclo de vida (Fase 5, decisão MPA x shell: shell mantido).
+  // Sem monkey-patch de fetch/addEventListener: página registra timers e
+  // listeners globais em PrintersShell e o shell limpa tudo ao navegar.
+  // fetch global não é interceptado; quem quer o redirect em 401 usa
+  // PrintersShell.fetch explicitamente.
   const nativeFetch = window.fetch.bind(window);
-  window.fetch = (...args) => nativeFetch(...args).then(response => {
-    const requestUrl = typeof args[0] === 'string' ? args[0] : args[0]?.url || '';
-    if (response.status === 401 && requestUrl.includes('/api/') && !requestUrl.includes('/api/auth/')) {
-      const next = encodeURIComponent(location.pathname + location.search);
-      location.replace(`/login.html?next=${next}`);
-    }
-    return response;
+  let pageScope = {cleanups: []};
+  const registerCleanup = cleanup => { pageScope.cleanups.push(cleanup); };
+  const cleanupPageScope = () => {
+    const cleanups = pageScope.cleanups.splice(0).reverse();
+    pageScope = {cleanups: []};
+    cleanups.forEach(cleanup => { try { cleanup(); } catch {} });
+  };
+  window.PrintersShell = Object.freeze({
+    on(target, type, listener, options) {
+      target.addEventListener(type, listener, options);
+      registerCleanup(() => target.removeEventListener(type, listener, options));
+    },
+    every(milliseconds, callback) {
+      const id = setInterval(callback, milliseconds);
+      registerCleanup(() => clearInterval(id));
+      return id;
+    },
+    after(milliseconds, callback) {
+      const id = setTimeout(callback, milliseconds);
+      registerCleanup(() => clearTimeout(id));
+      return id;
+    },
+    onCleanup: registerCleanup,
+    fetch: (...args) => nativeFetch(...args).then(response => {
+      const requestUrl = typeof args[0] === 'string' ? args[0] : args[0]?.url || '';
+      if (response.status === 401 && (requestUrl.includes('/api/') || requestUrl.includes('/data/')) && !requestUrl.includes('/api/auth/')) {
+        const next = encodeURIComponent(location.pathname + location.search);
+        location.replace(`/login.html?next=${next}`);
+      }
+      return response;
+    }),
   });
 
   const labels = {admin: 'Administrador', technician: 'Técnico', viewer: 'Visualização'};
@@ -24,28 +53,100 @@
     'home.html', 'printer_dashboard.html', 'printer_add.html', 'consumable_add.html',
     'consumables_dashboard.html', 'consumables_report.html', 'toner_dashboard.html',
     'trocas_dashboard.html', 'exchange_add.html', 'eco_dashboard.html', 'settings.html', 'settings_servico.html',
-    'settings_https.html', 'settings_ldap.html', 'settings_grupos.html',
+    'settings_https.html', 'settings_ldap.html', 'settings_grupos.html', 'settings_tema.html', 'settings_selectors.html',
   ]);
   let userRole = '';
-  let pageController = new AbortController();
   let navigationSequence = 0;
-  const loadedExternalScripts = new Set([...document.scripts].filter(script => script.src).map(script => script.src));
 
-  const installPageListenerScope = () => {
-    const original = EventTarget.prototype.addEventListener;
-    EventTarget.prototype.addEventListener = function(type, listener, options) {
-      const controller = window.__printersPageController;
-      if (controller && (this === window || this === document) && !options?.signal) {
-        const scoped = typeof options === 'boolean'
-          ? {capture: options, signal: controller.signal}
-          : {...(options || {}), signal: controller.signal};
-        return original.call(this, type, listener, scoped);
-      }
-      return original.call(this, type, listener, options);
-    };
+  const modalStates = new Map();
+  let lastFocusOutsideModal = null;
+  const focusableSelector = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+  const dialogRoot = dialog => dialog.closest('.modal,.eco-modal,.columns-modal') || dialog;
+  const isDialogOpen = dialog => {
+    const root = dialogRoot(dialog);
+    if (!dialog.isConnected || root.hidden || root.getAttribute('aria-hidden') === 'true') return false;
+    const style = getComputedStyle(root);
+    return style.display !== 'none' && style.visibility !== 'hidden';
   };
-  installPageListenerScope();
-  window.__printersPageController = pageController;
+  const visibleDialogs = () => [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].filter(isDialogOpen);
+  const tabbableIn = dialog => [...dialog.querySelectorAll(focusableSelector)].filter(node => {
+    const style = getComputedStyle(node);
+    return style.display !== 'none' && style.visibility !== 'hidden' && node.getClientRects().length > 0;
+  });
+  const focusDialog = dialog => {
+    const target = dialog.querySelector('[autofocus]') || tabbableIn(dialog)[0] || dialog;
+    if (target === dialog && !dialog.hasAttribute('tabindex')) dialog.tabIndex = -1;
+    target.focus({preventScroll: true});
+  };
+  const syncDialogs = () => {
+    const openDialogs = visibleDialogs();
+    const topDialog = openDialogs.at(-1);
+    openDialogs.forEach(dialog => {
+      if (modalStates.has(dialog)) return;
+      const active = document.activeElement;
+      const opener = active && active !== document.body && !dialog.contains(active) ? active : lastFocusOutsideModal;
+      modalStates.set(dialog, {opener: opener?.isConnected ? opener : null});
+      if (!dialog.contains(active)) focusDialog(dialog);
+    });
+    for (const [dialog, state] of modalStates) {
+      if (openDialogs.includes(dialog)) continue;
+      modalStates.delete(dialog);
+      if (state.opener?.isConnected && (dialog.contains(document.activeElement) || document.activeElement === document.body)) {
+        if (!topDialog || topDialog.contains(state.opener)) state.opener.focus({preventScroll: true});
+        else focusDialog(topDialog);
+      }
+    }
+    if (topDialog && !topDialog.contains(document.activeElement)) focusDialog(topDialog);
+  };
+  document.addEventListener( 'pointerdown', event => {
+    if (visibleDialogs().length) return;
+    const trigger = event.target.closest?.(focusableSelector);
+    if (trigger) lastFocusOutsideModal = trigger;
+  }, true);
+  document.addEventListener( 'focusin', event => {
+    const openDialogs = visibleDialogs();
+    const topDialog = openDialogs.at(-1);
+    if (topDialog && !topDialog.contains(event.target)) {
+      focusDialog(topDialog);
+      return;
+    }
+    if (!topDialog) lastFocusOutsideModal = event.target;
+  }, true);
+  document.addEventListener( 'keydown', event => {
+    const dialog = visibleDialogs().at(-1);
+    if (!dialog) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      const close = dialog.querySelector('button.close,button.eco-close,button[aria-label*="Fechar"], [data-close-home-summary], [data-close-report-detail]');
+      if (close) close.click();
+      else {
+        const root = dialogRoot(dialog);
+        root.setAttribute('aria-hidden', 'true');
+        if ('hidden' in root) root.hidden = true;
+        else root.style.display = 'none';
+        syncDialogs();
+      }
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const focusable = tabbableIn(dialog);
+    if (!focusable.length) {
+      event.preventDefault();
+      focusDialog(dialog);
+      return;
+    }
+    const first = focusable[0], last = focusable[focusable.length - 1];
+    if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+      event.preventDefault(); last.focus();
+    } else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+      event.preventDefault(); first.focus();
+    }
+  }, true);
+  new MutationObserver(syncDialogs).observe(document.documentElement, {
+    subtree: true, childList: true, attributes: true,
+    attributeFilter: ['aria-hidden', 'aria-modal', 'class', 'hidden', 'style'],
+  });
 
   const updateActiveLink = () => {
     const current = location.pathname.split('/').pop() || 'home.html';
@@ -63,8 +164,9 @@
     template.innerHTML = await response.text();
     const sidebar = template.content.querySelector('.app-sidebar');
     if (!sidebar) throw new Error('O arquivo compartilhado da navegação está inválido.');
-    const settingsLink = sidebar.querySelector('[data-admin-only]');
-    if (settingsLink && userRole !== 'admin') settingsLink.remove();
+    if (userRole !== 'admin') {
+      document.querySelectorAll('[data-admin-only]').forEach(node => node.remove());
+    }
 
     let expanded = false;
     try { expanded = localStorage.getItem('printers-sidebar-expanded') === 'true'; } catch {}
@@ -99,7 +201,7 @@
       ...nextDocument.head.querySelectorAll('style'),
     ];
     for (const asset of pageAssets) {
-      if (asset.matches('link') && /(?:^|\/)app_theme\.css(?:\?|$)|font-awesome\/.*all\.min\.css/.test(asset.getAttribute('href') || '')) continue;
+      if (asset.matches('link') && /(?:^|\/)(?:app_theme|icons)\.css(?:\?|$)/.test(asset.getAttribute('href') || '')) continue;
       const clone = asset.cloneNode(true);
       clone.dataset.printersPageStyle = 'true';
       if (clone.matches('link')) clone.href = new URL(clone.getAttribute('href'), pageUrl).href;
@@ -110,57 +212,56 @@
         setTimeout(resolve, 2500);
       });
     }
+    const themeStylesheet = document.querySelector('link[data-printers-theme]');
+    if (themeStylesheet) document.head.append(themeStylesheet);
   };
 
-  const executePageScripts = async (nextDocument, pageUrl, controller) => {
-    window.__printersPageController = controller;
+  const runPageScript = (source, label) => new Promise((resolve, reject) => {
+    // Script element com blob (CSP: script-src blob:), nunca eval.
+    // O invólucro preserva escopo próprio: const/let da
+    // página não vazam para o escopo global nem colidem ao revisitar.
+    window.__printersLastPageError = null;
+    const wrapped = `(function(){try{\n${source}\n}catch(error){window.__printersLastPageError=error;throw error}}).call(window);\n//# sourceURL=${label}`;
+    const url = URL.createObjectURL(new Blob([wrapped], {type: 'text/javascript'}));
+    const script = document.createElement('script');
+    script.src = url;
+    script.addEventListener('load', () => {
+      URL.revokeObjectURL(url);
+      script.remove();
+      const error = window.__printersLastPageError;
+      if (error) reject(error); else resolve();
+    }, {once: true});
+    script.addEventListener('error', () => {
+      URL.revokeObjectURL(url);
+      script.remove();
+      reject(new Error(`Falha ao executar ${label}.`));
+    }, {once: true});
+    document.head.append(script);
+  });
+
+  const executePageScripts = async (nextDocument, pageUrl) => {
     for (const source of nextDocument.scripts) {
       if (source.src && source.src.endsWith('/auth_ui.js')) continue;
       if (source.type && !['text/javascript', 'application/javascript', ''].includes(source.type)) continue;
       if (source.src) {
         const scriptUrl = new URL(source.getAttribute('src'), pageUrl);
         if (scriptUrl.origin !== location.origin) {
-          if (loadedExternalScripts.has(scriptUrl.href)) continue;
-          const script = document.createElement('script');
-          script.src = scriptUrl.href;
-          script.async = false;
-          await new Promise(resolve => {
-            let settled = false;
-            const finish = loaded => {
-              if (settled) return;
-              settled = true;
-              clearTimeout(timeout);
-              if (loaded) loadedExternalScripts.add(scriptUrl.href);
-              resolve();
-            };
-            const timeout = setTimeout(() => finish(false), 4000);
-            script.addEventListener('load', () => {
-              loadedExternalScripts.add(scriptUrl.href);
-              finish(true);
-            }, {once: true});
-            script.addEventListener('error', () => finish(false), {once: true});
-            document.head.append(script);
-          });
-        } else {
-          const response = await nativeFetch(scriptUrl.href, {cache: 'no-cache'});
-          if (!response.ok) throw new Error(`Não foi possível carregar ${scriptUrl.pathname}.`);
-          new Function(await response.text()).call(window);
+          // Sem CDN (Fase 5): script externo não carrega; CSP também barra.
+          console.error('Script externo ignorado:', scriptUrl.href);
+          continue;
         }
+        const response = await nativeFetch(scriptUrl.href, {cache: 'no-cache'});
+        if (!response.ok) throw new Error(`Não foi possível carregar ${scriptUrl.pathname}.`);
+        await runPageScript(await response.text(), scriptUrl.pathname);
       } else if (source.textContent.trim()) {
-        new Function(source.textContent).call(window);
+        await runPageScript(source.textContent, pageUrl.pathname);
       }
     }
-    window.__printersPageController = null;
   };
 
   const navigate = async (destination, {push = true} = {}) => {
     const pageUrl = new URL(destination, location.href);
     const pageName = pageUrl.pathname.split('/').pop();
-    // O painel da frota inicia várias leituras de snapshots; carregue-o no ciclo normal do documento.
-    if (pageName === 'printer_dashboard.html') {
-      location.assign(pageUrl.href);
-      return;
-    }
     if (pageUrl.origin !== location.origin || !routeNames.has(pageName)) {
       location.assign(pageUrl.href);
       return;
@@ -189,9 +290,15 @@
       if (sequence !== navigationSequence) return;
       // Page-owned dialogs are sometimes mounted directly on body. Dispose of
       // those portals before leaving so they cannot stack over the next page.
-      document.querySelectorAll('body > .modal, body > .eco-modal, body > .columns-modal').forEach(overlay => overlay.remove());
+      // Portais da página (modais, toasts) vivem fora do <main>: remove os
+      // da página anterior e transplanta os da próxima, senão o script da
+      // página quebra em elemento null e o conteúdo nunca carrega.
+      document.querySelectorAll('body > :not(.header):not(main):not(footer):not(.app-sidebar):not(script)').forEach(node => node.remove());
       document.body.classList.remove('eco-modal-open');
       currentMain.replaceWith(nextMain);
+      [...nextDocument.body.children]
+        .filter(node => !node.matches('.header,main,footer,script'))
+        .forEach(node => document.body.append(node));
       const nextFooter = nextDocument.querySelector('footer');
       const currentFooter = document.querySelector('footer');
       if (nextFooter && currentFooter) currentFooter.replaceWith(nextFooter);
@@ -201,9 +308,8 @@
       document.body.dataset.settingsPage = pageBody.dataset.settingsPage || '';
       if (!pageBody.dataset.settingsPage) delete document.body.dataset.settingsPage;
       if (push) history.pushState({}, '', pageUrl.href);
-      pageController.abort();
-      pageController = new AbortController();
-      await executePageScripts(nextDocument, pageUrl, pageController);
+      cleanupPageScope();
+      await executePageScripts(nextDocument, pageUrl);
       updateActiveLink();
       window.scrollTo({top: 0, behavior: 'auto'});
       const heading = document.querySelector('main.main-content h1');
@@ -223,15 +329,12 @@
     event.preventDefault();
     navigate(target.href);
   };
-  window.__printersPageController = null;
   document.addEventListener('click', handleInternalLink);
   window.addEventListener('popstate', () => navigate(location.href, {push: false}));
-  window.__printersPageController = pageController;
 
   const identityAndSidebar = async () => {
     const header = document.querySelector('.header');
     if (!header) return;
-    window.__printersPageController = null;
     const [response, sidebarResponse] = await Promise.all([
       nativeFetch('/api/auth/me', {cache: 'no-store'}),
       nativeFetch('/sidebar.html', {cache: 'no-cache'}),
@@ -286,12 +389,8 @@
     shellRoot.classList.remove('printers-shell-pending', 'printers-shell-expanded');
   });
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => {
-      window.__printersPageController = null;
-      start();
-    }, {once: true});
+    document.addEventListener('DOMContentLoaded', start, {once: true});
   } else {
-    window.__printersPageController = null;
     start();
   }
 })();

@@ -2,6 +2,7 @@
   const $ = selector => document.querySelector(selector);
   const form = $('#reportForm');
   const status = $('#reportStatus');
+  form.setAttribute('aria-busy','true');
   const query = new URLSearchParams(location.search);
   const printerSet = new Set(query.getAll('printer'));
   const supplySet = new Set(query.getAll('supply'));
@@ -25,7 +26,7 @@
   };
   const csv = value => `"${String(value ?? '').replace(/"/g,'""')}"`;
   const localJson = async path => {
-    const response = await fetch(path, {cache:'no-store'});
+    const response = await (window.PrintersShell?.fetch||fetch)(path, {cache:'no-store'});
     if (!response.ok) throw Error(`Não foi possível ler ${path} (HTTP ${response.status}).`);
     return response.json();
   };
@@ -76,6 +77,7 @@
       $('#downloadReport').disabled=false;
       status.classList.remove('error');
       status.textContent=`Histórico carregado: ${printers.length} impressora(s), ${events.length} troca(s) e ${observations.length} observação(ões).`;
+      form.setAttribute('aria-busy','false');
     } catch(error) {
       dataReady=false;
       printers=[];observations=[];events=[];averagePrices.clear();
@@ -83,6 +85,7 @@
       $('#downloadReport').disabled=true;
       status.textContent='Não foi possível carregar o histórico. As opções e o CSV estão indisponíveis; tente novamente mais tarde.';
       status.classList.add('error');
+      form.setAttribute('aria-busy','false');
     }
   };
   form.addEventListener('submit',event=>{
@@ -117,8 +120,11 @@
     }
     const content=[headers.join(';'),...rows].join('\r\n');
     const suffix=period==='custom'?'personalizado':period;
+    form.setAttribute('aria-busy','true');
+    status.textContent='Gerando o arquivo CSV…';
     download(`relatorio_consumiveis_${metric}_${suffix}.csv`,content);
     status.textContent=`CSV gerado com ${rows.length} registro(s).`;
+    form.setAttribute('aria-busy','false');
   });
   load();
 })();

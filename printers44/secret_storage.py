@@ -3,6 +3,7 @@
 import ctypes
 import base64
 import json
+import logging
 import os
 import subprocess
 from ctypes import wintypes
@@ -105,7 +106,18 @@ def migrate_ldap_bind_credential(root):
         secret = unprotect_secret(path.read_bytes())
         if not secret:
             return "skip"
-        path.write_bytes(protect_secret(secret, machine_scope=True))
+        protected = protect_secret(secret, machine_scope=True)
+        descriptor, temporary = tempfile.mkstemp(prefix=".ldap-secret-", suffix=".tmp", dir=path.parent)
+        try:
+            with os.fdopen(descriptor, "wb") as output:
+                output.write(protected)
+                output.flush()
+                os.fsync(output.fileno())
+            os.replace(temporary, path)
+        finally:
+            if os.path.exists(temporary):
+                os.remove(temporary)
+        restrict_sensitive_file(path)
         return "ok"
     except Exception:
         return "error"
@@ -131,11 +143,9 @@ def write_ldap_bind_credential(root, secret):
             os.fsync(output.fileno())
         os.replace(temporary, path)
         try:
-            # Em modo de desenvolvimento sem elevação a restrição pode falhar;
-            # o arquivo continua herdando a ACL da pasta config/.
-            _restrict_machine_credential_file(path)
-        except RuntimeError:
-            pass
+            restrict_sensitive_file(path)
+        except (OSError, RuntimeError):
+            logging.exception("Falha ao restringir a ACL de %s", path.name)
     finally:
         if os.path.exists(temporary):
             os.remove(temporary)
@@ -145,49 +155,115 @@ def printer_credential_path(root):
     return Path(root) / "config" / "printer_credentials.txt"
 
 
-def _restrict_machine_credential_file(path):
+SYSTEM_SID = "S-1-5-18"
+ADMINISTRATORS_SID = "S-1-5-32-544"
+# Nome padrão do serviço (printers_app.PrintersCollectorService._svc_name_).
+SERVICE_ACCOUNT_NAME = "NT SERVICE\\printers"
+
+
+def _sid_to_string(sid_pointer):
+    advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    text = wintypes.LPWSTR()
+    if not advapi32.ConvertSidToStringSidW(sid_pointer, ctypes.byref(text)):
+        return None
+    try:
+        return text.value
+    finally:
+        kernel32.LocalFree(text)
+
+
+def _current_user_sid():
+    """SID do usuário do processo atual (a conta do serviço, quando é ele)."""
     if os.name != "nt":
-        return
-    if not _current_token_is_privileged():
-        # Sem elevação (SYSTEM/Administrador), trocar a ACL removeria o próprio acesso
-        # do processo; o arquivo continua herdando a ACL restrita da pasta config/.
-        return
+        return None
     try:
-        subprocess.run(
-            ["icacls.exe", str(path), "/inheritance:r", "/grant:r",
-             "*S-1-5-18:(F)", "*S-1-5-32-544:(F)"],
-            check=True, capture_output=True, text=True,
-        )
-    except (OSError, subprocess.CalledProcessError) as exc:
-        raise RuntimeError("Execute a configuração das credenciais como administrador para restringir a ACL do arquivo.") from exc
-
-
-def _current_token_is_privileged():
-    """True quando o processo é SYSTEM ou Administrador elevado (não só membro do grupo)."""
-    try:
-        import ctypes
-        from ctypes import wintypes
         advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
         kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-        advapi32.OpenProcessToken.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE)]
-        advapi32.OpenProcessToken.restype = wintypes.BOOL
         token = wintypes.HANDLE()
         if not advapi32.OpenProcessToken(kernel32.GetCurrentProcess(), 0x0008, ctypes.byref(token)):
-            return False
+            return None
         try:
-            elevation = wintypes.DWORD()
-            returned = wintypes.DWORD()
-            ok = advapi32.GetTokenInformation(token, 20, ctypes.byref(elevation), ctypes.sizeof(elevation), ctypes.byref(returned))
-            return bool(ok and elevation.value)
+            needed = wintypes.DWORD()
+            advapi32.GetTokenInformation(token, 1, None, 0, ctypes.byref(needed))  # TokenUser
+            buffer = ctypes.create_string_buffer(needed.value)
+            if not advapi32.GetTokenInformation(token, 1, buffer, needed.value, ctypes.byref(needed)):
+                return None
+            sid_pointer = ctypes.cast(buffer, ctypes.POINTER(ctypes.c_void_p)).contents
+            return _sid_to_string(sid_pointer)
         finally:
             kernel32.CloseHandle(token)
     except Exception:
-        return False
+        return None
 
 
-def read_printer_credentials(root):
-    """Lê credenciais HTTP cifradas para a máquina via DPAPI."""
-    path = printer_credential_path(root)
+def _service_account_sid():
+    """SID da conta virtual do serviço, ou None se não resolver."""
+    if os.name != "nt":
+        return None
+    try:
+        advapi32 = ctypes.WinDLL("advapi32", use_last_error=True)
+        sid_size = wintypes.DWORD()
+        domain_size = wintypes.DWORD()
+        use = wintypes.DWORD()
+        advapi32.LookupAccountNameW(None, SERVICE_ACCOUNT_NAME, None, ctypes.byref(sid_size),
+                                    None, ctypes.byref(domain_size), ctypes.byref(use))
+        if not sid_size.value:
+            return None
+        sid_buffer = ctypes.create_string_buffer(sid_size.value)
+        domain_buffer = ctypes.create_unicode_buffer(domain_size.value or 1)
+        if not advapi32.LookupAccountNameW(None, SERVICE_ACCOUNT_NAME, sid_buffer, ctypes.byref(sid_size),
+                                           domain_buffer, ctypes.byref(domain_size), ctypes.byref(use)):
+            return None
+        return _sid_to_string(sid_buffer)
+    except Exception:
+        return None
+
+
+def sensitive_file_acl_command(path, extra_sids=()):
+    """Comando icacls da ACL de arquivo sensível.
+
+    SYSTEM e Administradores com controle total; quem escreve (conta do
+    serviço em operação, usuário em desenvolvimento) e a conta do serviço
+    com Modify. Sem herança. A versão anterior concedia só SYSTEM e
+    Administradores, excluindo a conta do serviço do próprio segredo.
+    """
+    grants = [f"*{SYSTEM_SID}:(F)", f"*{ADMINISTRATORS_SID}:(F)"]
+    seen = {SYSTEM_SID, ADMINISTRATORS_SID}
+    for sid in extra_sids:
+        if sid and sid not in seen:
+            grants.append(f"*{sid}:(M)")
+            seen.add(sid)
+    return ["icacls.exe", str(path), "/inheritance:r", "/grant:r", *grants]
+
+
+def restrict_sensitive_file(path):
+    """Aplica a ACL de arquivo sensível após uma escrita atômica.
+
+    Levanta RuntimeError se não conseguir; quem chama registra no log em
+    vez de engolir a falha em silêncio.
+    """
+    if os.name != "nt":
+        os.chmod(path, 0o600)
+        return
+    current_sid = _current_user_sid()
+    service_sid = _service_account_sid()
+    if current_sid == SYSTEM_SID and not service_sid:
+        # Rodando como SYSTEM (migração do instalador): sem o SID do
+        # serviço, restringir trancaria o serviço fora do próprio segredo.
+        raise RuntimeError("Não foi possível resolver a conta do serviço para a ACL do arquivo sensível.")
+    try:
+        subprocess.run(
+            sensitive_file_acl_command(path, (current_sid, service_sid)),
+            check=True, capture_output=True, text=True, timeout=15,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise RuntimeError("Não foi possível restringir a ACL do arquivo sensível.") from exc
+
+
+def read_credentials_file(path):
+    """Lê um arquivo de credencial DPAPI (qualquer escopo)."""
+    path = Path(path)
     try:
         encoded = path.read_text(encoding="ascii").strip()
     except FileNotFoundError:
@@ -205,9 +281,9 @@ def read_printer_credentials(root):
     return {"username": value.get("username", ""), "password": value.get("password", "")}
 
 
-def write_printer_credentials(root, username, password):
-    """Persiste o conjunto de credenciais como texto cifrado, nunca em claro."""
-    path = printer_credential_path(root)
+def write_credentials_file(path, username, password):
+    """Persiste credencial como texto cifrado DPAPI, nunca em claro."""
+    path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     if not password:
         try:
@@ -226,11 +302,43 @@ def write_printer_credentials(root, username, password):
             os.fsync(output.fileno())
         os.replace(temporary, path)
         try:
-            # Sem elevação (desenvolvimento) a ACL não pode ser trocada; o arquivo
-            # continua herdando a ACL da pasta config/.
-            _restrict_machine_credential_file(path)
-        except RuntimeError:
-            pass
+            restrict_sensitive_file(path)
+        except (OSError, RuntimeError):
+            logging.exception("Falha ao restringir a ACL de %s", path.name)
     finally:
         if os.path.exists(temporary):
             os.remove(temporary)
+
+
+def read_printer_credentials(root):
+    """Credencial global legada: config/printer_credentials.txt."""
+    return read_credentials_file(printer_credential_path(root))
+
+
+def write_printer_credentials(root, username, password):
+    write_credentials_file(printer_credential_path(root), username, password)
+
+
+def credential_scope_path(root, scope, key=""):
+    """Arquivo cofre por escopo: printer/profile em config/credentials/.
+
+    Global continua no caminho legado printer_credentials.txt.
+    A chave (serial/id do perfil) é saneada para nome de arquivo.
+    """
+    if scope == "global":
+        return printer_credential_path(root)
+    if scope not in ("printer", "profile"):
+        raise ValueError(f"Escopo de credencial inválido: {scope!r}.")
+    import re
+    safe = re.sub(r"[^A-Za-z0-9_-]+", "_", str(key or "")).strip("_")[:100]
+    if not safe:
+        raise ValueError(f"Credencial de escopo {scope} exige chave (serial/perfil).")
+    return Path(root) / "config" / "credentials" / f"{scope}-{safe}.txt"
+
+
+def read_scoped_printer_credentials(root, scope, key=""):
+    return read_credentials_file(credential_scope_path(root, scope, key))
+
+
+def write_scoped_printer_credentials(root, scope, key, username, password):
+    write_credentials_file(credential_scope_path(root, scope, key), username, password)

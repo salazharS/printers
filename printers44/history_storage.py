@@ -196,7 +196,12 @@ def _rebuild_index(storage, active_serials=None):
             metadata_path = os.path.join(directory, "printer.json")
             if not os.path.isdir(directory) or not os.path.isfile(metadata_path):
                 continue
-            metadata = _read_json(metadata_path, {})
+            try:
+                metadata = _read_json(metadata_path, {})
+            except RuntimeError:
+                # Quarentena (Fase 2/7): arquivo corrompido fica no disco
+                # para inspeção, mas não derruba índice/coleta da frota.
+                continue
             if active_serials is not None and str(metadata.get("serial") or "") not in active_serials:
                 continue
             consumables = []
@@ -205,11 +210,16 @@ def _rebuild_index(storage, active_serials=None):
                 for filename in sorted(os.listdir(readings_dir)):
                     if not filename.lower().endswith(".json"):
                         continue
-                    reading = _read_json(os.path.join(readings_dir, filename), {})
+                    try:
+                        reading = _read_json(os.path.join(readings_dir, filename), {})
+                    except RuntimeError:
+                        continue  # quarentena: preservado, fora do índice
                     consumable = reading.get("consumable", {})
                     consumables.append({
                         "key": consumable.get("key", os.path.splitext(filename)[0]),
                         "name": consumable.get("name", consumable.get("key", filename)),
+                        **({"type": consumable["type"]} if consumable.get("type") else {}),
+                        **({"color": consumable["color"]} if consumable.get("color") else {}),
                         "file": f"printers/{folder}/readings/{filename}",
                     })
             printers.append({
@@ -219,7 +229,10 @@ def _rebuild_index(storage, active_serials=None):
                 "consumables": consumables,
             })
     index_path = os.path.join(storage, "index.json")
-    previous = _read_json(index_path, {})
+    try:
+        previous = _read_json(index_path, {})
+    except RuntimeError:
+        previous = {}  # índice corrompido é derivado: reconstrói do disco
     if previous.get("printers") == printers and previous.get("schemaVersion") == SCHEMA_VERSION:
         return previous
     index = {"schemaVersion": SCHEMA_VERSION, "updatedAt": datetime.now().astimezone().isoformat(timespec="seconds"), "printers": printers}
@@ -423,11 +436,41 @@ def read_all_history(root=None):
         replacements = _read_json(os.path.join(storage, *printer["replacementsFile"].split("/")), {"events": []})
         events.extend(replacements.get("events", []))
     observations.sort(key=lambda entry: str(entry.get("collectedAt", "")))
+    # Mesmo evento gravado em duplicidade (legado) é uma troca só na tela;
+    # nome vem do índice/cadastro, não do serial cru.
+    names = {str(item.get("serial")): item.get("name")
+             for item in index.get("printers", []) if isinstance(item, dict)}
+    registry = _read_json(os.path.join(root, "config", "printer_data.json"), [])
+    if isinstance(registry, list):
+        for item in registry:
+            if isinstance(item, dict) and item.get("name"):
+                names[str(item.get("serial"))] = item["name"]
+    seen_events = set()
+    unique_events = []
+    for event in events:
+        if not isinstance(event, dict):
+            continue
+        event_id = str(event.get("eventId") or "")
+        if event_id and event_id in seen_events:
+            continue
+        seen_events.add(event_id)
+        if not event.get("printerName") and names.get(str(event.get("serial"))):
+            event = {**event, "printerName": names[str(event.get("serial"))]}
+        unique_events.append(event)
+    events = unique_events
     events.sort(key=lambda entry: str(entry.get("detectedAt", "")))
     return {"schemaVersion": SCHEMA_VERSION, "observations": observations, "events": events}
 
 
 def register_manual_replacement(payload, root=None):
+    """Troca manual idempotente por ``idempotencyKey`` (Fase 4)."""
+    root = project_path(root)
+    from .idempotency import run_idempotent
+    return run_idempotent(root, "manual-replacement", payload,
+                          lambda: _register_manual_replacement(payload, root))
+
+
+def _register_manual_replacement(payload, root=None):
     """Register a known or undated manual replacement without inventing counters."""
     root = project_path(root)
     serial = str(payload.get("serial") or "").strip()
@@ -514,13 +557,16 @@ def register_manual_replacement(payload, root=None):
             )
         _rebuild_index(storage, [str(item.get("serial") or f"id:{item.get('id')}") for item in inventory])
 
+    analysis_updated = True
     try:
         from .toner_analyzer import analyze_root
         analyze_root(root, print_summary=False)
     except Exception:
+        analysis_updated = False
         import logging
         logging.exception("Troca manual registrada, mas não foi possível atualizar as análises")
-    return {"event": event, "stockUnitsConsumed": stock_units_consumed}
+    return {"event": event, "stockUnitsConsumed": stock_units_consumed,
+            "committed": True, "analysisUpdated": analysis_updated}
 
 
 def _release_manual_stock_event(root, event_id):
@@ -617,7 +663,8 @@ def update_manual_replacement(payload, root=None):
     except Exception:
         import logging
         logging.exception("Troca manual atualizada, mas não foi possível atualizar as análises")
-    return {"event": event}
+        return {"event": event, "committed": True, "analysisUpdated": False}
+    return {"event": event, "committed": True, "analysisUpdated": True}
 
 
 def delete_manual_replacement(payload, root=None):
@@ -643,7 +690,8 @@ def delete_manual_replacement(payload, root=None):
     except Exception:
         import logging
         logging.exception("Troca manual excluída, mas não foi possível atualizar as análises")
-    return {"deletedEventId": event_id}
+        return {"deletedEventId": event_id, "committed": True, "analysisUpdated": False}
+    return {"deletedEventId": event_id, "committed": True, "analysisUpdated": True}
 
 
 def history_has_data(root=None):
@@ -823,11 +871,14 @@ def record_collection(samples, root=None, run_id=None, collected_at=None, bootst
                         age = min_observation_interval_seconds
                     if previous.get("level") == current["level"] and age < min_observation_interval_seconds:
                         continue
-                is_toner = item.get("source") == "toner" or "toner" in str(item.get("name", "")).casefold()
+                from .consumable_catalog import is_toner as _is_toner_item
+                is_toner = _is_toner_item(item)
                 reading_data.update({
                     "schemaVersion": 1,
                     "printer": printer,
-                    "consumable": {"key": key, "name": item.get("name")},
+                    "consumable": {"key": key, "name": item.get("name"),
+                                   **({"type": item["type"]} if item.get("type") else {}),
+                                   **({"color": item["color"]} if item.get("color") else {})},
                     "observations": [*prior_observations, current],
                 })
                 _write_json(path, reading_data)

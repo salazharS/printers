@@ -4,7 +4,7 @@
   const api = async (path, payload) => {
     let response;
     try {
-      response = await fetch(path, payload
+      response = await (window.PrintersShell?.fetch||fetch)(path, payload
         ? {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}
         : {cache:'no-store'});
     } catch {
@@ -110,7 +110,7 @@
   $('#exchangeRowsPerPage').addEventListener('change',event=>{exchangePageSize=Number(event.target.value)||20;exchangePage=1;renderFilteredEvents();});
   $('#exchangePrev').onclick=()=>{exchangePage=Math.max(1,exchangePage-1);renderFilteredEvents();};
   $('#exchangeNext').onclick=()=>{exchangePage++;renderFilteredEvents();};
-  document.addEventListener('keydown',event=>{if(event.key==='Escape')closeFilters();});
+  PrintersShell.on(document,'keydown',event=>{if(event.key==='Escape')closeFilters();});
   load();
 })();
 

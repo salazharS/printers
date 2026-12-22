@@ -37,6 +37,11 @@ def _legacy_toner_path(root, printer):
 
 
 def monitored_consumables(root, printer):
+    """Consumíveis monitorados: leituras + catálogo declarado do perfil.
+
+    Itens de manutenção pré-coleta vêm do catálogo como dado (perfil ou
+    seed do perfil correspondente) — nunca injetados para toda impressora.
+    """
     folder = printer_folder(root, printer.get("serial", ""))
     readings = os.path.join(folder, "readings")
     items = []
@@ -44,23 +49,69 @@ def monitored_consumables(root, printer):
         for filename in sorted(os.listdir(readings)):
             if not filename.lower().endswith(".json"):
                 continue
-            data = read_json(os.path.join(readings, filename), {})
+            try:
+                data = read_json(os.path.join(readings, filename), {})
+            except (OSError, ValueError):
+                # Quarentena (Fase 2/7): leitura corrompida fica no disco,
+                # fora do catálogo/análise, sem derrubar a frota.
+                continue
+            if not isinstance(data, dict):
+                continue
             consumable = data.get("consumable", {})
             key = str(consumable.get("key") or os.path.splitext(filename)[0])
             name = str(consumable.get("name") or key)
-            items.append({"key": key, "name": name})
-    # Maintenance supplies are valid inventory categories even before the
-    # first successful collection has produced a reading file for them.
-    known = {item["key"] for item in items}
-    for key, name in (
-        ("laser unit", "Unidade laser"),
-        ("paper feeding kit mp", "Kit de alimentação de papel MF"),
-        ("paper feeding kit 1", "Kit de alimentação de papel 1"),
-        ("fuser unit", "Unidade do fusor"),
-    ):
-        if key not in known:
-            items.append({"key": key, "name": name})
+            item = {"key": key, "name": name}
+            for field in ("type", "color"):
+                if consumable.get(field):
+                    item[field] = consumable[field]
+            # Recência da partição: troca de fonte (home "black" ×
+            # manutenção "toner") abriu duas partições do mesmo toner;
+            # vale a leitura mais recente, a outra sai da análise/home.
+            stamps = [str(obs.get("collectedAt") or "")
+                      for obs in data.get("observations", [])
+                      if isinstance(obs, dict)]
+            item["_latestAt"] = max(stamps) if stamps else ""
+            items.append(item)
+    catalog = _profile_catalog(root, printer)
+    from .consumable_catalog import consumable_identity, with_catalog_fields
+    deduped = {}
+    for item in items:
+        item = with_catalog_fields(item, catalog)
+        identity = consumable_identity(item, catalog)
+        current = deduped.get(identity)
+        if current is None or item["_latestAt"] >= current["_latestAt"]:
+            deduped[identity] = item
+    items = list(deduped.values())
+    for item in items:
+        item.pop("_latestAt", None)
+    known = {consumable_identity(item, catalog) for item in items}
+    for entry in catalog:
+        key = str(entry.get("key") or "")
+        candidate = with_catalog_fields(
+            {"key": key, "name": str(entry.get("name") or key),
+             **({"type": entry["type"]} if entry.get("type") else {}),
+             **({"color": entry["color"]} if entry.get("color") else {})}, catalog)
+        if key and consumable_identity(candidate, catalog) not in known:
+            items.append(candidate)
     return items
+
+
+def _profile_catalog(root, printer):
+    profile_id = str(printer.get("manufacturer") or printer.get("profileId") or "").strip()
+    if not profile_id:
+        return []
+    profile = None
+    try:
+        from .printer_profiles import get_profile, profile_consumables, profile_path
+        # Leitura de catálogo não semeia arquivo: sem config, vale o seed.
+        if os.path.isfile(profile_path(root)):
+            profile = get_profile(profile_id, root)
+    except Exception:
+        profile = None
+    if profile:
+        return profile_consumables(profile)
+    from .seeds import catalog_seed_for
+    return catalog_seed_for(profile_id)
 
 
 def load_purchases(root, printer, consumables=None):

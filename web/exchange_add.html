@@ -3,16 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Registrar troca · Printers 4.4</title>
-  <link rel="stylesheet" href="app_theme.css">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+  <title>Registrar troca · Printers</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg"><link rel="stylesheet" href="app_theme.css">
+  <link rel="stylesheet" href="icons.css">
   <style>
-    body.printer-dashboard .add-form-card{max-width:820px;padding:1.4rem 1.5rem;background:#fff;border:1px solid #e9ecef;border-radius:12px;box-shadow:0 2px 10px #0000000d}
-    body.printer-dashboard .form-message.error{color:#b42318}
+    body.printer-dashboard .add-form-card{max-width:820px;padding:1.4rem 1.5rem;background:var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,#ffffff)))))));border:1px solid var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,#dfe7ef)))))));border-radius:12px;box-shadow:0 2px 10px #0000000d}
+    body.printer-dashboard .form-message.error{color:var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,#c43d3d)))))))}
     .settings-detail-toolbar{display:flex;align-items:center;gap:.8rem;margin-bottom:1rem}
     @media(max-width:600px){.settings-detail-toolbar{align-items:flex-start;flex-direction:column}}
-    body.printer-dashboard .exchange-date-option{display:flex;align-items:center;gap:.55rem;color:#40556b;font-size:.9rem}
-    body.printer-dashboard .exchange-date-option input{width:17px;height:17px;margin:0;accent-color:#0877c9}
+    body.printer-dashboard .exchange-date-option{display:flex;align-items:center;gap:.55rem;color:var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,#5b6b7c)))))));font-size:.9rem}
+    body.printer-dashboard .exchange-date-option input{width:17px;height:17px;margin:0;accent-color:var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,#1767a8)))))))}
   </style>
 </head>
 <body class="printer-dashboard">
@@ -23,7 +23,7 @@
   <main class="main-content">
     <nav class="breadcrumb" aria-label="Você está em"><a href="home.html"><i class="fas fa-home" aria-hidden="true"></i> Início</a><i class="fas fa-chevron-right" aria-hidden="true"></i><a href="trocas_dashboard.html">Trocas</a><i class="fas fa-chevron-right" aria-hidden="true"></i><span id="exchangeBreadcrumb">Registrar troca</span></nav>
     <header class="page-heading"><div><h1 id="exchangeFormTitle">Registrar troca manual</h1><p>Informe o equipamento, o suprimento e a data conhecida da substituição.</p></div></header>
-    <div class="settings-detail-toolbar"><a class="btn" href="trocas_dashboard.html"><i class="fas fa-arrow-left" aria-hidden="true"></i> Voltar</a></div>
+    <div class="settings-detail-toolbar"><a class="btn btn-back" href="trocas_dashboard.html"><i class="fas fa-arrow-left" aria-hidden="true"></i> Voltar</a></div>
     <p class="management-error" id="exchangeFormError" role="alert" hidden></p>
     <section class="add-form-card">
       <form class="manage-form" id="exchangeForm">
@@ -33,12 +33,12 @@
           <label class="form-field span-2">Data da troca<input name="replacementDate" type="date" required></label>
           <label class="exchange-date-option span-2"><input name="dateUnknown" type="checkbox"> Sem data conhecida</label>
         </div>
-        <div class="form-actions"><a class="btn" href="trocas_dashboard.html">Cancelar</a><button class="btn btn-primary" type="submit" disabled><i class="fas fa-check" aria-hidden="true"></i> <span id="exchangeSubmitLabel">Registrar troca</span></button></div>
-        <p class="form-message" id="exchangeFormMessage" role="status" aria-live="polite">Carregando frota e histórico de trocas…</p>
+        <div class="form-actions"><a class="btn btn-back" href="trocas_dashboard.html">Cancelar</a><button class="btn btn-primary" type="submit" disabled><i class="fas fa-check" aria-hidden="true"></i> <span id="exchangeSubmitLabel">Registrar troca</span></button></div>
+        <p class="form-message" id="exchangeFormMessage" role="status" aria-live="polite">Carregando impressoras e histórico de trocas…</p>
       </form>
     </section>
   </main>
-  <footer><div style="color:grey;opacity:.2;font-size:12px;text-align:center;margin:2rem 0 1.2rem"><p>Made by Felps</p></div></footer>
+  <footer><div class="made-by"><p>Made by Felps</p></div></footer>
   <script src="exchange_add.js"></script>
 </body>
 </html>
