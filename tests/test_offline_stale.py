@@ -40,8 +40,21 @@ class ProbeTests(unittest.TestCase):
         port = probe.getsockname()[1]
         probe.close()
         result = ping_checker.probe_reachability(f"http://127.0.0.1:{port}")
+        # Contrato: respondeu na rede. O método exato depende do SO
+        # (no Windows dele a porta fechada não vira recusa reconhecível
+        # e quem responde é o ping); tcp-refused determinístico fica
+        # nos testes mockados abaixo.
+        self.assertTrue(result["reachable"])
+        self.assertIn(result["method"], {"tcp-refused", "ping"})
+
+    def test_connection_refused_error_still_answers(self):
+        with mock.patch.object(ping_checker.socket, "create_connection",
+                               side_effect=ConnectionRefusedError), \
+                mock.patch.object(ping_checker, "check_printer") as ping:
+            result = ping_checker.probe_reachability("http://192.0.2.10")
         self.assertTrue(result["reachable"])
         self.assertEqual(result["method"], "tcp-refused")
+        ping.assert_not_called()
 
     def test_windows_refused_errno_10061_still_answers(self):
         # Windows: recusa pode vir como OSError genérico, errno/winerror
@@ -63,6 +76,7 @@ class ProbeTests(unittest.TestCase):
                                   return_value={"reachable": False}):
             result = ping_checker.probe_reachability("http://192.0.2.10")
         self.assertFalse(result["reachable"])
+        self.assertEqual(result["tcpError"]["type"], "TimeoutError")
 
     def test_ping_answer_is_reachable(self):
         with mock.patch.object(ping_checker.socket, "create_connection",
@@ -72,6 +86,10 @@ class ProbeTests(unittest.TestCase):
             result = ping_checker.probe_reachability("http://192.0.2.10")
         self.assertTrue(result["reachable"])
         self.assertEqual(result["method"], "ping")
+        # Diagnóstico do erro TCP acompanha o fallback (suporte).
+        self.assertEqual(result["tcpError"],
+                         {"type": "TimeoutError", "errno": None,
+                          "winerror": None})
 
     def test_host_injection_is_rejected(self):
         for host in ("-c", "127.0.0.1; rm -rf /", "$(id)", ""):

@@ -74,12 +74,19 @@ def probe_reachability(base_url=None, ip=None, timeout_ms=1500):
         return {"reachable": False, "method": "none",
                 "checkedAt": checked_at, "latencyMs": None}
     started = time.monotonic()
+    tcp_error = None
     try:
         with socket.create_connection((host, port), timeout=timeout_ms / 1000):
             return {"reachable": True, "method": "tcp",
                     "checkedAt": checked_at,
                     "latencyMs": round((time.monotonic() - started) * 1000, 1)}
     except OSError as exc:
+        # Diagnóstico p/ suporte (só tipo/códigos, nada sensível): em
+        # alguns Windows a porta fechada não vira recusa reconhecível
+        # (timeout/firewall) e quem responde é o ping.
+        tcp_error = {"type": type(exc).__name__,
+                     "errno": getattr(exc, "errno", None),
+                     "winerror": getattr(exc, "winerror", None)}
         # RST: host vivo, serviço web fora do ar -> responde, é ERRO.
         # No Windows a recusa pode vir como OSError genérico com
         # WSAECONNREFUSED (10061) em errno/winerror, sem a subclasse
@@ -94,9 +101,11 @@ def probe_reachability(base_url=None, ip=None, timeout_ms=1500):
     ping = check_printer(host, timeout_ms=timeout_ms)
     if ping.get("reachable"):
         return {"reachable": True, "method": "ping",
-                "checkedAt": checked_at, "latencyMs": ping.get("latencyMs")}
+                "checkedAt": checked_at, "latencyMs": ping.get("latencyMs"),
+                "tcpError": tcp_error}
     return {"reachable": False, "method": "none",
-            "checkedAt": checked_at, "latencyMs": None}
+            "checkedAt": checked_at, "latencyMs": None,
+            "tcpError": tcp_error}
 
 
 def apply_ping_status(printer, ping_result):
