@@ -1,5 +1,6 @@
 """Verificação isolada de conectividade de impressoras por ping."""
 
+import errno
 import ipaddress
 import platform
 import re
@@ -78,13 +79,18 @@ def probe_reachability(base_url=None, ip=None, timeout_ms=1500):
             return {"reachable": True, "method": "tcp",
                     "checkedAt": checked_at,
                     "latencyMs": round((time.monotonic() - started) * 1000, 1)}
-    except ConnectionRefusedError:
+    except OSError as exc:
         # RST: host vivo, serviço web fora do ar -> responde, é ERRO.
-        return {"reachable": True, "method": "tcp-refused",
-                "checkedAt": checked_at,
-                "latencyMs": round((time.monotonic() - started) * 1000, 1)}
-    except OSError:
-        pass
+        # No Windows a recusa pode vir como OSError genérico com
+        # WSAECONNREFUSED (10061) em errno/winerror, sem a subclasse
+        # ConnectionRefusedError; reconhecer os dois formatos.
+        refused = {errno.ECONNREFUSED, 10061}  # 10061 = WSAECONNREFUSED
+        if (isinstance(exc, ConnectionRefusedError)
+                or getattr(exc, "errno", None) in refused
+                or getattr(exc, "winerror", None) in refused):
+            return {"reachable": True, "method": "tcp-refused",
+                    "checkedAt": checked_at,
+                    "latencyMs": round((time.monotonic() - started) * 1000, 1)}
     ping = check_printer(host, timeout_ms=timeout_ms)
     if ping.get("reachable"):
         return {"reachable": True, "method": "ping",

@@ -45,6 +45,21 @@
     .eco-spotlight strong.is-changing{opacity:0}
     .eco-spotlight small{color:var(--theme-muted,#5b6b7c);font-size:.92rem;font-weight:650}
     @media(prefers-reduced-motion:reduce){.eco-spotlight strong{transition:none}}
+
+    /* Animacao sutil de entrada (Felipe, 2026-12-22): numero e balao
+       surgem com fade+subida; arvores crescem do chao em ordem
+       embaralhada; ceu muda de estagio devagar. So apresentacao:
+       nenhum numero/quantidade muda. */
+    @keyframes eco-rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+    @keyframes eco-grow{from{opacity:0;transform:translateY(6px) scaleY(0)}60%{opacity:1}to{opacity:1;transform:none}}
+    @keyframes eco-sky-stage{from{background-position:50% 0}to{background-position:50% 100%}}
+    @keyframes eco-drift{from{transform:translate(0,0)}to{transform:translate(-8px,5px)}}
+    .eco-hero{background-size:100% 220%;animation:eco-sky-stage 36s ease-in-out infinite alternate}
+    .eco-hero .sun,.eco-hero .moon{animation:eco-drift 18s ease-in-out infinite alternate}
+    .eco-big{animation:eco-rise .8s ease-out both}
+    .eco-spotlight{animation:eco-rise .8s ease-out .18s both}
+    .eco-scene .is-entering .eco-tree .canopy,.eco-scene .is-entering .eco-tree .stump{transform-box:fill-box;transform-origin:50% 100%;animation:eco-grow .7s cubic-bezier(.22,.9,.32,1.15) both;animation-delay:var(--eco-tree-delay,0s)}
+    @media(prefers-reduced-motion:reduce){.eco-hero,.eco-hero .sun,.eco-hero .moon,.eco-big,.eco-spotlight,.eco-scene .is-entering .eco-tree .canopy,.eco-scene .is-entering .eco-tree .stump{animation:none}}
     .eco-error{display:none;margin:0 0 1rem}.eco-error.show{display:block}
     .eco-filters{display:flex;flex-wrap:wrap;align-items:end;gap:.8rem;margin-bottom:1rem;padding:.9rem 1.1rem;border:1px solid var(--theme-border,#dfe7ef);border-radius:12px;background:var(--theme-surface,#fff)}
     .eco-period-options{display:flex;flex-wrap:wrap;gap:.35rem}
@@ -181,6 +196,12 @@
         ecoForestBuiltFor=treeCount;
         const group=$('ecoForestTrees'),ns=$('ecoForest').namespaceURI;
         group.replaceChildren();
+        /* Ordem de surgimento embaralhada a cada abertura; a
+           quantidade continua a regra da frota. */
+        const delays=[...Array(treeCount).keys()];
+        for(let i=delays.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[delays[i],delays[j]]=[delays[j],delays[i]]}
+        group.classList.add('is-entering');
+        setTimeout(()=>group.classList.remove('is-entering'),2600);
         for(let index=0;index<treeCount;index++){
           const x=50+(1500/(treeCount-1))*index;
           const wave=Math.sin(index*2.39)*22+Math.cos(index*1.13)*10;
@@ -189,6 +210,7 @@
           const tree=document.createElementNS(ns,'g');
           tree.setAttribute('class',`eco-tree ${index%3===1?'pine-soft':'pine'}`);
           tree.setAttribute('transform',`translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${scale.toFixed(2)})`);
+          tree.style.setProperty('--eco-tree-delay',`${(0.35+delays[index]*0.045).toFixed(2)}s`);
           const canopy=document.createElementNS(ns,'use');
           canopy.setAttribute('href','#ecoPine');canopy.setAttribute('class','canopy');
           const stump=document.createElementNS(ns,'use');

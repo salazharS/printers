@@ -500,3 +500,16 @@ class EcoFlorestaTests(unittest.TestCase):
         self.assertIn("is-desert", html)
         self.assertIn("--eco-degrade", html)
         self.assertIn("renderForest(has?total*factors.trees:0,has)", html)
+        # Animação sutil de entrada: fade/subida, árvores do chão em
+        # ordem embaralhada, céu lento; reduced-motion desliga tudo.
+        for marker in ("@keyframes eco-rise", "@keyframes eco-grow",
+                       "@keyframes eco-sky-stage", "is-entering",
+                       "--eco-tree-delay", "Math.random",
+                       "transform-origin:50% 100%"):
+            self.assertIn(marker, html)
+        self.assertIn("prefers-reduced-motion:reduce){.eco-hero", html)
+        # Card ECO da home com mini-floresta na mesma identidade.
+        home = (ROOT / "web" / "home.html").read_text(encoding="utf-8")
+        for marker in ("homeEcoForest", "homeEcoTrees", "@keyframes homeEcoGrow",
+                       "@keyframes homeEcoSky", "home-eco-forest"):
+            self.assertIn(marker, home)

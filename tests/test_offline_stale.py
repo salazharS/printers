@@ -15,6 +15,12 @@ from printers44.operational_state import operational_state
 ROOT = Path(__file__).resolve().parent.parent
 
 
+def _winerror_oserror():
+    exc = OSError("recusado")
+    exc.winerror = 10061
+    return exc
+
+
 class ProbeTests(unittest.TestCase):
     def test_tcp_accepted_is_reachable(self):
         server = socket.socket()
@@ -36,6 +42,19 @@ class ProbeTests(unittest.TestCase):
         result = ping_checker.probe_reachability(f"http://127.0.0.1:{port}")
         self.assertTrue(result["reachable"])
         self.assertEqual(result["method"], "tcp-refused")
+
+    def test_windows_refused_errno_10061_still_answers(self):
+        # Windows: recusa pode vir como OSError genérico, errno/winerror
+        # 10061 (WSAECONNREFUSED), sem ConnectionRefusedError.
+        for make in (lambda: OSError(10061, "recusado"),
+                     lambda: _winerror_oserror()):
+            with mock.patch.object(ping_checker.socket, "create_connection",
+                                   side_effect=make()), \
+                    mock.patch.object(ping_checker, "check_printer") as ping:
+                result = ping_checker.probe_reachability("http://192.0.2.10")
+            self.assertTrue(result["reachable"])
+            self.assertEqual(result["method"], "tcp-refused")
+            ping.assert_not_called()
 
     def test_no_tcp_no_ping_is_offline(self):
         with mock.patch.object(ping_checker.socket, "create_connection",

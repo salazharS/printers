@@ -400,7 +400,12 @@ class EnsaioCompletoTests(unittest.TestCase):
                 patch.object(printer_collector, "create_printer_session",
                              return_value=session), \
                 patch.object(printer_collector, "load_config",
-                             return_value={"auth": {}}):
+                             return_value={"auth": {}}), \
+                patch.object(printer_collector, "probe_reachability",
+                             return_value={"reachable": False,
+                                           "method": "none"}):
+            # SYN-104 fora do ar e sem resposta à sonda -> offline,
+            # determinístico em qualquer ambiente (sem rede real).
             result = printer_collector.main(sink=lines.append)
         self.assertEqual("ok", result.status)
         self.assertEqual([], result.pendencies)
@@ -413,8 +418,8 @@ class EnsaioCompletoTests(unittest.TestCase):
                          set(collected))
         self.assertIn(collected["SYN-101"]["status"], ("online", "alerta"))
         self.assertIn(collected["SYN-102"]["status"], ("online", "alerta"))
-        self.assertEqual("error", collected["SYN-104"]["status"])
-        self.assertEqual("connection", collected["SYN-104"]["errorKind"])
+        self.assertEqual("offline", collected["SYN-104"]["status"])  # fora do ar
+        self.assertEqual("offline", collected["SYN-104"]["errorKind"])
         self.assertTrue(session.requested)  # só URLs sintéticas 192.0.2.x
         self.assertTrue(all("192.0.2." in url for url in session.requested))
         # Novas leituras gravadas no caminho quente (JSON): 101 black,
@@ -422,7 +427,7 @@ class EnsaioCompletoTests(unittest.TestCase):
         self.assertGreaterEqual(result.context["record"]["observationsAdded"], 5)
         latest104 = json.loads((self.root / "data/history/printers/SYN-104"
                                 / "latest.json").read_text("utf-8"))
-        self.assertEqual("error", latest104["status"])
+        self.assertEqual("offline", latest104["status"])
         self.assertTrue((self.root / "data" / "home_summary.json").is_file())
         self.assertTrue((self.root / "data/history/printers/SYN-101"
                          / "consumables_analysis.json").is_file())
@@ -466,7 +471,8 @@ class EnsaioCompletoTests(unittest.TestCase):
             status, printer_status = get("/api/printer-status")
             self.assertEqual(200, status)
             self.assertEqual(4, printer_status["counts"]["total"])
-            self.assertEqual(1, printer_status["counts"]["error"])  # SYN-104
+            self.assertEqual(0, printer_status["counts"]["error"])
+            self.assertEqual(1, printer_status["counts"]["offline"])  # SYN-104
             for printer in printer_status["printers"]:
                 self.assertIn("displayStatus", printer)
                 self.assertIn("tone", printer)
