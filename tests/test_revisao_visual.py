@@ -294,6 +294,18 @@ class GraficosEColunasTests(unittest.TestCase):
         self.assertIn("labelWidth=Math.min(labelCap", home)
         self.assertNotIn("Math.min(230,Math.max(130,width*.26))", home)
 
+    def test_impressoras_expansao_e_barras_largas_com_fill(self):
+        # Print do Felipe 2026-12-22: expandir bugava larguras (colunas
+        # iguais no layout fixo, teto de 230px na célula) e barras estreitas.
+        theme = (ROOT / "web/app_theme.css").read_text("utf-8")
+        page = (ROOT / "web/printer_dashboard.html").read_text("utf-8")
+        self.assertIn('th[data-column-key="consumiveis"]{width:340px}', theme)
+        self.assertIn('th[data-column-key="acoes"]{width:196px}', theme)
+        self.assertIn(".printer-expansion-row > td{max-width:none", theme)
+        self.assertIn("@keyframes printers-fill-grow", theme)
+        self.assertIn("prefers-reduced-motion:reduce", theme)
+        self.assertIn("printer.id ?? printer.serial", page)
+
     def test_aneis_sem_pelota_preta_na_transicao(self):
         home = (ROOT / "web/home.html").read_text("utf-8")
         theme = (ROOT / "web/app_theme.css").read_text("utf-8")

@@ -949,11 +949,11 @@
                 const actionCell = row.lastElementChild.firstElementChild;
                 const detailButton = document.createElement('button');
                 detailButton.className = 'btn-icon printer-details-toggle';
-                detailButton.title = expandedPrinterId === printer.id ? 'Recolher detalhes' : 'Ver detalhes abaixo';
+                detailButton.title = expandedPrinterId === (printer.id ?? printer.serial) ? 'Recolher detalhes' : 'Ver detalhes abaixo';
                 detailButton.setAttribute('aria-label', `${detailButton.title} de ${printer.name || printer.serial || ''}`);
-                detailButton.setAttribute('aria-expanded', expandedPrinterId === printer.id ? 'true' : 'false');
-                detailButton.innerHTML = `<i class="fas ${expandedPrinterId === printer.id ? 'fa-chevron-up' : 'fa-chevron-down'}"></i>`;
-                detailButton.addEventListener('click', () => togglePrinterDetails(printer.id));
+                detailButton.setAttribute('aria-expanded', expandedPrinterId === (printer.id ?? printer.serial) ? 'true' : 'false');
+                detailButton.innerHTML = `<i class="fas ${expandedPrinterId === (printer.id ?? printer.serial) ? 'fa-chevron-up' : 'fa-chevron-down'}"></i>`;
+                detailButton.addEventListener('click', () => togglePrinterDetails(printer.id ?? printer.serial));
                 const openButton = document.createElement('button');
                 openButton.className = 'btn-icon';
                 openButton.title = 'Abrir página da impressora';
@@ -977,10 +977,10 @@
                 actionCell.append(detailButton, openButton, editButton, removeButton);
                 tbody.appendChild(row);
 
-                if (expandedPrinterId === printer.id) {
+                if (expandedPrinterId === (printer.id ?? printer.serial)) {
                     const expansionRow = document.createElement('tr');
                     expansionRow.className = 'printer-expansion-row';
-                    expansionRow.dataset.printerId = String(printer.id);
+                    expansionRow.dataset.printerId = String(printer.id ?? printer.serial);
                     const cell = document.createElement('td');
                     cell.colSpan = 9;
                     cell.appendChild(buildPrinterExpansion(printer));

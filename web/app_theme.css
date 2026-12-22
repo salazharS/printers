@@ -1521,3 +1521,30 @@ body.printer-dashboard .printers-table th{overflow:hidden;text-overflow:ellipsis
 .home-toner-ring svg{width:100%;height:100%;max-width:124px;max-height:124px}
 .home-toner-track,.home-toner-arc,.home-autonomy-track,.home-autonomy-arc{fill:none}
 .home-autonomy-display svg{max-width:290px;max-height:290px}
+
+/* Impressoras: larguras por coluna (não iguais), consumíveis largos para a
+   esquerda, expansão inline ocupando a tabela toda e fill discreto. */
+body.printer-dashboard .printers-table{min-width:1360px}
+body.printer-dashboard .printers-table th[data-column-key="nome-da-impressora"]{width:200px}
+body.printer-dashboard .printers-table th[data-column-key="patrimonio"]{width:120px}
+body.printer-dashboard .printers-table th[data-column-key="numero-de-serie"]{width:165px}
+body.printer-dashboard .printers-table th[data-column-key="modelo"]{width:175px}
+body.printer-dashboard .printers-table th[data-column-key="localizacao"]{width:150px}
+body.printer-dashboard .printers-table th[data-column-key="status"]{width:135px}
+body.printer-dashboard .printers-table th[data-column-key="pool-de-suprimentos"]{width:140px}
+body.printer-dashboard .printers-table th[data-column-key="consumiveis"]{width:340px}
+body.printer-dashboard .printers-table th[data-column-key="acoes"]{width:196px}
+body.printer-dashboard .printers-table th[hidden],body.printer-dashboard .printers-table td[hidden]{display:none}
+body.printer-dashboard .printers-table td.consumables-cell{max-width:none;overflow:visible;min-width:0}
+body.printer-dashboard .consumable-meter{min-width:0}
+body.printer-dashboard .printer-expansion-row > td{max-width:none;overflow:visible;white-space:normal}
+body.printer-dashboard .table-section,body.printer-dashboard .expansion-section{background:var(--theme-surface,#ffffff)}
+body.printer-dashboard .consumable-fill,body.printer-dashboard .detail-meter-fill{transform-origin:left center;animation:printers-fill-grow .7s ease-out}
+@keyframes printers-fill-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media (prefers-reduced-motion:reduce){body.printer-dashboard .consumable-fill,body.printer-dashboard .detail-meter-fill{animation:none}}
+body.printer-dashboard .printers-table{table-layout:auto}
+body.printer-dashboard .printers-table td{overflow:visible;text-overflow:clip}
+body.printer-dashboard .status-badge{white-space:nowrap}
+body.printer-dashboard .expansion-consumables{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+body.printer-dashboard .expansion-consumable-head strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.printer-dashboard .expansion-consumable-head span{flex:0 0 auto}
