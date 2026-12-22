@@ -1,4 +1,0 @@
-Computer Use JS state was reset; rebuild state before continuing.
-computer_use.stopped_by_user
-[computer_use.meta/v1] {"code":"STOPPED_BY_USER","status":"stopped","tool":"list_apps","type":"computer_use.stopped_by_user"}
-Computer Use was stopped by the user.
