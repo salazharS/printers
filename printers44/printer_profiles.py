@@ -128,6 +128,29 @@ def load_profiles(root=None):
     return data["manufacturers"]
 
 
+_BOOL_STRINGS = {"true": True, "1": True, "sim": True,
+                 "false": False, "0": False, "não": False, "nao": False}
+
+
+def _coerce_bool(value, aliases=False):
+    """bool de verdade ou texto 'true/false' (CSV/JSON manual) -> bool.
+
+    Retorna None quando não é booleano reconhecível. Sem isso, o
+    ``errorTableEnabled`` booleano vindo do import CSV caía na checagem
+    genérica de texto e o perfil era rejeitado ("precisa ser texto").
+    Aliases (sim/não/1/0) só no CSV; no perfil salvo, só true/false.
+    """
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        key = value.strip().casefold()
+        if key in ("true", "false"):
+            return key == "true"
+        if aliases:
+            return _BOOL_STRINGS.get(key)
+    return None
+
+
 def section_enabled(selectors, section):
     """Seção opcional: ausente ou enabled=false declara ausência."""
     value = (selectors or {}).get(section)
@@ -170,9 +193,13 @@ def validate_profiles(payload):
             scheme = str(connection.get("authScheme") or "").strip().casefold()
             if scheme and scheme not in ("form", "basic", "digest"):
                 raise ValueError(f"authScheme inválido no perfil {name}: {scheme!r}.")
-            if connection.get("tlsVerify") is not None and not isinstance(
-                    connection.get("tlsVerify"), (bool, str)):
-                raise ValueError(f"tlsVerify do perfil {name} precisa ser booleano ou caminho de CA.")
+            if connection.get("tlsVerify") is not None:
+                # 'true/false' em texto é booleano, não caminho de CA.
+                coerced = _coerce_bool(connection["tlsVerify"])
+                if coerced is not None:
+                    connection["tlsVerify"] = coerced
+                elif not isinstance(connection["tlsVerify"], str):
+                    raise ValueError(f"tlsVerify do perfil {name} precisa ser booleano ou caminho de CA.")
             if connection.get("tlsCaPath") is not None and not isinstance(
                     connection.get("tlsCaPath"), str):
                 raise ValueError(f"tlsCaPath do perfil {name} precisa ser texto.")
@@ -225,15 +252,23 @@ def validate_profiles(payload):
         login_on = section_enabled(selectors, "login")
         maintenance_on = section_enabled(selectors, "maintenance")
         # Tipos de todos os campos conhecidos: seletor/padrão/atributo é texto,
-        # enabled é booleano, listas são listas de texto.
+        # enabled/errorTableEnabled são booleanos, listas são listas de texto.
         for section in ("home", "login", "maintenance"):
             values = selectors.get(section)
             if not isinstance(values, dict):
                 continue
-            if values.get("enabled") is not None and not isinstance(values.get("enabled"), bool):
-                raise ValueError(f"enabled da seção {section} do perfil {name} precisa ser booleano.")
+            for bool_field in ("enabled", "errorTableEnabled"):
+                if values.get(bool_field) is None:
+                    continue
+                coerced = _coerce_bool(values[bool_field])
+                if coerced is None:
+                    raise ValueError(
+                        f"{bool_field} da seção {section} do perfil {name} "
+                        "precisa ser booleano (true/false).")
+                values[bool_field] = coerced
             for field, value in values.items():
-                if field in ("enabled", "levelMaximum", "nameAttributes", "navigationKeywords"):
+                if field in ("enabled", "errorTableEnabled", "levelMaximum",
+                             "nameAttributes", "navigationKeywords"):
                     continue
                 if value is not None and not isinstance(value, str):
                     raise ValueError(
@@ -575,14 +610,15 @@ _CSV_INSTRUCTIONS = [
 
 def _csv_value(profile, section, field):
     if section == "profile":
-        return profile.get(field, "")
-    if section == "connection":
-        return (profile.get("connection") or {}).get(field, "")
-    value = ((profile.get("selectors") or {}).get(section) or {}).get(field, "")
-    if isinstance(value, list):
-        return "|".join(str(item) for item in value)
+        value = profile.get(field, "")
+    elif section == "connection":
+        value = (profile.get("connection") or {}).get(field, "")
+    else:
+        value = ((profile.get("selectors") or {}).get(section) or {}).get(field, "")
     if isinstance(value, bool):
         return "true" if value else "false"
+    if isinstance(value, list):
+        return "|".join(str(item) for item in value)
     return "" if value is None else value
 
 
@@ -666,12 +702,8 @@ def parse_profiles_csv(text):
             elif kind == "bool":
                 if raw == "":
                     continue
-                lowered = raw.casefold()
-                if lowered in ("true", "1", "sim"):
-                    parsed = True
-                elif lowered in ("false", "0", "não", "nao"):
-                    parsed = False
-                else:
+                parsed = _coerce_bool(raw, aliases=True)
+                if parsed is None:
                     raise ValueError(f"CSV {where}: bool inválido: {raw!r} (use true/false).")
             elif kind == "list":
                 parsed = [item.strip() for item in raw.split("|") if item.strip()]

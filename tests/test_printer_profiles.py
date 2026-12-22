@@ -133,6 +133,45 @@ class PrinterProfileTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, trecho):
                 parse_profiles_csv(bad)
 
+    def test_csv_bool_error_table_e_demais_campos(self):
+        # Regressão (2026-12-22): manutenção ativa + errorTableEnabled=true
+        # no CSV era rejeitado com "precisa ser texto" — a validação tratava
+        # o booleano já convertido como seletor. Template padrão escondia o
+        # bug porque maintenance.enabled=false descartava a seção.
+        for raw, expected in (("true", True), ("false", False)):
+            text = profile_csv_template().replace(
+                "maintenance,enabled,false", "maintenance,enabled,true").replace(
+                "maintenance,errorTableEnabled,true",
+                f"maintenance,errorTableEnabled,{raw}")
+            parsed = parse_profiles_csv(text)[0]
+            value = parsed["selectors"]["maintenance"]["errorTableEnabled"]
+            self.assertIs(value, expected)
+            # Roundtrip export -> import preserva bool (export minúsculo).
+            exported = profile_to_csv(parsed)
+            self.assertIn(f"maintenance,errorTableEnabled,{raw},", exported)
+            self.assertEqual(parsed, parse_profiles_csv(exported)[0])
+        # Todos os bool do CSV: tlsVerify, login.enabled, maintenance.enabled.
+        text = profile_csv_template().replace(
+            "connection,tlsVerify,false", "connection,tlsVerify,true").replace(
+            "login,enabled,false", "login,enabled,true").replace(
+            "maintenance,enabled,false", "maintenance,enabled,true")
+        parsed = parse_profiles_csv(text)[0]
+        self.assertIs(parsed["connection"]["tlsVerify"], True)
+        self.assertIs(parsed["selectors"]["login"]["enabled"], True)
+        self.assertIs(parsed["selectors"]["maintenance"]["enabled"], True)
+        self.assertIn("connection,tlsVerify,true,", profile_to_csv(parsed))
+        self.assertEqual(parsed, parse_profiles_csv(profile_to_csv(parsed))[0])
+        # Bool inválido continua erro claro; texto 'true/false' em JSON
+        # manual normaliza para booleano na validação.
+        import copy
+        profile = copy.deepcopy(self.profile)
+        profile["selectors"]["maintenance"]["errorTableEnabled"] = "false"
+        validate_profiles({"schemaVersion": 1, "manufacturers": [profile]})
+        self.assertIs(profile["selectors"]["maintenance"]["errorTableEnabled"], False)
+        profile["selectors"]["maintenance"]["errorTableEnabled"] = "talvez"
+        with self.assertRaisesRegex(ValueError, "errorTableEnabled.*booleano"):
+            validate_profiles({"schemaVersion": 1, "manufacturers": [profile]})
+
 
 if __name__ == "__main__":
     unittest.main()
