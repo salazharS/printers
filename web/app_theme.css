@@ -1539,9 +1539,15 @@ body.printer-dashboard .printers-table td.consumables-cell{max-width:none;overfl
 body.printer-dashboard .consumable-meter{min-width:0}
 body.printer-dashboard .printer-expansion-row > td{max-width:none;overflow:visible;white-space:normal}
 body.printer-dashboard .table-section,body.printer-dashboard .expansion-section{background:var(--theme-surface,#ffffff)}
-body.printer-dashboard .consumable-fill,body.printer-dashboard .detail-meter-fill{transform-origin:left center;animation:printers-fill-grow .7s ease-out}
+/* Fill só na abertura da página: classe temporária no tbody, removida após
+   a primeira renderização com dados. Expandir/re-renderizar não reanima. */
+body.printer-dashboard .animate-bars-once .consumable-fill{transform-origin:left center;animation:printers-fill-grow .7s ease-out}
 @keyframes printers-fill-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-@media (prefers-reduced-motion:reduce){body.printer-dashboard .consumable-fill,body.printer-dashboard .detail-meter-fill{animation:none}}
+/* Expansão discreta do detalhe: altura + opacidade suaves. */
+body.printer-dashboard .printer-expansion-anim{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .28s ease,opacity .28s ease}
+body.printer-dashboard .printer-expansion-anim > div{overflow:hidden;min-height:0}
+body.printer-dashboard .printer-expansion-anim.open{grid-template-rows:1fr;opacity:1}
+@media (prefers-reduced-motion:reduce){body.printer-dashboard .animate-bars-once .consumable-fill{animation:none}body.printer-dashboard .printer-expansion-anim{transition:none}}
 body.printer-dashboard .printers-table{table-layout:auto}
 body.printer-dashboard .printers-table td{overflow:visible;text-overflow:clip}
 body.printer-dashboard .status-badge{white-space:nowrap}

@@ -303,6 +303,18 @@ class GraficosEColunasTests(unittest.TestCase):
         self.assertIn('th[data-column-key="acoes"]{width:196px}', theme)
         self.assertIn(".printer-expansion-row > td{max-width:none", theme)
         self.assertIn("@keyframes printers-fill-grow", theme)
+        # Fill só na abertura: animação restrita à classe temporária, nunca
+        # nas barras do detalhe expandido.
+        self.assertIn(".animate-bars-once .consumable-fill", theme)
+        self.assertNotIn("body.printer-dashboard .consumable-fill,body.printer-dashboard .detail-meter-fill{transform-origin", theme)
+        self.assertIn("barsAnimatedOnce", page)
+        self.assertIn("printer-expansion-anim", theme)
+        self.assertIn("collapsePrinterDetails", page)
+        # Toner: preto no claro, cinza claro visível no escuro.
+        self.assertIn("var(--toner-meter,#202124)", page)
+        config = (ROOT / "printers44/app_config.py").read_text("utf-8")
+        self.assertIn("--toner-meter:#202124", config)
+        self.assertIn("--toner-meter:#c9ced6", config)
         self.assertIn("prefers-reduced-motion:reduce", theme)
         self.assertIn("printer.id ?? printer.serial", page)
 

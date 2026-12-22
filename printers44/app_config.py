@@ -240,6 +240,7 @@ def theme_stylesheet(theme):
     # (#d5f4e6/#27ae60, #fff3cd/#f39c12, #f8d7da/#e74c3c), sem tint
     # derivado; escuro sobrescreve para o sólido imutável abaixo.
     status_vars = """:root{--status-success-bg:#d5f4e6;--status-success-fg:#27ae60;--status-warning-bg:#fff3cd;--status-warning-fg:#f39c12;--status-danger-bg:#f8d7da;--status-danger-fg:#e74c3c;--kpi-blue-bg:#d8edfa;--kpi-blue-fg:#1688c5;--kpi-purple-bg:#eee4f8;--kpi-purple-fg:#8055b8}
+:root{--toner-meter:#202124}
 """
     css = variables + status_vars + """
 body.auth-page{background:var(--theme-background)!important;color:var(--theme-text)!important}
@@ -288,7 +289,7 @@ body:not(.auth-page) .made-by,body:not(.auth-page) footer .made-by p{color:color
     dark_vars = ":root{" + ";".join(
         f"--theme-{key}:{dark[key]}" for key in THEME_COLOR_KEYS if key in dark) + "}"
     dark_css = dark_vars + """
-:root{--status-success-bg:var(--theme-success);--status-success-fg:#fff;--status-warning-bg:var(--theme-warning);--status-warning-fg:#111;--status-danger-bg:var(--theme-danger);--status-danger-fg:#fff;--kpi-blue-bg:#1767a8;--kpi-blue-fg:#fff;--kpi-purple-bg:#8055b8;--kpi-purple-fg:#fff}
+:root{--status-success-bg:var(--theme-success);--status-success-fg:#fff;--status-warning-bg:var(--theme-warning);--status-warning-fg:#111;--status-danger-bg:var(--theme-danger);--status-danger-fg:#fff;--kpi-blue-bg:#1767a8;--kpi-blue-fg:#fff;--kpi-purple-bg:#8055b8;--kpi-purple-fg:#fff;--toner-meter:#c9ced6}
 body:not(.auth-page) :is(.btn-primary,.button-primary,#openAddPrinter,#openAddConsumable,#openManualExchange),body.auth-page :is(.auth-submit,.btn-primary){color:#0f1720!important}
 :root{--eco-night:1}
 body:not(.auth-page) .home-badge{background:color-mix(in srgb,var(--theme-accent) 18%,var(--theme-surface))!important;border-color:var(--theme-border)!important}

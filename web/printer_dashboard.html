@@ -185,6 +185,8 @@
         let currentPage = 1;
         let rowsPerPage = 20;
         let expandedPrinterId = null;
+        let barsAnimatedOnce = false;
+        let expansionSettledOpen = false;
         let printersDataAvailable = false;
         let printerDataStateMessage = 'Os retratos das impressoras ainda não estão disponíveis.';
 
@@ -655,7 +657,7 @@
 
         function getConsumableColor(name) {
             const value = String(name || '').toLowerCase();
-            if (/toner|cartucho/.test(value)) return '#202124';
+            if (/toner|cartucho/.test(value)) return 'var(--toner-meter,#202124)';
             if (/drum|tambor|cilindro/.test(value)) return '#2878b5';
             if (/fuser|fusor/.test(value)) return '#e67e22';
             if (/laser|l[aá]ser/.test(value)) return '#8e44ad';
@@ -908,9 +910,24 @@
             return root;
         }
 
+        const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        function collapsePrinterDetails() {
+            const anim = document.querySelector('.printer-expansion-anim.open');
+            expandedPrinterId = null;
+            expansionSettledOpen = false;
+            if (!anim || reducedMotion()) { renderTable(); return; }
+            anim.classList.remove('open');
+            setTimeout(renderTable, 290);
+        }
         function togglePrinterDetails(id) {
-            expandedPrinterId = expandedPrinterId === id ? null : id;
+            if (expandedPrinterId === id) { collapsePrinterDetails(); return; }
+            expandedPrinterId = id;
+            expansionSettledOpen = false;
             renderTable();
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+                document.querySelector('.printer-expansion-anim')?.classList.add('open');
+                expansionSettledOpen = true;
+            }));
         }
 
         function renderTable() {
@@ -983,11 +1000,21 @@
                     expansionRow.dataset.printerId = String(printer.id ?? printer.serial);
                     const cell = document.createElement('td');
                     cell.colSpan = 9;
-                    cell.appendChild(buildPrinterExpansion(printer));
+                    const anim = document.createElement('div');
+                    anim.className = 'printer-expansion-anim' + ((reducedMotion() || expansionSettledOpen) ? ' open' : '');
+                    const animInner = document.createElement('div');
+                    animInner.appendChild(buildPrinterExpansion(printer));
+                    anim.appendChild(animInner);
+                    cell.appendChild(anim);
                     expansionRow.appendChild(cell);
                     tbody.appendChild(expansionRow);
                 }
             });
+            if (!barsAnimatedOnce && pageData.length) {
+                barsAnimatedOnce = true;
+                tbody.classList.add('animate-bars-once');
+                setTimeout(() => tbody.classList.remove('animate-bars-once'), 800);
+            }
             updatePaginationInfo();
             renderPaginationControls();
         }
@@ -1144,8 +1171,7 @@
     if (expandedPrinterId !== null && !event.target.closest('.printer-details-toggle')) {
         const expandedRow = document.querySelector(`.printer-expansion-row[data-printer-id="${expandedPrinterId}"]`);
         if (expandedRow && !expandedRow.contains(event.target)) {
-            expandedPrinterId = null;
-            renderTable();
+            collapsePrinterDetails();
         }
     }
 
