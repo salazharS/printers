@@ -248,6 +248,23 @@ class PosicoesEConsistenciaTests(unittest.TestCase):
         self.assertIn("const svgNamespace='http:'+'//www.w3.org/2000/svg'", html)
         self.assertNotIn("DOMParser().parseFromString('<svg>", html)
 
+    def test_registrar_troca_oculto_para_visualizacao(self):
+        # Felipe, 2026-12-22: Visualização vê Trocas, mas não o botão de
+        # registrar. O CSS já oculta #openManualExchange para viewer (e no
+        # shell pendente); o link precisa carregar esse id.
+        html = (ROOT / "web/trocas_dashboard.html").read_text("utf-8")
+        self.assertIn('id="openManualExchange" href="exchange_add.html"', html)
+        theme_css = (ROOT / "web/app_theme.css").read_text("utf-8")
+        self.assertIn('body[data-user-role="viewer"] :is(#openAddPrinter,#openAddConsumable,#openManualExchange', theme_css)
+
+    def test_cards_admin_sem_flash_para_nao_admin(self):
+        # Felipe, 2026-12-22: visualização via todos os cards de
+        # Configurações e só no refresh sumiam. Oculto já no primeiro
+        # render (shell pendente) e para qualquer papel não-admin (SPA).
+        theme_css = (ROOT / "web/app_theme.css").read_text("utf-8")
+        self.assertIn("html.printers-shell-pending body [data-admin-only]", theme_css)
+        self.assertIn('body[data-user-role]:not([data-user-role="admin"]) [data-admin-only]{display:none!important}', theme_css)
+
     def test_footer_sem_estilo_inline_divergente(self):
         for page in ("toner_dashboard.html", "trocas_dashboard.html"):
             html = (ROOT / "web" / page).read_text("utf-8")

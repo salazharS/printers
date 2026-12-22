@@ -1388,6 +1388,10 @@ body:not(.auth-page) .header-nav a{flex:0 0 auto;white-space:nowrap;padding:.55r
 /* Ações de escrita ficam indisponíveis visualmente para o perfil de leitura. */
 html.printers-shell-pending body :is(#openAddPrinter,#openAddConsumable,#openManualExchange,.printer-edit,.printer-remove,.stock-edit,.stock-remove,.exchange-actions,.manage-form button[type="submit"],#manualExchangeModal form button[type="submit"]),
 body[data-user-role="viewer"] :is(#openAddPrinter,#openAddConsumable,#openManualExchange,.printer-edit,.printer-remove,.stock-edit,.stock-remove,.exchange-actions,.manage-form button[type="submit"],#manualExchangeModal form button[type="submit"]){display:none!important}
+/* Cards administrativos já nascem ocultos: sem flash para não-admin no
+   primeiro render nem na navegação SPA (papel ainda desconhecido = oculto). */
+html.printers-shell-pending body [data-admin-only],
+body[data-user-role]:not([data-user-role="admin"]) [data-admin-only]{display:none!important}
 
 /* Navegação lateral e cabeçalho autenticado do Printers. */
 :root{--sidebar-collapsed-width:64px;--sidebar-expanded-width:232px;--sidebar-current-width:var(--sidebar-collapsed-width);--sidebar-bg:#003972;--sidebar-hover:#064982;--app-header-height:72px;--app-header-bg:#0053a5}
