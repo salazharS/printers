@@ -1,8 +1,0 @@
-Computer Use JS state was preserved. Completed actions were not rolled back; refresh stale UI handles and continue only the remaining work.
-{"code":"STALE_REF","method":"set_value","callIndex":2,"nextAction":"refresh_state","progress":{"completedPhaseCount":0,"budget":{"limit":64,"used":2,"remaining":62,"pending":0},"phase":null,"lastCompletedCall":{"callIndex":1,"method":"set_value"},"completedCallCount":1,"completedPhases":[],"completedCallIndices":[1]}}
-set_value (call 2): [computer_use.meta/v1] {"code":"STALE_REF","control":{"helperIntegrity":"medium","helperUIAccess":false,"supported":true,"targetIntegrity":"medium"},"nextAction":"refresh_state","sameCallRetryable":false,"status":"error","target":{"app":"msedge.exe","className":"Chrome_WidgetWin_1","processIdentifier":14812,"title":"Configurar administrador · Printers — [InPrivate] — Microsoft​ Edge","windowId":1706876},"tool":"set_value","type":"computer_use.error"}
-element_index s727d4fd3-5:37 is stale: the observation is no longer retained; call get_app_state or find_elements again and use a ref from that result
-Next action: refresh_state.
-[computer_use.meta/v1] {"code":"STALE_REF","control":{"helperIntegrity":"medium","helperUIAccess":false,"supported":true,"targetIntegrity":"medium"},"nextAction":"refresh_state","sameCallRetryable":false,"status":"error","target":{"app":"msedge.exe","className":"Chrome_WidgetWin_1","processIdentifier":14812,"title":"Configurar administrador · Printers — [InPrivate] — Microsoft​ Edge","windowId":1706876},"tool":"set_value","type":"computer_use.error"}
-element_index s727d4fd3-5:37 is stale: the observation is no longer retained; call get_app_state or find_elements again and use a ref from that result
-Next action: refresh_state.
