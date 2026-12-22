@@ -247,6 +247,7 @@ class ExtracaoPerfilTests(unittest.TestCase):
 
     def test_nivel_acima_do_maximo_e_limitado_e_sem_nivel_e_ignorado(self):
         profile = default_brother_profile()
+        profile["consumablesSource"] = "home"
         html = ('<div class="tonerremain"><img alt="Black" height="999"></div>'
                 '<div class="tonerremain"><img alt="Cyan"></div>')
         result = extract_profile(profile, BeautifulSoup(html, "html.parser"))

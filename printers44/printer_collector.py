@@ -341,7 +341,8 @@ def _error_kind(exc):
 def _collect_one(printer, index, config, profiles, profile_errors, policy,
                  settings, collect_maintenance, deadline):
     """Coleta uma impressora; falha dela nunca derruba a frota."""
-    from .printer_profiles import extract_profile, section_enabled
+    from .printer_profiles import (consumables_source, extract_profile,
+                                   maintenance_toners, section_enabled)
     ip = printer.get("ip", "")
     try:
         url = printer_base_url(printer)
@@ -502,6 +503,10 @@ def _collect_one(printer, index, config, profiles, profile_errors, policy,
                 _log_collection_error(printer, "manutenção", maintenance_exception)
                 printer_info["maintenanceError"] = "Não foi possível coletar os dados de manutenção."
 
+        if consumables_source(profile) == "maintenance":
+            # Níveis da página de manutenção já buscada acima: sem
+            # requisição extra e sem depender dos seletores home.
+            toners = maintenance_toners(printer_info.get("maintenance"))
         maintenance_data = printer_info.get("maintenance") or {}
         has_maintenance_data = bool(maintenance_data.get("sections") or maintenance_data.get("errorHistory"))
         if home_login_ignored and not toners and monitor_status is None and not has_maintenance_data:
@@ -529,12 +534,15 @@ def _collect_one(printer, index, config, profiles, profile_errors, policy,
         supplies = [{"name": toner["name"], "percentage": toner["level"],
                      **({"type": toner["type"]} if toner.get("type") else {})}
                     for toner in toners]
+        seen_supplies = {str(item["name"]).casefold() for item in supplies}
         for section in (printer_info.get("maintenance") or {}).get("sections", []):
             if section.get("kind") != "consumables":
                 continue
             for item in section.get("items", []):
-                if item.get("percentage") is not None:
-                    supplies.append({"name": item.get("label") or "Consumível",
+                label = str(item.get("label") or "Consumível").strip().rstrip("* ")
+                if item.get("percentage") is not None and label.casefold() not in seen_supplies:
+                    seen_supplies.add(label.casefold())
+                    supplies.append({"name": label,
                                      "percentage": item.get("percentage")})
         from .operational_state import operational_state
         state = operational_state(

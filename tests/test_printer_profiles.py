@@ -46,7 +46,9 @@ class PrinterProfileTests(unittest.TestCase):
         self.assertEqual("Pronta", result["monitorStatus"])
         self.assertFalse(monitor_status_is_alert(result["monitorStatus"], self.profile["selectors"]["home"]["normalMonitorStatusPattern"]))
         self.assertTrue(monitor_status_is_alert("Service Required", self.profile["selectors"]["home"]["normalMonitorStatusPattern"]))
-        self.assertEqual(49, result["toners"][0]["level"])
+        # Fonte do perfil brother é a manutenção: home não gera toners,
+        # o nível (42%) vem da seção Remaining Life já extraída.
+        self.assertEqual([], result["toners"])
         self.assertEqual("consumables", result["maintenance"]["sections"][0]["kind"])
         self.assertEqual(42.0, result["maintenance"]["sections"][0]["items"][0]["percentage"])
         self.assertEqual("life_remaining", result["maintenance"]["sections"][0]["items"][0]["dataType"])
@@ -54,7 +56,10 @@ class PrinterProfileTests(unittest.TestCase):
         self.assertEqual("1", result["maintenance"]["errorHistory"][0]["No."])
         sample = {"serial": "S", "model": "Brother Demo", "maintenance": result["maintenance"]}
         self.assertEqual(12345, extract_printer_info(sample)["pageCounter"])
-        self.assertEqual(1, len(extract_consumables({**sample, "toners": result["toners"]})))
+        from printers44.printer_profiles import maintenance_toners
+        toners = maintenance_toners(result["maintenance"])
+        self.assertEqual(42.0, toners[0]["level"])
+        self.assertEqual(1, len(extract_consumables({**sample, "toners": toners})))
 
     def test_profile_rejects_invalid_css_and_duplicate_ids(self):
         payload = {"schemaVersion": 1, "manufacturers": [default_brother_profile()]}
@@ -80,6 +85,7 @@ class PrinterProfileTests(unittest.TestCase):
         # Extração real: perfil com alternativa no campo principal.
         import copy
         profile = copy.deepcopy(self.profile)
+        profile["consumablesSource"] = "home"
         profile["selectors"]["home"]["tonerItems"] = ".nao-existe; " + profile["selectors"]["home"]["tonerItems"]
         html = (self.fixtures / "brother_home.html").read_text(encoding="utf-8")
         self.assertEqual(49, extract_profile(profile, BeautifulSoup(html, "html.parser"))["toners"][0]["level"])

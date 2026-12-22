@@ -25,12 +25,12 @@
     fields=[...host.querySelectorAll('[data-path]')];
   }
   function setForm(profile){
-    currentId=profile?.id||'';$('profileId').value=profile?.id||'';$('profileName').value=profile?.name||'';$('profileFamily').value=profile?.family||'';$('profileModelPattern').value=profile?.modelPattern||'';
+    currentId=profile?.id||'';$('profileId').value=profile?.id||'';$('profileName').value=profile?.name||'';$('profileFamily').value=profile?.family||'';$('profileModelPattern').value=profile?.modelPattern||'';$('profileConsumablesSource').value=profile?.consumablesSource==='maintenance'?'maintenance':'home';
     for(const field of fields){const value=keyGet(profile?.selectors||{},field.dataset.path);field.value=Array.isArray(value)?value.join(', '):String(value??'')}
     $('removeProfile').disabled=!profile||profiles.length<=1||!profiles.some(item=>item.id===profile.id);
   }
   function currentProfile(){
-    const profile={id:$('profileId').value.trim().toLowerCase(),name:$('profileName').value.trim(),family:$('profileFamily').value.trim(),modelPattern:$('profileModelPattern').value.trim(),selectors:{home:{},login:{},maintenance:{}}};
+    const profile={id:$('profileId').value.trim().toLowerCase(),name:$('profileName').value.trim(),family:$('profileFamily').value.trim(),modelPattern:$('profileModelPattern').value.trim(),consumablesSource:$('profileConsumablesSource').value,selectors:{home:{},login:{},maintenance:{}}};
     for(const field of fields){const value=field.value.trim();keySet(profile.selectors,field.dataset.path,field.tagName==='TEXTAREA'?value.split(',').map(item=>item.trim()).filter(Boolean):field.type==='number'?Number(value):value)}
     // Seção opcional vazia declara ausência (sem seletor dummy).
     for(const section of ['login','maintenance']){const values=Object.values(profile.selectors[section]);if(values.every(value=>value===''||value===0||(Array.isArray(value)&&!value.length)))profile.selectors[section]={enabled:false}}
@@ -60,7 +60,7 @@
   });
   $('profileForm').addEventListener('submit',async event=>{
     event.preventDefault();try{
-      const profile=currentProfile(),next=profiles.filter(item=>item.id!==currentId);
+      const profile=currentProfile(),previous=profiles.find(item=>item.id===currentId);if(previous?.connection)profile.connection=previous.connection;if(previous?.consumables)profile.consumables=previous.consumables;const next=profiles.filter(item=>item.id!==currentId);
       if(next.some(item=>item.id===profile.id||item.name.toLocaleLowerCase('pt-BR')===profile.name.toLocaleLowerCase('pt-BR')))throw Error('Esse identificador ou nome já está em uso.');
       next.push(profile);const response=await (window.PrintersShell?.fetch||fetch)('/api/settings/printer-profiles',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({schemaVersion:1,manufacturers:next})});const result=await response.json();if(!response.ok)throw Error(result.error||'Não foi possível salvar os perfis.');profiles=result.manufacturers;renderProfiles(profile.id);message('Perfis salvos. O perfil já está disponível no cadastro de impressoras.','success');
     }catch(error){message(error.message,'error')}

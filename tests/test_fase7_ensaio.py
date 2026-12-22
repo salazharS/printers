@@ -61,6 +61,7 @@ def _readings(root, folder, filename, serial, key, name, observations):
 def build_rich_legacy_root(root: Path) -> Path:
     """Raiz legada sintética rica e determinística (contagens no teste)."""
     brother = json.loads((FIXTURES / "printer_selectors.json").read_text("utf-8"))
+    brother["manufacturers"][0]["consumablesSource"] = "home"  # cenário legado
     sintetico = json.loads((FIXTURES / "perfil_sintetico.json").read_text("utf-8"))
     _write(root, "config/printer_selectors.json", {
         "schemaVersion": 1,

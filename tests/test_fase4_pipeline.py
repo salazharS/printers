@@ -45,6 +45,7 @@ class FakeResponse:
 
 def profile_no_maintenance():
     profile = brother_profile()
+    profile["consumablesSource"] = "home"
     profile["selectors"]["maintenance"] = {"enabled": False}
     profile["selectors"]["login"] = {"enabled": False}
     return profile
@@ -276,6 +277,7 @@ class OnlineRequiresDataTests(unittest.TestCase):
 class ProfileValidationTests(unittest.TestCase):
     def payload(self, mutate):
         profile = brother_profile()
+        profile["consumablesSource"] = "home"  # validações da fonte home
         mutate(profile)
         return {"schemaVersion": 1, "manufacturers": [profile]}
 
@@ -307,6 +309,7 @@ class ProfileValidationTests(unittest.TestCase):
 
     def test_clamp_flag_anomaly_keeps_raw(self):
         profile = brother_profile()
+        profile["consumablesSource"] = "home"
         html = ('<div class="tonerremain"><img alt="Toner preto" height="80"></div>'
                 '<div id="moni_data"><span class="moni">Pronta</span></div>')
         result = extract_profile(profile, BeautifulSoup(html, "html.parser"))

@@ -58,7 +58,8 @@
           "sectionFallbackTitle": "Manutenção",
           "emptyMaintenanceMessage": "A página acessível não corresponde ao perfil de seletores configurado."
         }
-      }
+      },
+      "consumablesSource": "maintenance"
     }
   ]
 }

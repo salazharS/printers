@@ -157,6 +157,19 @@ def section_enabled(selectors, section):
     return isinstance(value, dict) and value.get("enabled") is not False
 
 
+CONSUMABLES_SOURCES = ("home", "maintenance")
+
+
+def consumables_source(profile):
+    """Fonte dos níveis: 'home' (padrão legado) ou 'maintenance'.
+
+    Brother exibe % de consumíveis (Remaining Life) na página de
+    manutenção, não na home; o perfil declara a fonte como dado.
+    """
+    value = str((profile or {}).get("consumablesSource") or "home").strip().casefold()
+    return value if value in CONSUMABLES_SOURCES else "home"
+
+
 def profile_consumables(profile):
     """Catálogo declarado no perfil (dado), ou seed do perfil."""
     items = (profile or {}).get("consumables")
@@ -179,7 +192,7 @@ def validate_profiles(payload):
     for profile in profiles:
         if not isinstance(profile, dict):
             raise ValueError("Cada perfil precisa ser um objeto.")
-        for field in ("id", "name", "family", "modelPattern"):
+        for field in ("id", "name", "family", "modelPattern", "consumablesSource"):
             if profile.get(field) is not None and not isinstance(profile.get(field), str):
                 raise ValueError(f"Campo {field} do perfil precisa ser texto.")
         profile_id = str(profile.get("id", "")).strip().lower()
@@ -221,6 +234,12 @@ def validate_profiles(payload):
                 raise ValueError(f"modelPattern inválido em {name}: {exc}")
         profile["family"] = family
         profile["modelPattern"] = model_pattern
+        source = str(profile.get("consumablesSource") or "home").strip().casefold()
+        if source not in CONSUMABLES_SOURCES:
+            raise ValueError(
+                f"consumablesSource inválido no perfil {name}: {source!r} "
+                "(use home ou maintenance).")
+        profile["consumablesSource"] = source
         # Catálogo declarado no perfil (opcional): type/color são dado.
         consumables = profile.get("consumables")
         if consumables is not None:
@@ -251,6 +270,10 @@ def validate_profiles(payload):
                 raise ValueError(f"A seção {section} do perfil {name} precisa ser um objeto ou estar ausente.")
         login_on = section_enabled(selectors, "login")
         maintenance_on = section_enabled(selectors, "maintenance")
+        if source == "maintenance" and not maintenance_on:
+            raise ValueError(
+                f"O perfil {name} usa consumablesSource=maintenance, mas a "
+                "seção maintenance está ausente/desativada.")
         # Tipos de todos os campos conhecidos: seletor/padrão/atributo é texto,
         # enabled/errorTableEnabled são booleanos, listas são listas de texto.
         for section in ("home", "login", "maintenance"):
@@ -290,26 +313,32 @@ def validate_profiles(payload):
                 continue
             if field.startswith("error") and not error_table_on:
                 continue
+            if source == "maintenance" and section == "home" and field in (
+                    "tonerItems", "levelCandidates", "tonerImage", "tonerName"):
+                continue  # nível vem da manutenção; home só monitor
             if not str(selectors[section].get(field, "")).strip() and key != "login.selectedOption":
                 raise ValueError(f"Preencha o seletor '{field}' da seção {section} do perfil {name}.")
         home = selectors["home"]
-        attribute_fields = [("home", "levelAttribute")]
+        attribute_fields = [] if source == "maintenance" else [("home", "levelAttribute")]
         if login_on:
             attribute_fields += [("login", "formActionAttribute"), ("login", "formMethodAttribute")]
         for section, field in attribute_fields:
             if not str(selectors[section].get(field, "")).strip():
                 raise ValueError(f"Preencha {field} no perfil {name}.")
-        if not isinstance(home.get("nameAttributes"), list) or not home["nameAttributes"] \
-                or not all(isinstance(attr, str) and attr.strip()
-                           for attr in home["nameAttributes"]):
-            raise ValueError(f"Informe ao menos um atributo de nome no perfil {name}.")
-        if isinstance(home.get("levelMaximum"), bool) \
-                or not isinstance(home.get("levelMaximum"), (int, float)):
-            raise ValueError(f"Informe o valor máximo do nível para {name} como número.")
-        maximum = float(home.get("levelMaximum"))
-        if maximum <= 0 or maximum > 100000:
-            raise ValueError(f"Valor máximo do nível inválido para {name}.")
-        patterns = [("home", "levelStylePattern"), ("home", "normalMonitorStatusPattern")]
+        if source != "maintenance":
+            if not isinstance(home.get("nameAttributes"), list) or not home["nameAttributes"] \
+                    or not all(isinstance(attr, str) and attr.strip()
+                               for attr in home["nameAttributes"]):
+                raise ValueError(f"Informe ao menos um atributo de nome no perfil {name}.")
+            if isinstance(home.get("levelMaximum"), bool) \
+                    or not isinstance(home.get("levelMaximum"), (int, float)):
+                raise ValueError(f"Informe o valor máximo do nível para {name} como número.")
+            maximum = float(home.get("levelMaximum"))
+            if maximum <= 0 or maximum > 100000:
+                raise ValueError(f"Valor máximo do nível inválido para {name}.")
+        patterns = [("home", "normalMonitorStatusPattern")]
+        if source != "maintenance":
+            patterns.insert(0, ("home", "levelStylePattern"))
         if maintenance_on:
             patterns += [("maintenance", "percentagePattern"), ("maintenance", "lifeRemainingPattern"),
                          ("maintenance", "consumablesSectionPattern"),
@@ -434,7 +463,10 @@ def extract_profile(profile, soup):
     selectors = profile["selectors"]
     home = selectors["home"]
     toners = []
-    for element in select_all(soup, home["tonerItems"]):
+    home_items = [] if consumables_source(profile) == "maintenance" \
+        or not str(home.get("tonerItems") or "").strip() \
+        else select_all(soup, home["tonerItems"])
+    for element in home_items:
         candidates = [element, *select_all(element, home["levelCandidates"])]
         raw_level = None
         for candidate in candidates:
@@ -544,6 +576,32 @@ def extract_profile(profile, soup):
     return {"toners": toners, "monitorStatus": monitor or None, "maintenance": parsed}
 
 
+def maintenance_toners(maintenance):
+    """Níveis da seção de consumíveis da manutenção, no formato de toners.
+
+    Reaproveita a página já buscada e os seletores maintenance.* —
+    nenhuma requisição extra. Item sem percentual é ausência, não zero.
+    """
+    toners = []
+    for section in (maintenance or {}).get("sections", []):
+        if section.get("kind") != "consumables":
+            continue
+        for item in section.get("items", []):
+            if item.get("percentage") is None:
+                continue
+            name = str(item.get("label") or "Consumível").strip().rstrip("* ") or "Consumível"
+            if any(t["name"].casefold() == name.casefold() for t in toners):
+                continue
+            toner = {"name": name, "color": "#000000",
+                     "level": item["percentage"], "rawLevel": item["percentage"],
+                     "source": "maintenance"}
+            if item.get("levelAnomaly"):
+                toner["levelAnomaly"] = True
+                toner["rawLevel"] = item.get("rawPercentage", item["percentage"])
+            toners.append(toner)
+    return toners
+
+
 def _percentage(value, pattern):
     match = re.search(pattern, value or "", re.IGNORECASE)
     return float(match.group(1).replace(",", ".")) if match else None
@@ -573,6 +631,7 @@ PROFILE_CSV_FIELDS = [
     ("profile", "id", "text", True, "Identificador interno único: letras sem acento, números, hífen ou sublinhado (máx. 40). Salvo na impressora.", "acme-laser"),
     ("profile", "name", "text", True, "Nome exibido do fabricante/família (máx. 80). Único.", "ACME Laser"),
     ("profile", "family", "text", False, "Família de modelo/firmware coberta (máx. 80). Vazio = fabricante inteiro.", "LaserJet X200"),
+    ("profile", "consumablesSource", "text", False, "Fonte dos níveis de consumíveis: home (página inicial, padrão) ou maintenance (seção Remaining Life/vida útil da página de manutenção; exige maintenance ativa e dispensa seletores home de nível).", "home"),
     ("profile", "modelPattern", "regex", False, "Regex (case-insensitive) dos modelos cobertos. Vazio = qualquer modelo.", r"X2\d\d"),
     ("connection", "authScheme", "text", False, "Esquema de autenticação: form, basic ou digest. Vazio = form.", "form"),
     ("connection", "tlsVerify", "bool", False, "Verificar certificado TLS: true/false. Vazio = padrão do coletor.", "false"),
@@ -635,6 +694,8 @@ _CSV_INSTRUCTIONS = [
     "# list: itens separados por | (ex.: data-name|alt|title). number: decimal com ponto. bool: true/false.",
     "# Secao opcional ausente: login.enabled=false ou maintenance.enabled=false declara ausencia;",
     "#   nesse caso os demais campos da secao sao ignorados. Secao ativa exige os campos required dela.",
+    "# home e obrigatoria (monitor). consumablesSource=maintenance: niveis vem da manutencao,",
+    "#   seletores home de nivel podem ficar vazios; maintenance precisa estar ativa.",
     "# home e obrigatoria. Perfil existente NAO e sobrescrito sem confirmacao explicita (overwrite).",
     "# Valores com virgula, aspas ou quebra de linha: use aspas CSV padrao (campo entre aspas duplas).",
     "# Codificacao UTF-8. Ao importar, tudo e validado no servidor antes de salvar; erro cita linha e campo.",

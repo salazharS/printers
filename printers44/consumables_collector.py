@@ -19,7 +19,8 @@ def extract_consumables(printer_sample):
         key = normalize_name(name) or "toner"
         level = toner.get("level")
         if level is not None:
-            readings[key] = {"key": key, "name": name, "level": float(level), "source": "toner"}
+            readings[key] = {"key": key, "name": name, "level": float(level),
+                             "source": toner.get("source") or "toner"}
 
     maintenance = printer_sample.get("maintenance") or {}
     for section in maintenance.get("sections", []):
