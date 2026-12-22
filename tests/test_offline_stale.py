@@ -220,6 +220,79 @@ class StalePreservationTests(unittest.TestCase):
             self.assertFalse(saved["consumablesStale"])
 
 
+class HistoryRecoveryTests(unittest.TestCase):
+    """Print do Felipe: retrato já apagado por falha antiga, mas o
+    histórico tem as leituras — stale tem que voltar do histórico."""
+
+    def _root_with_history(self, temporary):
+        root = Path(temporary)
+        readings = (root / "data" / "history" / "printers" / "SYN-9"
+                    / "readings")
+        readings.mkdir(parents=True)
+        (root / "data" / "history" / "index.json").write_text(json.dumps(
+            {"printers": [{"serial": "SYN-9",
+                           "snapshotFile": "printers/SYN-9/latest.json"}]}))
+        for key, name, level in (("black", "Black", 100),
+                                 ("drumunit", "Drum Unit", 75),
+                                 ("fuserunit", "Fuser Unit", 63)):
+            (readings / f"{key}.json").write_text(json.dumps({
+                "consumable": {"key": key, "name": name},
+                "observations": [{
+                    "key": key, "name": name, "level": level,
+                    "collectedAt": "2026-12-21T10:00:00-03:00"}]}))
+        return root
+
+    def test_wiped_snapshot_recovers_stale_from_history_on_write(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = self._root_with_history(temporary)
+            wiped = {"serial": "SYN-9", "status": "error",
+                     "errorMessage": "falha",
+                     "lastUpdate": "2026-12-22 17:00:00", "toners": [],
+                     "maintenance": {"sections": [], "errorHistory": []}}
+            write_latest_snapshots([wiped], root=root)
+            saved = read_latest_snapshots(root=root)[0]
+            self.assertTrue(saved["consumablesStale"])
+            self.assertEqual(saved["consumablesStaleSince"],
+                             "2026-12-21T10:00:00-03:00")
+            items = saved["maintenance"]["sections"][0]["items"]
+            self.assertEqual({item["label"]: item["percentage"]
+                              for item in items},
+                             {"Toner": 100.0, "Drum Unit": 75.0,
+                              "Fuser Unit": 63.0})
+
+    def test_enrich_recovers_and_derives_display_consumables(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = self._root_with_history(temporary)
+            enriched = enrich_snapshot(
+                {"serial": "SYN-9", "status": "error", "toners": [],
+                 "maintenance": {"sections": [], "errorHistory": []},
+                 "errorMessage": "falha"}, root=root)
+            self.assertTrue(enriched["consumablesStale"])
+            self.assertEqual(
+                {item["name"]: item["percentage"]
+                 for item in enriched["displayConsumables"]},
+                {"Toner": 100.0, "Drum Unit": 75.0, "Fuser Unit": 63.0})
+            self.assertTrue(all(item["stale"]
+                                for item in enriched["displayConsumables"]))
+
+    def test_display_consumables_maintenance_only_and_toners_only(self):
+        maintenance_only = enrich_snapshot({
+            "status": "offline", "toners": [],
+            "maintenance": {"sections": [{
+                "kind": "consumables",
+                "items": [{"label": "Drum Unit", "value": "75%"}]}],
+                "errorHistory": []}})
+        self.assertEqual(maintenance_only["displayConsumables"],
+                         [{"name": "Drum Unit", "percentage": 75.0,
+                           "stale": True}])
+        toners_only = enrich_snapshot({
+            "status": "error",
+            "toners": [{"name": "Black", "level": 20}]})
+        self.assertEqual(toners_only["displayConsumables"],
+                         [{"name": "Black", "percentage": 20.0,
+                           "stale": True}])
+
+
 class RenderingTests(unittest.TestCase):
     def test_dashboard_and_theme_render_offline_stale(self):
         dashboard = (ROOT / "web" / "printer_dashboard.html").read_text(encoding="utf-8")
@@ -227,6 +300,10 @@ class RenderingTests(unittest.TestCase):
         self.assertIn("consumables-stale", dashboard)
         self.assertIn("Dados desatualizados desde", dashboard)
         self.assertIn("offlinePrinters", dashboard)
+        self.assertIn("displayConsumables", dashboard)
+        self.assertIn("Responde ao ping, mas a interface web não respondeu",
+                      dashboard)
+        self.assertIn("reachabilityDiagnostic", dashboard)
         theme = (ROOT / "web" / "app_theme.css").read_text(encoding="utf-8")
         self.assertIn("--status-offline-bg", theme)
         self.assertIn("--stale-meter", theme)

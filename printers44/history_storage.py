@@ -275,7 +275,73 @@ def _has_consumable_data(record):
                for section in sections if isinstance(section, dict))
 
 
-def _preserve_stale_consumables(record, previous):
+def last_known_consumables(serial, root=None):
+    """Última observação de cada consumível no histórico da impressora.
+
+    Recupera o dado conhecido mesmo quando o retrato anterior já tinha
+    sido apagado por uma falha antiga (pré-stale): sem isso, impressora
+    em erro/offline ficava para sempre em "Sem dados de consumíveis".
+    Retorna [{key, name, level, collectedAt}] ordenado por nome.
+    """
+    if not serial:
+        return []
+    storage = _storage_path(root)
+    readings_dir = os.path.join(
+        _printer_directory(storage, str(serial)), "readings")
+    recovered = []
+    if not os.path.isdir(readings_dir):
+        return recovered
+    for filename in sorted(os.listdir(readings_dir)):
+        if not filename.lower().endswith(".json"):
+            continue
+        try:
+            data = _read_json(os.path.join(readings_dir, filename), {})
+        except RuntimeError:
+            continue  # quarentena: arquivo corrompido não derruba a tela
+        observations = [item for item in data.get("observations", [])
+                        if isinstance(item, dict)
+                        and item.get("level") is not None]
+        if not observations:
+            continue
+        latest = max(observations,
+                     key=lambda item: str(item.get("collectedAt") or ""))
+        consumable = data.get("consumable") or {}
+        try:
+            level = float(latest["level"])
+        except (TypeError, ValueError):
+            continue
+        recovered.append({
+            "key": str(consumable.get("key") or latest.get("key") or ""),
+            "name": str(consumable.get("name") or latest.get("name")
+                        or "Consumível"),
+            "type": consumable.get("type") or latest.get("type"),
+            "color": consumable.get("color") or latest.get("color"),
+            "level": max(0.0, min(100.0, level)),
+            "collectedAt": latest.get("collectedAt"),
+        })
+    recovered.sort(key=lambda item: item["name"].casefold())
+    return recovered
+
+
+def _recovered_maintenance(recovered):
+    """Consumíveis recuperados do histórico como seção de manutenção,
+    o mesmo formato que a coleta grava e a tela já renderiza."""
+    items = []
+    for item in recovered:
+        name = item["name"]
+        if item.get("type") == "toner" or item.get("key") in (
+                "black", "cyan", "magenta", "yellow"):
+            color = str(item.get("color") or item.get("key") or "")
+            name = "Toner" if color in ("", "black") else f"Toner {color}"
+        items.append({"label": name, "percentage": item["level"],
+                      "value": f"{item['level']:g}%"})
+    return {"sections": [{"kind": "consumables",
+                          "title": "Vida útil dos consumíveis",
+                          "items": items}],
+            "errorHistory": []}
+
+
+def _preserve_stale_consumables(record, previous, recovered=None):
     """Falha (erro/offline) não apaga o último dado conhecido.
 
     O retrato novo mantém status/erro da coleta atual, mas carrega os
@@ -300,6 +366,18 @@ def _preserve_stale_consumables(record, previous):
             record.setdefault("lastSuccessAt", previous["lastSuccessAt"])
         return record
     if not _has_consumable_data(previous):
+        if recovered:
+            # Retrato anterior já apagado por falha antiga: reconstrói
+            # o último dado conhecido a partir do histórico.
+            record["toners"] = []
+            record["maintenance"] = _recovered_maintenance(recovered)
+            since = max((str(item.get("collectedAt") or "")
+                         for item in recovered), default="") or None
+            record["consumablesStale"] = True
+            record["consumablesStaleSince"] = since
+            if since:
+                record.setdefault("lastSuccessAt", since)
+            return record
         record["consumablesStale"] = False
         record["consumablesStaleSince"] = None
         return record
@@ -336,8 +414,14 @@ def write_latest_snapshots(records, root=None):
                 raise ValueError(f"Colisão no diretório de retrato da impressora {serial}.")
             latest_path = os.path.join(directory, "latest.json")
             previous = _read_json(latest_path, None)
-            _write_json(latest_path,
-                        _preserve_stale_consumables(record, previous))
+            recovered = None
+            if (str(record.get("status") or "").casefold()
+                    in ("error", "offline")
+                    and not _has_consumable_data(record)
+                    and not _has_consumable_data(previous)):
+                recovered = last_known_consumables(serial, root=root)
+            _write_json(latest_path, _preserve_stale_consumables(
+                record, previous, recovered=recovered))
 
         # Preserve the old combined snapshot as an archive after all per-printer
         # files have been written successfully.

@@ -412,7 +412,7 @@ _DISPLAY_TONES = {"online": "ok", "alerta": "alert", "error": "danger",
                   "offline": "muted"}
 
 
-def enrich_snapshot(snapshot, policy=None, normal_status_pattern=None):
+def enrich_snapshot(snapshot, policy=None, normal_status_pattern=None, root=None):
     """Cópia do retrato com displayStatus/tone e tom por toner."""
     from .operational_state import level_tone, operational_state
     enriched = dict(snapshot) if isinstance(snapshot, dict) else {}
@@ -423,6 +423,30 @@ def enrich_snapshot(snapshot, policy=None, normal_status_pattern=None):
         enriched["operationalState"] = operational_state(
             enriched, supplies, policy=policy,
             normal_status_pattern=normal_status_pattern)
+    # Retrato em erro/offline sem consumíveis (apagado por falha antiga,
+    # antes do stale): reconstrói do histórico para a tela mostrar o
+    # último dado conhecido acinzentado em vez de "Sem dados".
+    if (raw_status in ("error", "offline") and root is not None
+            and not _supply_levels(enriched)):
+        try:
+            from .history_storage import (_recovered_maintenance,
+                                          last_known_consumables)
+            recovered = last_known_consumables(
+                enriched.get("serial"), root=root)
+        except Exception:
+            recovered = []
+        if recovered:
+            enriched["maintenance"] = _recovered_maintenance(recovered)
+            since = max((str(item.get("collectedAt") or "")
+                         for item in recovered), default="")
+            if since and not enriched.get("consumablesStaleSince"):
+                enriched["consumablesStaleSince"] = since
+            enriched["operationalState"] = operational_state(
+                enriched, [{"name": item["name"],
+                            "percentage": item["level"]}
+                           for item in recovered],
+                policy=policy,
+                normal_status_pattern=normal_status_pattern)
     status = display_status(enriched)
     enriched["displayStatus"] = status
     enriched["tone"] = _DISPLAY_TONES[status]
@@ -435,6 +459,11 @@ def enrich_snapshot(snapshot, policy=None, normal_status_pattern=None):
     enriched["consumablesStaleSince"] = (
         enriched.get("consumablesStaleSince")
         or enriched.get("lastSuccessAt")) if stale else None
+    # Fonte canônica do que a tela exibe: linha, expansão, modal e home
+    # renderizam esta lista, sem cada um derivar do seu jeito.
+    enriched["displayConsumables"] = [
+        {"name": name, "percentage": level, "stale": stale}
+        for name, level in _supply_levels(enriched)]
     toners = []
     for toner in enriched.get("toners") or []:
         if isinstance(toner, dict):
@@ -481,7 +510,8 @@ def get_printer_status(root=None):
             patterns[manufacturer] = normal_pattern_for(root, manufacturer)
         try:
             enriched = enrich_snapshot(
-                snapshot, policy, normal_status_pattern=patterns[manufacturer])
+                snapshot, policy, normal_status_pattern=patterns[manufacturer],
+                root=root)
         except Exception:
             logging.exception("Snapshot ignorado no estado das impressoras")
             continue

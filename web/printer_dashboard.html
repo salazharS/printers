@@ -290,6 +290,13 @@
 
         function getPrinterAlertMessages(printer) {
             const messages = [];
+            const diagnostic = reachabilityDiagnostic(printer);
+            if (diagnostic && ['error', 'offline'].includes(getStatusColor(printer))) {
+                const diag = document.createElement('p');
+                diag.className = 'stale-note';
+                diag.textContent = diagnostic;
+                root.appendChild(diag);
+            }
             const monitorStatus = String(printer.monitorStatus || '').trim();
             if (isMonitorStatusAlert(printer)) {
                 messages.push(`Alerta: ${monitorStatus}`);
@@ -549,7 +556,7 @@
                         `${printer.name} não responde na rede`);
                 } else if (printer.status === 'error') {
                     createToast('error', 'Impressora com erro',
-                        `${printer.name} responde, mas a coleta falhou`);
+                        `${printer.name}: ${reachabilityDiagnostic(printer) || 'responde, mas a coleta falhou'}`);
                 }
             });
         }
@@ -607,6 +614,7 @@
                                     <div>Patrimônio: ${escapeHtml(printer.assetTag || '')} | Número de série: ${escapeHtml(printer.serial || '')}</div>
                                     <div>IP: ${escapeHtml(printer.ip || '')} | Localização: ${escapeHtml(printer.location || '')}</div>
                                 </div>
+                                ${reachabilityDiagnostic(printer) ? `<div class="printer-alert-message">${escapeHtml(reachabilityDiagnostic(printer))}</div>` : ''}
                                 ${getPrinterAlertMessages(printer).map(message => `<div class="printer-alert-message">${escapeHtml(message)}</div>`).join('')}
                                 ${getConsumables(printer).length > 0 ? `
                                     <div style="margin-top: 0.5rem;">
@@ -686,6 +694,17 @@
         }
 
         function getConsumables(printer) {
+            // Fonte canônica derivada no backend (linha, expansão, modal
+            // e home mostram o mesmo, inclusive stale recuperado).
+            if (Array.isArray(printer.displayConsumables) && printer.displayConsumables.length) {
+                return printer.displayConsumables
+                    .filter(item => item && Number.isFinite(Number(item.percentage)))
+                    .map(item => {
+                        const name = translateMaintenanceText(item.name || 'Consumível');
+                        return {name, percentage: Math.max(0, Math.min(100, Number(item.percentage))),
+                                amount: '', color: getConsumableColor(name)};
+                    });
+            }
             const consumables = [];
             const seen = new Set();
             const add = (name, percentage, amount = '') => {
@@ -711,6 +730,17 @@
         function isStale(printer) {
             return Boolean(printer.consumablesStale) ||
                 (['error', 'offline'].includes(getStatusColor(printer)) && getConsumables(printer).length > 0);
+        }
+
+        function reachabilityDiagnostic(printer) {
+            const probe = printer.reachability || {};
+            const parts = [];
+            if (probe.method === 'ping') parts.push('Responde ao ping, mas a interface web não respondeu');
+            else if (probe.method === 'tcp-refused') parts.push('Responde na rede, mas a porta web recusou a conexão');
+            else if (probe.method === 'tcp') parts.push('Porta web respondeu');
+            else if (getStatusColor(printer) === 'offline') parts.push('Sem resposta na rede (TCP e ping)');
+            if (printer.errorMessage) parts.push(`Coleta: ${printer.errorMessage}`);
+            return parts.join(' · ');
         }
 
         function staleNoteText(printer) {
@@ -843,6 +873,13 @@
             title.append(heading, updated);
             root.appendChild(title);
 
+            const diagnostic = reachabilityDiagnostic(printer);
+            if (diagnostic && ['error', 'offline'].includes(getStatusColor(printer))) {
+                const diag = document.createElement('p');
+                diag.className = 'stale-note';
+                diag.textContent = diagnostic;
+                root.appendChild(diag);
+            }
             const monitorStatus = String(printer.monitorStatus || '').trim();
             if (isMonitorStatusAlert(printer)) {
                 const alert = document.createElement('div');
@@ -1000,7 +1037,7 @@
                     <td>${escapeHtml(printer.serial || '')}</td>
                     <td>${escapeHtml(printer.model || '')}</td>
                     <td>${escapeHtml(printer.location || '')}</td>
-                    <td><span class="status-badge status-${statusColor}">${getStatusText(statusColor)}</span></td>
+                    <td><span class="status-badge status-${statusColor}" title="${escapeHtml(reachabilityDiagnostic(printer))}">${getStatusText(statusColor)}</span></td>
                     <td class="printer-pool-cell">${escapeHtml(printer.printerPoolName || 'Sem pool')}</td>
                     <td class="consumables-cell">${compactConsumablesHtml(printer)}</td>
                     <td><div class="action-buttons"></div></td>`;

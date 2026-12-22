@@ -1,6 +1,7 @@
 # Registro de alterações
 
 ## Printers 4.5.0-dev (não lançado; gate em `docs/gate-4.5.md`)
+- Stale recuperado do histórico: impressora em erro/offline cujo retrato já tinha sido apagado por falha antiga volta a exibir os últimos consumíveis conhecidos (reconstruídos das observações do histórico, acinzentados com data), em vez de "Sem dados de consumíveis" para sempre. Backend deriva `displayConsumables` uma vez; linha, expansão, modal e home renderizam o mesmo. Diagnóstico da sonda (ping respondeu × porta web recusou × sem resposta) visível no tooltip do badge, na expansão, no modal e no toast.
 - ECO: coloração do céu bem mais lenta (240s por sentido, página ECO e mini-floresta da home); demais animações de entrada inalteradas.
 - OFFLINE x ERRO: falha de conexão/timeout sonda TCP/ping; sem resposta na rede é `offline` (badge cinza-azulado próprio, fora do crítico), respondeu mas a coleta falhou continua `error`. Em erro/offline os últimos consumíveis conhecidos são exibidos como desatualizados (stale, acinzentados no claro/escuro, com data da última coleta válida) em vez de sumirem; histórico não recebe leitura stale. A sonda registra diagnóstico do erro TCP (tipo/errno/winerror) quando cai para ping/offline.
 - Consolidação do roadmap 4.5 (Fases 0–7) sobre a 4.4, sem features novas de painel: contenção de segurança (traversal, bind loopback por padrão, ACL coerente, assets por allowlist, rate limit/auditoria), suíte hermética com caracterização e perfil sintético de formato diferente.
