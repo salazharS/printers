@@ -2,9 +2,9 @@
 
 Painel local para monitoramento de impressoras de diferentes fabricantes, histórico de consumíveis e estoque compartilhado. Cada fabricante precisa de um perfil de seletores para o HTML do equipamento. Esta versão roda como um serviço Windows e hospeda o painel e os cadastros na porta `8964`; o endereço depende de `webHost` em `config/service_config.json` (loopback por padrão).
 
-## Estado: 4.5.0-dev (consolidação, não lançado)
+## Estado: 4.5.0-dev na main
 
-Esta árvore é a consolidação 4.5.0-dev sobre a 4.4 (Fases 0–7 do roadmap): contenção de segurança, domínio/política/catálogo como dado, coleta como pipeline com pendências, API calculada no backend sem CDN, build reprodutível com rollback que restaura e a fonte canônica SQLite preparada. **O cutover SQLite do caminho quente NÃO aconteceu**: coleta, histórico, estoque, análise e API continuam lendo/escrevendo os JSONs legados em `config/` e `data/`; o banco (`data/printers.sqlite3`, quando criado pela migração) recebe espelhos de estado derivado e leituras pontuais de política/credencial. O gate critério a critério, com o que falta para promover (ensaio com cópia dos dados atuais, cutover, VM Windows limpa, validação visual), está em `docs/gate-4.5.md`. A 4.4 continua sendo a versão em produção; não trate esta árvore como release.
+A consolidação 4.5.0-dev sobre a 4.4 (Fases 0–7 do roadmap) foi mesclada na `main` por decisão do mantenedor: contenção de segurança, domínio/política/catálogo como dado, coleta como pipeline com pendências, API calculada no backend sem CDN, build reprodutível com rollback que restaura e a fonte canônica SQLite preparada. **O cutover SQLite do caminho quente NÃO aconteceu**: coleta, histórico, estoque, análise e API continuam lendo/escrevendo os JSONs legados em `config/` e `data/`; o banco (`data/printers.sqlite3`, quando criado pela migração) recebe espelhos de estado derivado e leituras pontuais de política/credencial. Pendências registradas do gate: ensaio de migração com cópia dos dados atuais, cutover SQLite (ou decisão de manter JSON quente) e validação em VM Windows limpa (instalar/atualizar/falhar/voltar).
 
 ## Serviço único
 
@@ -57,7 +57,6 @@ Para desenvolvimento sem instalar o serviço, execute `python -m printers44.prin
 - `config/`: inventário (`printer_data.json`), configurações locais e modelos `.example.json`.
 - `data/`: histórico, pools de estoque, resumos e logs persistentes.
 - `tests/`: testes automatizados (inclui o ensaio sintético da Fase 7, `tests/test_fase7_ensaio.py`).
-- `docs/gate-4.5.md`: gate da 4.5 critério a critério, com pendências.
 - `printers44/seeds/`: seeds como dado (perfil inicial/em branco, catálogo do perfil inicial, política padrão).
 
 O executável `printers44.exe` permanece na raiz como ponto de entrada do serviço. Inventário e configurações são lidos da pasta `config/`; não os mova sem atualizar a configuração e reconstruir o executável.
@@ -136,7 +135,7 @@ python -m printers44.migrate_json --root <raiz>             # backup datado em d
 python -m printers44.migrate_json --root <raiz> --export-to <destino>  # exporta JSON no formato legado a partir do banco
 ```
 
-Segunda execução é no-op marcado (`--force` repete de forma idempotente); arquivo/registro corrompido vai para quarentena sem derrubar o resto; segredo nunca é lido (credencial legada vira só referência de cofre). Rodar a migração **não** troca a fonte do serviço: sem o cutover (pendente, ver `docs/gate-4.5.md`), o serviço segue nos JSONs e o banco é preparação/espelho. Para voltar atrás de uma migração ensaiada, restaure o backup datado de `data/archive/legacy-json-backup-<carimbo>` sobre `config/`/`data/` com o serviço parado.
+Segunda execução é no-op marcado (`--force` repete de forma idempotente); arquivo/registro corrompido vai para quarentena sem derrubar o resto; segredo nunca é lido (credencial legada vira só referência de cofre). Rodar a migração **não** troca a fonte do serviço: sem o cutover (pendente, ver Estado acima), o serviço segue nos JSONs e o banco é preparação/espelho. Para voltar atrás de uma migração ensaiada, restaure o backup datado de `data/archive/legacy-json-backup-<carimbo>` sobre `config/`/`data/` com o serviço parado.
 
 ## Coleta e integridade
 
@@ -185,12 +184,6 @@ A tela de perfis exporta e importa CSV pensado para agents preencherem, não par
 - **Importar CSV**: uma linha por campo — `profile_id,section,field,value,required,type,description,example` — preencher só `value` (e `profile_id`, igual em todas as linhas). Vários perfis no mesmo arquivo repetindo linhas com outro `profile_id`. Booleanos como `true/false`, listas separadas por `|`, regex Python case-insensitive (padrões de nível exigem grupo 1 numérico), seção opcional ausente via `enabled=false`.
 - A importação valida tudo no servidor antes de salvar, com erro citando linha e campo. Perfil existente **não** é sobrescrito sem confirmação explícita (overwrite). Atenção: a importação usa o que está no arquivo — nome exibido e `id` do CSV mandam, não o formulário da tela. Para criar perfil novo a partir de outro, troque `profile_id`, `profile.id` e `profile.name` no CSV.
 - **Backup automático**: todo salvamento de perfis — import com overwrite ou salvar pela tela — gera antes cópia datada em `config/backups/printer_selectors-<data>.json`, retenção das últimas 20; falha de backup aborta o salvamento. Sobrescrever nunca é irreversível.
-
-### Perfil Brother e limites conhecidos
-
-O perfil `brother` é perfil **real e completo** (home, login e manutenção), semeado de `printers44/seeds/brother_profile.json` — nada de demo/exemplo; exemplo genérico só no template CSV. Modelos com estrutura diferente devem ganhar perfil específico e ser apontados no cadastro da impressora.
-
-Limite de equipamento: tanque de tinta Brother MFC-T4500DW não expõe percentual de tinta na interface web — só contador de páginas, status e manutenção. Nenhum seletor extrai o que o equipamento não expõe; para ele, status + contador + histórico de produção. Conversão de valor não-percentual para % não está implementada.
 
 ## Tema, status e permissões (resumo)
 
