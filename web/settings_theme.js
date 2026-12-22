@@ -1,13 +1,13 @@
 (() => {
   const presets = {
-    printers: {brand:'#0053a5',sidebar:'#003972',accent:'#1767a8',background:'#f8f9fa',surface:'#ffffff',text:'#24364b',muted:'#5b6b7c',border:'#dfe7ef',success:'#177245',warning:'#9a6200',danger:'#c0392b'},
-    oceano: {brand:'#075985',sidebar:'#082f49',accent:'#0e7490',background:'#f0f9ff',surface:'#ffffff',text:'#163247',muted:'#567184',border:'#cfe4ef',success:'#177245',warning:'#9a6200',danger:'#c0392b'},
-    grafite: {brand:'#374151',sidebar:'#111827',accent:'#5b6b7c',background:'#f3f4f6',surface:'#ffffff',text:'#1f2937',muted:'#5b6b7c',border:'#d1d5db',success:'#177245',warning:'#9a6200',danger:'#c0392b'},
-    floresta: {brand:'#166534',sidebar:'#14532d',accent:'#15803d',background:'#f0fdf4',surface:'#ffffff',text:'#1f3b2d',muted:'#5f7669',border:'#d1e7d7',success:'#177245',warning:'#9a6200',danger:'#c0392b'},
+    printers: {brand:'#0053a5',sidebar:'#003972',accent:'#1767a8',background:'#f8f9fa',surface:'#ffffff',text:'#24364b',muted:'#5b6b7c',border:'#dfe7ef',success:'#16845b',warning:'#f39c12',danger:'#c43d3d'},
+    oceano: {brand:'#075985',sidebar:'#082f49',accent:'#0e7490',background:'#f0f9ff',surface:'#ffffff',text:'#163247',muted:'#567184',border:'#cfe4ef',success:'#16845b',warning:'#f39c12',danger:'#c43d3d'},
+    grafite: {brand:'#374151',sidebar:'#111827',accent:'#5b6b7c',background:'#f3f4f6',surface:'#ffffff',text:'#1f2937',muted:'#5b6b7c',border:'#d1d5db',success:'#16845b',warning:'#f39c12',danger:'#c43d3d'},
+    floresta: {brand:'#166534',sidebar:'#14532d',accent:'#15803d',background:'#f0fdf4',surface:'#ffffff',text:'#1f3b2d',muted:'#5f7669',border:'#d1e7d7',success:'#16845b',warning:'#f39c12',danger:'#c43d3d'},
 
-    roxo: {brand:'#6b21a8', sidebar:'#3b0764', accent:'#7e22ce', background:'#faf5ff', surface:'#ffffff', text:'#2e1065', muted:'#6b5b7d', border:'#e9d5ff', success:'#177245', warning:'#9a6200', danger:'#c0392b'},
-    amarelo: {brand:'#8a6d00', sidebar:'#594700', accent:'#8a6d00', background:'#fffdf2', surface:'#ffffff', text:'#3d3518', muted:'#746c48', border:'#eadfae', success:'#177245', warning:'#9a6200', danger:'#c0392b'},
-    laranja: {brand:'#b93800', sidebar:'#6f2200', accent:'#b93800', background:'#fff7ed', surface:'#ffffff', text:'#431407', muted:'#8c5a3c', border:'#fed7aa', success:'#177245', warning:'#9a6200', danger:'#c0392b'},
+    roxo: {brand:'#6b21a8', sidebar:'#3b0764', accent:'#7e22ce', background:'#faf5ff', surface:'#ffffff', text:'#2e1065', muted:'#6b5b7d', border:'#e9d5ff', success:'#16845b', warning:'#f39c12', danger:'#c43d3d'},
+    amarelo: {brand:'#8a6d00', sidebar:'#594700', accent:'#8a6d00', background:'#fffdf2', surface:'#ffffff', text:'#3d3518', muted:'#746c48', border:'#eadfae', success:'#16845b', warning:'#f39c12', danger:'#c43d3d'},
+    laranja: {brand:'#b93800', sidebar:'#6f2200', accent:'#b93800', background:'#fff7ed', surface:'#ffffff', text:'#431407', muted:'#8c5a3c', border:'#fed7aa', success:'#16845b', warning:'#f39c12', danger:'#c43d3d'},
   };
   const $ = id => document.getElementById(id);
   const presetInput = $('themePreset');
@@ -27,7 +27,7 @@
   const selectedMode = () => modeInputs.find(input => input.checked)?.value || 'system';
   const setMode = mode => modeInputs.forEach(input => { input.checked = input.value === (mode || 'system'); });
 
-  // Mesmos pares críticos validados no servidor (anti-invisível, mínimo 4,5:1).
+  // Pares críticos só para aviso informativo: contraste baixo não bloqueia salvar.
   const contrastPairs = [
     ['text', 'background', 'Texto principal × fundo da página'],
     ['text', 'surface', 'Texto principal × cartões e painéis'],
@@ -83,9 +83,9 @@
     const errors = contrastErrors(currentColors());
     contrastWarning.hidden = errors.length === 0;
     contrastWarning.textContent = errors.length
-      ? `Não dá para salvar assim — o texto ficaria invisível. ${errors.join(' ')} Ajuste uma das cores do par.`
+      ? `Aviso: com essas cores parte do texto pode ficar difícil de ler. ${errors.join(' ')} Você pode salvar assim mesmo, se quiser.`
       : '';
-    $('saveTheme').disabled = errors.length > 0;
+    $('saveTheme').disabled = false;
     return errors;
   }
   function describeScope() {
@@ -112,11 +112,23 @@
   function paintPreview(colors = currentColors()) {
     for (const [key, value] of Object.entries(colors)) preview.style.setProperty(`--preview-${key}`, value);
   }
-  function applyThemeColors(colors) {
-    for (const [key, value] of Object.entries(colors || {})) {
+  function applyThemeColors(theme) {
+    // Aplica a paleta EFETIVA (claro/escuro conforme o modo), nunca as cores
+    // claras cruas: em modo escuro a página não pode clarear ao abrir.
+    const colors = theme?.colors || theme || {};
+    const mode = theme?.mode || 'system';
+    const dark = mode === 'dark' || (mode === 'system'
+      && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    const palette = dark ? darkPalette(colors) : colors;
+    for (const [key, value] of Object.entries(palette)) {
       document.documentElement.style.setProperty(`--theme-${key}`, value);
     }
+    appliedTheme = theme?.colors ? theme : {mode, colors};
   }
+  let appliedTheme = null;
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
+    if (appliedTheme?.mode === 'system') applyThemeColors(appliedTheme);
+  });
   function refreshThemeStylesheet() {
     let stylesheet = document.querySelector('link[data-printers-theme]');
     if (!stylesheet) {
@@ -170,7 +182,7 @@
       const initialScope = personalTheme || role !== 'admin' ? 'personal' : 'global';
       scopeInputs.forEach(input => { input.checked = input.value === initialScope; });
       showTheme(initialScope === 'personal' ? (personalTheme || globalTheme) : globalTheme);
-      applyThemeColors(data.colors);
+      applyThemeColors({mode: (personalTheme || globalTheme)?.mode, colors: data.colors});
       presetInput.disabled = false;
       colorInputs.forEach(input => { input.disabled = false; });
       describeScope();
@@ -207,7 +219,7 @@
       globalTheme = result.global;
       scopeInputs.forEach(input => { input.checked = input.value === (role === 'admin' ? 'global' : 'personal'); });
       showTheme(globalTheme);
-      applyThemeColors(result.global.colors);
+      applyThemeColors(result.global);
       refreshThemeStylesheet();
       describeScope();
       setFeedback('Tema pessoal limpo. Voltou a valer o padrão global para você.', 'success');
@@ -234,7 +246,7 @@
       personalTheme = result.personal;
       showTheme(result.theme);
       // O que vale para mim: meu tema pessoal, se existir; senão, o global.
-      applyThemeColors((personalTheme || globalTheme).colors);
+      applyThemeColors(personalTheme || globalTheme);
       refreshThemeStylesheet();
       describeScope();
       setFeedback(result.scope === 'global'

@@ -281,23 +281,31 @@ def _login(session, page_url, soup, auth_config, profile, settings=None, deadlin
             payload[name] = option.get("value", option.get_text(strip=True))
 
     target = urljoin(page_url, form.get(selectors.get("formActionAttribute", "action")) or page_url)
-    # Credencial nunca vai na query string: mesmo se o formulário declarar
-    # GET (ou omitir o método), o envio é POST com corpo. Senha em URL vaza
-    # para logs do equipamento, proxies e histórico.
-    response = fetch(session, target, settings=settings, deadline=deadline,
-                     verify=verify, method="post", data=payload)
-    response.raise_for_status()
-    if _is_login_page(BeautifulSoup(response.text, "html.parser"), profile):
-        # Algumas interfaces respondem ao POST com a própria página de login,
-        # mesmo quando o cookie de sessão foi aceito. Confirme a sessão
-        # consultando novamente a página protegida antes de rejeitar a senha.
+    declared = (form.get(selectors.get("formMethodAttribute", "method")) or "get").lower()
+    # POST primeiro sempre: credencial em query string vaza para logs do
+    # equipamento/proxies. Mas há modelo cujo firmware só aceita o login
+    # pelo GET declarado no formulário (era o comportamento do baseline);
+    # se o POST não autenticar, tenta o metodo declarado como último
+    # recurso, em vez de marcar a impressora como erro para sempre.
+    attempts = ["post"] if declared == "post" else ["post", "get"]
+    for verb in attempts:
+        if verb == "post":
+            response = fetch(session, target, settings=settings, deadline=deadline,
+                             verify=verify, method="post", data=payload)
+        else:
+            response = fetch(session, target, settings=settings, deadline=deadline,
+                             verify=verify, method="get", params=payload)
+        response.raise_for_status()
+        if not _is_login_page(BeautifulSoup(response.text, "html.parser"), profile):
+            return response
+        # Algumas interfaces respondem com a própria página de login mesmo
+        # com o cookie aceito: confirme consultando a página protegida.
         verification = fetch(session, page_url, settings=settings,
                              deadline=deadline, verify=verify)
         verification.raise_for_status()
-        if _is_login_page(BeautifulSoup(verification.text, "html.parser"), profile):
-            raise ValueError("Login recusado ou sessão não autenticada pela impressora.")
-        response = verification
-    return response
+        if not _is_login_page(BeautifulSoup(verification.text, "html.parser"), profile):
+            return verification
+    raise ValueError("Login recusado ou sessão não autenticada pela impressora.")
 
 def _maintenance_url(base_url, soup, printer, profile):
     """Usa caminho configurado ou localiza um link de manutenção na navegação."""
@@ -403,9 +411,27 @@ def _collect_one(printer, index, config, profiles, profile_errors, policy,
             else:
                 http_auth = (username, password)
 
+        tls_state = {"verify": verify}
+
         def _fetch(target, **kwargs):
-            return fetch(session, target, settings=settings, deadline=deadline,
-                         verify=verify, auth=http_auth, **kwargs)
+            try:
+                return fetch(session, target, settings=settings, deadline=deadline,
+                             verify=tls_state["verify"], auth=http_auth, **kwargs)
+            except requests.exceptions.SSLError:
+                # Painel embarcado com certificado autoassinado: o baseline
+                # rebaixava https para http (senha em claro); aqui mantém
+                # https sem verificar a cadeia, registra e marca o retrato.
+                # tlsVerify explícito (false/CA) nunca cai neste ramo.
+                if tls_state["verify"] is not True or not str(target).lower().startswith("https://"):
+                    raise
+                tls_state["verify"] = False
+                printer_info["tlsUnverified"] = True
+                _log_collection_error(
+                    printer, "tls",
+                    "Certificado não verificável (autoassinado?); coleta seguiu "
+                    "em HTTPS sem verificar a cadeia. Configure tlsCaPath para verificar.")
+                return fetch(session, target, settings=settings, deadline=deadline,
+                             verify=False, auth=http_auth, **kwargs)
 
         session = create_printer_session()
         response = _fetch(url)
@@ -420,7 +446,7 @@ def _collect_one(printer, index, config, profiles, profile_errors, policy,
             else:
                 try:
                     response = _login(session, response.url, soup, auth_config, profile,
-                                      settings=settings, deadline=deadline, verify=verify)
+                                      settings=settings, deadline=deadline, verify=tls_state["verify"])
                     soup = BeautifulSoup(response.text, "html.parser")
                 except ValueError as login_exception:
                     home_auth_failed = True
@@ -458,7 +484,7 @@ def _collect_one(printer, index, config, profiles, profile_errors, policy,
                         and scheme == "form"
                         and _is_login_page(maintenance_soup, profile)):
                     maintenance_response = _login(session, maintenance_response.url, maintenance_soup, auth_config, profile,
-                                                  settings=settings, deadline=deadline, verify=verify)
+                                                  settings=settings, deadline=deadline, verify=tls_state["verify"])
                     maintenance_soup = BeautifulSoup(maintenance_response.text, "html.parser")
                     maintenance = extract_profile(profile, maintenance_soup)["maintenance"]
                 elif not has_maintenance_data and _is_login_page(maintenance_soup, profile):

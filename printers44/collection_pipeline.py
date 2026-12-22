@@ -36,12 +36,12 @@ PENDING_STAGES = ("reconcile", "analyze", "summarize", "retention")
 @dataclass(frozen=True)
 class CollectionSettings:
     workers: int = 4
-    connect_timeout: float = 3.0
-    read_timeout: float = 10.0
-    printer_budget_seconds: float = 45.0
+    connect_timeout: float = 5.0
+    read_timeout: float = 15.0
+    printer_budget_seconds: float = 90.0
     attempts: int = 2
     retry_backoff_seconds: float = 0.5
-    max_response_bytes: int = 2_000_000
+    max_response_bytes: int = 5_000_000
     retention_days: int = 0  # 0 = retenção desligada (padrão seguro)
     tls_verify: object = True
     tls_ca_path: str = ""
@@ -74,12 +74,12 @@ class CollectionSettings:
             tls_verify = False
         return cls(
             workers=int(num("workers", 4, 1, 32)),
-            connect_timeout=num("connectTimeoutSeconds", 3, 0.1, 60),
-            read_timeout=num("readTimeoutSeconds", 10, 0.1, 120),
-            printer_budget_seconds=num("printerBudgetSeconds", 45, 1, 1800),
+            connect_timeout=num("connectTimeoutSeconds", 5, 0.1, 60),
+            read_timeout=num("readTimeoutSeconds", 15, 0.1, 120),
+            printer_budget_seconds=num("printerBudgetSeconds", 90, 1, 1800),
             attempts=int(num("attempts", 2, 1, 5)),
             retry_backoff_seconds=num("retryBackoffSeconds", 0.5, 0, 30),
-            max_response_bytes=int(num("maxResponseBytes", 2_000_000, 1024, 50_000_000)),
+            max_response_bytes=int(num("maxResponseBytes", 5_000_000, 1024, 50_000_000)),
             retention_days=int(num("retentionDays", 0, 0, 3650)),
             tls_verify=tls_verify,
             tls_ca_path=str(merged.get("tlsCaPath") or "").strip(),
@@ -138,15 +138,23 @@ def _read_capped(response, max_bytes):
                     f"Resposta excedeu o teto de {max_bytes} bytes.")
             chunks.append(chunk)
         raw = b"".join(chunks)
-        encoding = getattr(response, "encoding", None) or "utf-8"
-        return raw.decode(encoding, errors="replace")
+        encoding = getattr(response, "encoding", None)
+        if encoding:
+            return raw.decode(encoding, errors="replace")
+        # Sem charset no header (comum em painel embarcado): UTF-8 estrito e,
+        # se falhar, latin-1 — como o response.text do baseline detectava.
+        # Forçar utf-8/replace garblava acentos e quebrava seletor/status.
+        try:
+            return raw.decode("utf-8")
+        except UnicodeDecodeError:
+            return raw.decode("latin-1")
     text = getattr(response, "text", "") or ""
     if len(text.encode("utf-8", errors="ignore")) > max_bytes:
         raise ResponseTooLarge(f"Resposta excedeu o teto de {max_bytes} bytes.")
     return text
 
 
-def _call_session(session, method, url, timeout, verify, auth, data=None):
+def _call_session(session, method, url, timeout, verify, auth, data=None, params=None):
     kwargs = {"timeout": timeout}
     if verify is not True:
         kwargs["verify"] = verify
@@ -156,6 +164,8 @@ def _call_session(session, method, url, timeout, verify, auth, data=None):
         kwargs["stream"] = True
     if data is not None:
         kwargs["data"] = data
+    if params is not None:
+        kwargs["params"] = params
     try:
         return getattr(session, method)(url, **kwargs)
     except TypeError:
@@ -163,11 +173,13 @@ def _call_session(session, method, url, timeout, verify, auth, data=None):
         minimal = {"timeout": timeout[1] if isinstance(timeout, tuple) else timeout}
         if data is not None:
             minimal["data"] = data
+        if params is not None:
+            minimal["params"] = params
         return getattr(session, method)(url, **minimal)
 
 
 def fetch(session, url, settings=None, deadline=None, verify=True, auth=None,
-          method="get", data=None):
+          method="get", data=None, params=None):
     """GET/POST com deadline, retry transitório, teto de bytes e fechamento."""
     settings = settings or CollectionSettings()
     attempts = settings.attempts if method == "get" else 1
@@ -183,7 +195,7 @@ def fetch(session, url, settings=None, deadline=None, verify=True, auth=None,
             read = min(read, remaining)
         try:
             response = _call_session(session, method, url, (connect, read),
-                                     verify, auth, data=data)
+                                     verify, auth, data=data, params=params)
             try:
                 text = _read_capped(response, settings.max_response_bytes)
                 return FetchedPage(text=text,

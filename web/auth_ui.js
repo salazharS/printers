@@ -290,9 +290,15 @@
       if (sequence !== navigationSequence) return;
       // Page-owned dialogs are sometimes mounted directly on body. Dispose of
       // those portals before leaving so they cannot stack over the next page.
-      document.querySelectorAll('body > .modal, body > .eco-modal, body > .columns-modal').forEach(overlay => overlay.remove());
+      // Portais da página (modais, toasts) vivem fora do <main>: remove os
+      // da página anterior e transplanta os da próxima, senão o script da
+      // página quebra em elemento null e o conteúdo nunca carrega.
+      document.querySelectorAll('body > :not(.header):not(main):not(footer):not(.app-sidebar):not(script)').forEach(node => node.remove());
       document.body.classList.remove('eco-modal-open');
       currentMain.replaceWith(nextMain);
+      [...nextDocument.body.children]
+        .filter(node => !node.matches('.header,main,footer,script'))
+        .forEach(node => document.body.append(node));
       const nextFooter = nextDocument.querySelector('footer');
       const currentFooter = document.querySelector('footer');
       if (nextFooter && currentFooter) currentFooter.replaceWith(nextFooter);

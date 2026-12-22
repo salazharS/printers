@@ -125,8 +125,9 @@ class AjustesVisuaisTests(unittest.TestCase):
 
     def test_alerta_ambar_erro_vermelho(self):
         from printers44.app_config import THEME_FIXED_STATUS_COLORS
-        self.assertEqual("#9a6200", THEME_FIXED_STATUS_COLORS["warning"])
-        self.assertEqual("#c0392b", THEME_FIXED_STATUS_COLORS["danger"])
+        self.assertEqual("#16845b", THEME_FIXED_STATUS_COLORS["success"])
+        self.assertEqual("#f39c12", THEME_FIXED_STATUS_COLORS["warning"])
+        self.assertEqual("#c43d3d", THEME_FIXED_STATUS_COLORS["danger"])
         self.assertNotEqual(THEME_FIXED_STATUS_COLORS["warning"],
                             THEME_FIXED_STATUS_COLORS["danger"])
 
@@ -139,7 +140,7 @@ class AjustesVisuaisTests(unittest.TestCase):
                 return 0.2126 * vals[0] + 0.7152 * vals[1] + 0.0722 * vals[2]
             x, y = lum(a), lum(b)
             return (max(x, y) + 0.05) / (min(x, y) + 0.05)
-        for color in ("#1767a8", "#177245", "#9a6200", "#c0392b", "#5b6b7c"):
+        for color in ("#1767a8", "#5b6b7c"):  # status é imutável (#16845b/#f39c12/#c43d3d), fora do mínimo
             self.assertGreaterEqual(ratio(color), 4.5, color)
 
     def test_dark_mode_e_configuracoes_fixo(self):
@@ -253,19 +254,19 @@ class TemaEscopoContrasteTests(unittest.TestCase):
         self.assertEqual(403, self.call("/api/settings/theme", self.tech,
                                         {"scope": "global", "preset": "roxo"})[0])
 
-    def test_contraste_insuficiente_recusado_com_par_e_razao(self):
+    def test_contraste_insuficiente_nao_bloqueia_salvar(self):
+        # Decisão do Felipe (2026-12-21): contraste baixo é só aviso na UI;
+        # quem decide é o usuário, mesmo que fique ruim.
         from printers44.app_config import THEME_PRESETS
         colors = {k: THEME_PRESETS["printers"][k] for k in
                   ("brand", "sidebar", "accent", "background", "surface", "text", "muted", "border")}
         colors["text"] = colors["background"]  # fonte = fundo: invisível
         status, result = self.call("/api/settings/theme", self.viewer,
                                    {"scope": "personal", "preset": "custom", "colors": colors})
-        self.assertEqual(400, status)
-        self.assertIn("Texto principal × fundo da página", result["error"])
-        self.assertIn("1,00:1" if "1,00" in result["error"] else "1.00:1", result["error"])
-        # Nada foi salvo.
+        self.assertEqual(200, status)
         _, mine = self.call("/api/settings/theme", self.viewer)
-        self.assertIsNone(mine["personal"])
+        self.assertIsNotNone(mine["personal"])
+        self.assertEqual(colors["text"], mine["personal"]["colors"]["text"])
 
 
 class TemaModoTests(unittest.TestCase):
@@ -293,13 +294,51 @@ class TemaModoTests(unittest.TestCase):
         self.assertNotIn("@media", dark_css)
         self.assertIn("@media (prefers-color-scheme: dark)",
                       theme_stylesheet({**base, "mode": "system"}))
-        # Contraste nos dois modos: paleta só-escura passa em dark, recusa em system.
+        # Contraste não bloqueia em modo nenhum: paleta só-escura salva
+        # também em system (aviso informativo fica na UI).
         colors = {"brand": "#111111", "sidebar": "#222222", "accent": "#8fc3e8",
                   "background": "#0f1720", "surface": "#16222e", "text": "#e6eef6",
                   "muted": "#a8bdd1", "border": "#2b3d4f"}
         self.assertEqual("dark", validate_theme(
             {"preset": "custom", "mode": "dark", "colors": colors})["mode"])
-        with self.assertRaises(ValueError):
-            validate_theme({"preset": "custom", "mode": "system", "colors": colors})
+        self.assertEqual("system", validate_theme(
+            {"preset": "custom", "mode": "system", "colors": colors})["mode"])
         with self.assertRaises(ValueError):
             validate_theme({"preset": "printers", "mode": "auto"})
+
+
+class PosImplantacaoTests(unittest.TestCase):
+    """Correções pós-implantação (2026-12-21): home, SPA, escuro, status, footer."""
+
+    def test_home_reconstroi_resumo_ausente_ou_corrompido(self):
+        from printers44.app_services import get_home_payload
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "config").mkdir(); (root / "data").mkdir()
+            (root / "config" / "printer_data.json").write_text("[]", encoding="utf-8")
+            payload = get_home_payload(str(root))
+            self.assertIsNotNone(payload["summary"])
+            self.assertEqual(0, payload["summary"]["printerCount"])
+            (root / "data" / "home_summary.json").write_text("{quebrado", encoding="utf-8")
+            payload = get_home_payload(str(root))
+            self.assertIsNotNone(payload["summary"])
+
+    def test_status_imutavel_e_footer_discreto(self):
+        from printers44.app_config import THEME_FIXED_STATUS_COLORS, theme_stylesheet, THEME_DEFAULT
+        self.assertEqual({"success": "#16845b", "warning": "#f39c12", "danger": "#c43d3d"},
+                         THEME_FIXED_STATUS_COLORS)
+        css = theme_stylesheet(THEME_DEFAULT)
+        self.assertIn(".made-by", css)
+        self.assertIn("color-mix(in srgb,var(--theme-text) 16%", css)
+        self.assertIn(".table-container", css)
+        self.assertIn(".toast", css)
+        tema = (ROOT / "web" / "settings_tema.html").read_text(encoding="utf-8", errors="ignore")
+        self.assertNotIn("As cores de status são fixas", tema)
+
+    def test_paginas_iniciam_fora_do_domcontentloaded(self):
+        # Na navegação SPA o script roda com o documento já carregado:
+        # depender só de DOMContentLoaded deixa a página sem conteúdo.
+        for page in (ROOT / "web").glob("*.html"):
+            text = page.read_text(encoding="utf-8", errors="ignore")
+            if "DOMContentLoaded" in text:
+                self.assertIn("readyState", text, page.name)

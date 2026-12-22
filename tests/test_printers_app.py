@@ -142,9 +142,9 @@ class PrintersAppTests(unittest.TestCase):
         css_vars = {}
         for name, value in re.findall(r"(--theme-[\w-]+)\s*:\s*([^;}]+)", anonymous_css):
             css_vars.setdefault(name, value)  # primeira definição = tema claro; dark vem depois
-        self.assertEqual("#9a6200", css_vars["--theme-warning"].strip())
-        self.assertEqual("#177245", css_vars["--theme-success"].strip())
-        self.assertEqual("#c0392b", css_vars["--theme-danger"].strip())
+        self.assertEqual("#f39c12", css_vars["--theme-warning"].strip())
+        self.assertEqual("#16845b", css_vars["--theme-success"].strip())
+        self.assertEqual("#c43d3d", css_vars["--theme-danger"].strip())
         with urlopen(self.base + "/login.html", timeout=5) as login_page:
             login_html = login_page.read()
         self.assertIn(b'data-printers-theme="true"', login_html)
@@ -161,7 +161,7 @@ class PrintersAppTests(unittest.TestCase):
         with self.open_path("/api/settings/theme") as response:
             theme = json.loads(response.read().decode("utf-8"))
         self.assertEqual("printers", theme["preset"])
-        self.assertEqual({"success": "#177245", "warning": "#9a6200", "danger": "#c0392b"}, {key: theme["colors"][key] for key in ("success", "warning", "danger")})
+        self.assertEqual({"success": "#16845b", "warning": "#f39c12", "danger": "#c43d3d"}, {key: theme["colors"][key] for key in ("success", "warning", "danger")})
 
         expected_presets = {
             "roxo": "#6b21a8",
@@ -174,7 +174,7 @@ class PrintersAppTests(unittest.TestCase):
                 self.assertEqual(200, status)
                 self.assertEqual(preset, result["theme"]["preset"])
                 self.assertEqual(expected_brand, result["theme"]["colors"]["brand"])
-                self.assertEqual({"success": "#177245", "warning": "#9a6200", "danger": "#c0392b"}, {key: result["theme"]["colors"][key] for key in ("success", "warning", "danger")})
+                self.assertEqual({"success": "#16845b", "warning": "#f39c12", "danger": "#c43d3d"}, {key: result["theme"]["colors"][key] for key in ("success", "warning", "danger")})
         status, removed_preset = self.request_json("/api/settings/theme", {"preset": "viva"})
         self.assertEqual(400, status)
         legacy_colors = {"brand": "#3b5bdb", "sidebar": "#495057", "accent": "#1767a8", "background": "#f4f8fb", "surface": "#ffffff", "text": "#263746", "muted": "#5b6b7c", "border": "#d7e2ea", "success": "#75b857", "warning": "#aeba00", "danger": "#c43d3d"}
@@ -184,7 +184,7 @@ class PrintersAppTests(unittest.TestCase):
         self.assertEqual("custom", migrated["preset"])
         editable = ("brand", "sidebar", "accent", "background", "surface", "text", "muted", "border")
         self.assertEqual({key: legacy_colors[key] for key in editable}, {key: migrated["colors"][key] for key in editable})
-        self.assertEqual({"success": "#177245", "warning": "#9a6200", "danger": "#c0392b"}, {key: migrated["colors"][key] for key in ("success", "warning", "danger")})
+        self.assertEqual({"success": "#16845b", "warning": "#f39c12", "danger": "#c43d3d"}, {key: migrated["colors"][key] for key in ("success", "warning", "danger")})
 
         status, saved = self.request_json("/api/settings/theme", {"preset": "oceano"})
         self.assertEqual(200, status)
@@ -196,7 +196,7 @@ class PrintersAppTests(unittest.TestCase):
         self.assertEqual("#075985", css_vars["--theme-brand"].strip())
         self.assertEqual("#082f49", css_vars["--theme-sidebar"].strip())
 
-        fixed_status = {"success": "#177245", "warning": "#9a6200", "danger": "#c0392b"}
+        fixed_status = {"success": "#16845b", "warning": "#f39c12", "danger": "#c43d3d"}
         editable = ("brand", "sidebar", "accent", "background", "surface", "text", "muted", "border")
         custom = {"preset": "custom", "colors": {key: saved["theme"]["colors"][key] for key in editable}}
         custom["colors"]["brand"] = "#0b7285"

@@ -614,9 +614,9 @@
 
         function getStatusColorHex(status) {
             switch(status) {
-                case 'error': return 'var(--theme-danger,#c0392b)';
-                case 'alerta': return 'var(--theme-warning,#9a6200)';
-                case 'online': return 'var(--theme-success,#177245)';
+                case 'error': return 'var(--theme-danger,#c43d3d)';
+                case 'alerta': return 'var(--theme-warning,#f39c12)';
+                case 'online': return 'var(--theme-success,#16845b)';
                 default: return 'var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,#1767a8)))))))';
             }
         }
@@ -1167,9 +1167,7 @@
     </script>
   <script src="panel_management.js"></script>
     <footer>
-        <div style="color: grey; opacity: 0.2; font-size: 12px; text-align: center; margin-bottom: 20px;">
-            <p>Made by Felps</p>
-        </div>
+        <div class="made-by"><p>Made by Felps</p></div>
     </footer>
   <script src="table_conditions.js"></script>
   <script src="table_columns.js"></script>

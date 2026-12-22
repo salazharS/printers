@@ -53,6 +53,18 @@ def _safe_path_segments(requested):
     return segments
 
 
+def _empty_derived_payload(relative):
+    if relative == "inventory/index.json":
+        return {"schemaVersion": 1, "pools": []}
+    if relative == "history/index.json":
+        return {"schemaVersion": 2, "printers": []}
+    if relative.startswith("history/printers/") and relative.endswith("/replacements.json"):
+        return {"schemaVersion": 1, "events": []}
+    if "/readings/" in relative and relative.endswith(".json"):
+        return {"schemaVersion": 1, "observations": []}
+    return None
+
+
 def _data_file_allowed(relative):
     if relative in DATA_FILE_ALLOWLIST:
         return True
@@ -412,6 +424,15 @@ class PrintersRequestHandler(BaseHTTPRequestHandler):
             self.send_error(403)
             return
         if not target.is_file():
+            # Derivado ausente (instalação nova/sem coleta) é estado vazio
+            # conhecido, não erro: devolve a forma vazia que a página espera,
+            # sem 404 no console. Snapshot ausente continua 404 (indisponível).
+            empty = _empty_derived_payload(relative) if requested.startswith("data/") else None
+            if empty is None and requested == "collected_data.json":
+                empty = []  # legado ausente = sem coleta ainda, não 404
+            if empty is not None:
+                self.send_json(200, empty)
+                return
             self.send_error(404)
             return
         content = target.read_bytes()

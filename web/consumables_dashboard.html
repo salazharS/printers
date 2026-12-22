@@ -1133,7 +1133,7 @@
         appliedFilters={period:'consolidated',from:'',to:'',printers:printerCatalog.map(item=>item.value),supplies:supplyCatalog.map(item=>item.value)};
         updateCards();renderChart();renderTables();
         $('appliedScope').textContent=chartPeriodLabel(appliedFilters);
-        if(!historyData.observations.length){$('notice').textContent='O histórico ainda está vazio. Aguarde a primeira coleta para registrar os suprimentos.';$('notice').classList.add('show')}
+        if(!historyData.observations.length&&!historyData.events.length){$('notice').textContent='O histórico ainda está vazio. Aguarde a primeira coleta para registrar os suprimentos.';$('notice').classList.add('show')}
       } catch(error) {
         $('notice').textContent='Não foi possível carregar os dados. Abra pelo servidor local e tente novamente; se persistir, verifique se a coleta já gerou o histórico.';$('notice').classList.add('show');
         console.error(error);
@@ -1142,9 +1142,7 @@
     init();
   </script>
   <footer>
-  <div style="color: grey; opacity: 0.2; font-size: 12px; text-align: center; margin-bottom: 20px;">
-    <p>Made by Felps</p>
-  </div>
+  <div class="made-by"><p>Made by Felps</p></div>
 </footer>
   <script src="table_conditions.js"></script>
   <script src="table_columns.js"></script>

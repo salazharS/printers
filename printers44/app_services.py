@@ -16,7 +16,12 @@ from .app_config import app_root, write_json_atomic
 def get_catalog(root=None):
     root = root or app_root()
     from .register_toner import load_printers, monitored_consumables
-    printers = load_printers(root)
+    try:
+        printers = load_printers(root)
+    except (ValueError, FileNotFoundError):
+        # Instalação nova, sem impressora cadastrada: catálogo vazio é
+        # estado válido da tela, não erro 500.
+        printers = []
     result = []
     for printer in printers:
         consumables = monitored_consumables(root, printer)
@@ -156,7 +161,10 @@ def available_stock(root=None):
     root = root or app_root()
     from .inventory_storage import load_pools
     from .register_toner import load_printers
-    printers = {str(item.get("serial")): item for item in load_printers(root)}
+    try:
+        printers = {str(item.get("serial")): item for item in load_printers(root)}
+    except (ValueError, FileNotFoundError):
+        printers = {}  # instalação nova: estoque vazio, não erro 500
     units = []
     for pool in load_pools(root):
         for item in pool.get("purchases", []):
@@ -450,8 +458,12 @@ def get_printer_status(root=None):
                            or manufacturers.get(str(snapshot.get("serial"))) or "")
         if manufacturer not in patterns:
             patterns[manufacturer] = normal_pattern_for(root, manufacturer)
-        enriched = enrich_snapshot(
-            snapshot, policy, normal_status_pattern=patterns[manufacturer])
+        try:
+            enriched = enrich_snapshot(
+                snapshot, policy, normal_status_pattern=patterns[manufacturer])
+        except Exception:
+            logging.exception("Snapshot ignorado no estado das impressoras")
+            continue
         cadastro = registered.get(str(snapshot.get("serial")), {})
         for key in ("name", "model", "location", "printerPoolId",
                     "printerPoolName", "assetTag"):
@@ -564,22 +576,46 @@ def monthly_production_series(root, summary):
             "partial": partial, "rankedSerials": ranked}
 
 
+def _is_home_summary(value):
+    keys = ("criticalItems", "alertPrinters", "productionByPrinter",
+            "pagesByPrinter", "recentRecords", "tonerLevels")
+    return (isinstance(value, dict)
+            and isinstance(value.get("printerCount"), int)
+            and value["printerCount"] >= 0
+            and all(isinstance(value.get(key), list)
+                    and all(isinstance(item, dict) for item in value[key])
+                    for key in keys))
+
+
 def get_home_payload(root=None):
     """Tudo que a home precisa numa chamada: resumo persistido, catálogo
     e série mensal agregada (sem baixar histórico inteiro)."""
     root = root or app_root()
     summary = read_json(os.path.join(str(root), "data", "home_summary.json"), None)
-    if not isinstance(summary, dict):
-        summary = None
+    if not _is_home_summary(summary):
+        # Resumo ausente/corrompido/defasado de schema: reconstrói em
+        # memória a partir dos dados persistidos em vez de home vazia.
+        try:
+            from .home_summary import build_summary
+            rebuilt = build_summary(Path(root))
+            summary = rebuilt if _is_home_summary(rebuilt) else None
+        except Exception:
+            logging.exception("Falha ao reconstruir resumo da home")
+            summary = None
     try:
         printers = get_catalog(root)["printers"]
         catalog_available = True
     except Exception:
         printers = []
         catalog_available = False
-    monthly = (monthly_production_series(root, summary) if summary
-               else {"months": [], "valuesBySerial": {}, "partial": False,
-                     "rankedSerials": []})
+    try:
+        monthly = (monthly_production_series(root, summary) if summary
+                   else {"months": [], "valuesBySerial": {}, "partial": False,
+                         "rankedSerials": []})
+    except Exception:
+        logging.exception("Falha na série mensal da home")
+        monthly = {"months": [], "valuesBySerial": {}, "partial": True,
+                   "rankedSerials": []}
     return {"summary": summary, "printers": printers,
             "catalogAvailable": catalog_available,
             "monthlyProduction": monthly}

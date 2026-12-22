@@ -22,23 +22,24 @@ DEFAULT_INTERVAL_MINUTES = 60
 
 THEME_COLOR_KEYS = ("brand", "sidebar", "accent", "background", "surface", "text", "muted", "border", "success", "warning", "danger")
 THEME_EDITABLE_COLOR_KEYS = THEME_COLOR_KEYS[:-3]
-THEME_FIXED_STATUS_COLORS = {"success": "#177245", "warning": "#9a6200", "danger": "#c0392b"}
+THEME_FIXED_STATUS_COLORS = {"success": "#16845b", "warning": "#f39c12", "danger": "#c43d3d"}
 THEME_PRESETS = {
-    "printers": {"brand": "#0053a5", "sidebar": "#003972", "accent": "#1767a8", "background": "#f8f9fa", "surface": "#ffffff", "text": "#24364b", "muted": "#5b6b7c", "border": "#dfe7ef", "success": "#177245", "warning": "#9a6200", "danger": "#c0392b"},
-    "oceano": {"brand": "#075985", "sidebar": "#082f49", "accent": "#0e7490", "background": "#f0f9ff", "surface": "#ffffff", "text": "#163247", "muted": "#567184", "border": "#cfe4ef", "success": "#177245", "warning": "#9a6200", "danger": "#c0392b"},
-    "grafite": {"brand": "#374151", "sidebar": "#111827", "accent": "#5b6b7c", "background": "#f3f4f6", "surface": "#ffffff", "text": "#1f2937", "muted": "#5b6b7c", "border": "#d1d5db", "success": "#177245", "warning": "#9a6200", "danger": "#c0392b"},
-    "floresta": {"brand": "#166534", "sidebar": "#14532d", "accent": "#15803d", "background": "#f0fdf4", "surface": "#ffffff", "text": "#1f3b2d", "muted": "#5f7669", "border": "#d1e7d7", "success": "#177245", "warning": "#9a6200", "danger": "#c0392b"},
-    "roxo": {"brand": "#6b21a8", "sidebar": "#3b0764", "accent": "#7e22ce", "background": "#faf5ff", "surface": "#ffffff", "text": "#2e1065", "muted": "#6b5b7d", "border": "#e9d5ff", "success": "#177245", "warning": "#9a6200", "danger": "#c0392b"},
-    "amarelo": {"brand": "#8a6d00", "sidebar": "#594700", "accent": "#8a6d00", "background": "#fffdf2", "surface": "#ffffff", "text": "#3d3518", "muted": "#746c48", "border": "#eadfae", "success": "#177245", "warning": "#9a6200", "danger": "#c0392b"},
-    "laranja": {"brand": "#b93800", "sidebar": "#6f2200", "accent": "#b93800", "background": "#fff7ed", "surface": "#ffffff", "text": "#431407", "muted": "#8c5a3c", "border": "#fed7aa", "success": "#177245", "warning": "#9a6200", "danger": "#c0392b"},
+    "printers": {"brand": "#0053a5", "sidebar": "#003972", "accent": "#1767a8", "background": "#f8f9fa", "surface": "#ffffff", "text": "#24364b", "muted": "#5b6b7c", "border": "#dfe7ef", "success": "#16845b", "warning": "#f39c12", "danger": "#c43d3d"},
+    "oceano": {"brand": "#075985", "sidebar": "#082f49", "accent": "#0e7490", "background": "#f0f9ff", "surface": "#ffffff", "text": "#163247", "muted": "#567184", "border": "#cfe4ef", "success": "#16845b", "warning": "#f39c12", "danger": "#c43d3d"},
+    "grafite": {"brand": "#374151", "sidebar": "#111827", "accent": "#5b6b7c", "background": "#f3f4f6", "surface": "#ffffff", "text": "#1f2937", "muted": "#5b6b7c", "border": "#d1d5db", "success": "#16845b", "warning": "#f39c12", "danger": "#c43d3d"},
+    "floresta": {"brand": "#166534", "sidebar": "#14532d", "accent": "#15803d", "background": "#f0fdf4", "surface": "#ffffff", "text": "#1f3b2d", "muted": "#5f7669", "border": "#d1e7d7", "success": "#16845b", "warning": "#f39c12", "danger": "#c43d3d"},
+    "roxo": {"brand": "#6b21a8", "sidebar": "#3b0764", "accent": "#7e22ce", "background": "#faf5ff", "surface": "#ffffff", "text": "#2e1065", "muted": "#6b5b7d", "border": "#e9d5ff", "success": "#16845b", "warning": "#f39c12", "danger": "#c43d3d"},
+    "amarelo": {"brand": "#8a6d00", "sidebar": "#594700", "accent": "#8a6d00", "background": "#fffdf2", "surface": "#ffffff", "text": "#3d3518", "muted": "#746c48", "border": "#eadfae", "success": "#16845b", "warning": "#f39c12", "danger": "#c43d3d"},
+    "laranja": {"brand": "#b93800", "sidebar": "#6f2200", "accent": "#b93800", "background": "#fff7ed", "surface": "#ffffff", "text": "#431407", "muted": "#8c5a3c", "border": "#fed7aa", "success": "#16845b", "warning": "#f39c12", "danger": "#c43d3d"},
 }
 THEME_MODES = ("system", "light", "dark")
 THEME_DEFAULT = {"preset": "printers", "mode": "system", "colors": THEME_PRESETS["printers"]}
 # Tokens do modo escuro: superfícies/texto fixos legíveis; marca, lateral e
 # destaque (clareado) continuam vindo da paleta escolhida.
+# Status NÃO entra aqui: sucesso/atenção/erro são imutáveis também no escuro
+# (#16845b/#f39c12/#c43d3d); legibilidade vem de badge sólido, não de variante.
 THEME_DARK_TOKENS = {"background": "#0f1720", "surface": "#16222e", "text": "#e6eef6",
-                     "muted": "#a8bdd1", "border": "#2b3d4f", "success": "#4ade80",
-                     "warning": "#fbbf24", "danger": "#f87171"}
+                     "muted": "#a8bdd1", "border": "#2b3d4f"}
 
 
 def app_root():
@@ -54,6 +55,10 @@ def read_json(path, fallback):
         with open(path, "r", encoding="utf-8") as source:
             return json.load(source)
     except FileNotFoundError:
+        return fallback
+    except (json.JSONDecodeError, UnicodeDecodeError, OSError):
+        # Arquivo derivado corrompido/ilegível não derruba a API inteira:
+        # quem chama decide reconstruir ou mostrar indisponível.
         return fallback
 
 
@@ -129,7 +134,7 @@ def dark_palette(colors):
 
 
 def theme_contrast_errors(colors, mode="system"):
-    """Pares críticos abaixo de 4,5:1 viram mensagem acionável (anti-invisível).
+    """Pares críticos abaixo de 4,5:1, só para aviso informativo na UI.
 
     Modo Sistema valida claro E escuro: ilegível num dos dois já recusa.
     """
@@ -149,7 +154,7 @@ def theme_contrast_errors(colors, mode="system"):
             if ratio < THEME_MIN_CONTRAST:
                 errors.append(
                     f"{label}{suffix}: contraste {ratio:.2f}:1, abaixo do mínimo de "
-                    f"{THEME_MIN_CONTRAST:.1f}:1 — ajuste uma das cores para o texto não ficar invisível."
+                    f"{THEME_MIN_CONTRAST:.1f}:1."
                 )
     return errors
 
@@ -178,9 +183,9 @@ def validate_theme(payload):
             raise ValueError("Cada cor editável deve estar no formato hexadecimal #RRGGBB.")
         cleaned[key] = value.lower()
     cleaned.update(THEME_FIXED_STATUS_COLORS)
-    errors = theme_contrast_errors(cleaned, mode)
-    if errors:
-        raise ValueError("Tema recusado por contraste insuficiente. " + " ".join(errors))
+    # Contraste baixo NÃO bloqueia: quem decide é o usuário (decisão do
+    # Felipe, 2026-12-21). theme_contrast_errors segue existindo só para
+    # a UI mostrar o aviso informativo com par e razão.
     return {"preset": "custom", "mode": mode, "colors": cleaned}
 
 
@@ -269,11 +274,20 @@ body:not(.auth-page) :is(input,select,textarea,button,.btn):focus-visible{outlin
 body:not(.auth-page) :is(input,select,textarea):focus{border-color:var(--theme-accent)!important;box-shadow:0 0 0 3px color-mix(in srgb,var(--theme-accent) 18%,transparent)!important}
 body.has-sidebar .sidebar-link[aria-current=page]{box-shadow:inset 2px 0 var(--theme-accent)!important}
 body:not(.auth-page) :is(.settings-category,.settings-card,.app-card,.stat-card,.filter-card,.chart-card,.data-card,.filters-section,.data-table th,.data-table td){border-color:var(--theme-border)}
-body.printer-dashboard .status-online{background:color-mix(in srgb,var(--theme-success) 16%,var(--theme-surface))!important;color:var(--theme-success)!important}
-body.printer-dashboard .status-alerta{background:color-mix(in srgb,var(--theme-warning) 18%,var(--theme-surface))!important;color:var(--theme-warning)!important}
-body.printer-dashboard :is(.status-error,.status-critical){background:color-mix(in srgb,var(--theme-danger) 14%,var(--theme-surface))!important;color:var(--theme-danger)!important}
-body:not(.auth-page) .home-dashboard :is(.home-panel-count.critical,.home-row-icon.critical){background:color-mix(in srgb,var(--theme-danger) 10%,var(--theme-surface))!important;color:var(--theme-danger)!important}
-body:not(.auth-page) .home-dashboard :is(.home-panel-count.alert,.home-row-icon.alert){background:color-mix(in srgb,var(--theme-warning) 14%,var(--theme-surface))!important;color:var(--theme-warning)!important}
+body.printer-dashboard .status-online{background:var(--theme-success)!important;color:#fff!important}
+body.printer-dashboard .status-alerta{background:var(--theme-warning)!important;color:#111!important}
+body.printer-dashboard :is(.status-error,.status-critical){background:var(--theme-danger)!important;color:#fff!important}
+body:not(.auth-page) .home-dashboard :is(.home-panel-count.critical,.home-row-icon.critical){background:var(--theme-danger)!important;color:#fff!important}
+body:not(.auth-page) .home-dashboard :is(.home-panel-count.alert,.home-row-icon.alert){background:var(--theme-warning)!important;color:#111!important}
+body:not(.auth-page) :is(.table-container,.table-section,.table-header,.printers-table,.toner-all-table,.toner-purchase-table,.eco-table-card,.eco-table-scroll,.eco-spotlight,.toast,.modal-content,.columns-dialog){background-color:var(--theme-surface)!important;color:var(--theme-text)!important;border-color:var(--theme-border)!important}
+body:not(.auth-page) :is(table,.data-table,.printers-table,.toner-all-table,.eco-printer-table){background-color:var(--theme-surface)!important;color:var(--theme-text)!important}
+body:not(.auth-page) :is(thead th,.data-table th){background-color:color-mix(in srgb,var(--theme-text) 8%,var(--theme-surface))!important;color:var(--theme-text)!important;border-color:var(--theme-border)!important}
+body:not(.auth-page) :is(tbody td,.data-table td){background-color:var(--theme-surface)!important;color:var(--theme-text)!important;border-color:var(--theme-border)!important}
+body:not(.auth-page) tbody tr:hover td{background-color:color-mix(in srgb,var(--theme-accent) 8%,var(--theme-surface))!important}
+body:not(.auth-page) :is(.toast-title,.toast-message,.toast-text,.table-title,.eco-spotlight-label,.eco-spotlight-note){color:var(--theme-text)!important}
+body:not(.auth-page) :is(.pagination button,.pagination-controls button,.action-buttons button,.table-actions button,.row-actions button,.icon-btn,.btn-icon){background-color:var(--theme-surface)!important;color:var(--theme-text)!important;border-color:var(--theme-border)!important}
+body:not(.auth-page) .eco-spotlight{background:linear-gradient(145deg,color-mix(in srgb,var(--theme-success) 14%,var(--theme-surface)),var(--theme-surface))!important}
+body:not(.auth-page) .made-by,body:not(.auth-page) footer .made-by p{color:color-mix(in srgb,var(--theme-text) 16%,var(--theme-background))!important}
 """
     dark = dark_palette(palette)
     dark_vars = ":root{" + ";".join(
@@ -282,6 +296,9 @@ body:not(.auth-page) .home-dashboard :is(.home-panel-count.alert,.home-row-icon.
 body:not(.auth-page) :is(.settings-category-icon,.settings-card-icon){background:color-mix(in srgb,#8fc3e8 14%,var(--theme-surface))!important;color:#8fc3e8!important}
 body:not(.auth-page) .settings-category strong{color:#8fc3e8!important}
 body:not(.auth-page) :is(.btn-primary,.button-primary,#openAddPrinter,#openAddConsumable,#openManualExchange),body.auth-page :is(.auth-submit,.btn-primary){color:#0f1720!important}
+body:not(.auth-page) .eco-main-panel::before{display:none!important}
+body:not(.auth-page) :is(.eco-main-panel,.eco-spotlight){background-image:none!important;box-shadow:none!important}
+body:not(.auth-page) .home-badge{background:color-mix(in srgb,var(--theme-accent) 18%,var(--theme-surface))!important;border-color:var(--theme-border)!important}
 """
     if mode == "dark":
         return css + dark_css

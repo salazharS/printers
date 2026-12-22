@@ -179,7 +179,7 @@ class FetchTests(unittest.TestCase):
               verify="/ca/empresa.pem", auth=("u", "p"))
         self.assertEqual("/ca/empresa.pem", seen["verify"])
         self.assertEqual(("u", "p"), seen["auth"])
-        self.assertEqual((3.0, 10.0), seen["timeout"])
+        self.assertEqual((5.0, 15.0), seen["timeout"])  # defaults pos-regressao 2026-12-21
 
 
 class OnlineRequiresDataTests(unittest.TestCase):
