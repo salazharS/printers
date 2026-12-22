@@ -352,9 +352,42 @@ def validate_profiles(payload):
     return payload
 
 
+PROFILE_BACKUP_KEEP = 20
+
+
+def _backup_profiles_file(path):
+    """Copia datada do printer_selectors.json atual antes de sobrescrever.
+
+    Import CSV com overwrite e salvamento pela tela passam por aqui:
+    sobrescrever perfil nunca pode ser irreversível (incidente
+    2026-12-22). Retenção: últimas PROFILE_BACKUP_KEEP cópias em
+    config/backups/. Falha de backup aborta o salvamento.
+    """
+    if not os.path.isfile(path):
+        return None
+    import shutil
+    from datetime import datetime
+    backup_dir = os.path.join(os.path.dirname(path), "backups")
+    os.makedirs(backup_dir, exist_ok=True)
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    target = os.path.join(backup_dir, f"printer_selectors-{stamp}.json")
+    shutil.copy2(path, target)
+    copies = sorted(
+        os.path.join(backup_dir, name) for name in os.listdir(backup_dir)
+        if name.startswith("printer_selectors-") and name.endswith(".json"))
+    for old in copies[:-PROFILE_BACKUP_KEEP]:
+        try:
+            os.remove(old)
+        except OSError:
+            pass
+    return target
+
+
 def save_profiles(payload, root=None):
     validate_profiles(payload)
-    _atomic_write(profile_path(root), payload)
+    path = profile_path(root)
+    _backup_profiles_file(path)
+    _atomic_write(path, payload)
     return payload["manufacturers"]
 
 
@@ -629,6 +662,11 @@ def profile_to_csv(profile, template=False):
     output = io.StringIO()
     for line in _CSV_INSTRUCTIONS:
         output.write(line + "\n")
+    if template:
+        # Template nunca é perfil real: valores são exemplos genéricos.
+        # Perfil de verdade (ex.: brother) sai por "Exportar perfil atual".
+        output.write("# TEMPLATE GENERICO: os valores abaixo sao EXEMPLOS, nao um perfil real.\n")
+        output.write("# Nao importe sem substituir todos os valores pelos seletores reais do equipamento.\n")
     writer = csv.writer(output, lineterminator="\n")
     writer.writerow(_CSV_HEADER)
     profile_id = "exemplo-fabricante" if template else str(profile.get("id", ""))

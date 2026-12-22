@@ -6,7 +6,7 @@ import unittest
 
 from bs4 import BeautifulSoup
 
-from printers44.printer_profiles import SELECTOR_FIELDS, extract_profile, import_profiles_csv, load_profiles, parse_profiles_csv, profile_csv_template, profile_to_csv, select_all, select_one, split_selectors, validate_profiles
+from printers44.printer_profiles import SELECTOR_FIELDS, extract_profile, import_profiles_csv, load_profiles, parse_profiles_csv, profile_csv_template, profile_to_csv, save_profiles, select_all, select_one, split_selectors, validate_profiles
 from printers44.seeds import initial_profile_seed as default_brother_profile
 from printers44.printer_info_collector import extract_printer_info
 from printers44.consumables_collector import extract_consumables
@@ -171,6 +171,29 @@ class PrinterProfileTests(unittest.TestCase):
         profile["selectors"]["maintenance"]["errorTableEnabled"] = "talvez"
         with self.assertRaisesRegex(ValueError, "errorTableEnabled.*booleano"):
             validate_profiles({"schemaVersion": 1, "manufacturers": [profile]})
+
+    def test_save_and_import_overwrite_backup_previous_profiles(self):
+        # Sobrescrever perfil nunca é irreversível (incidente 2026-12-22):
+        # salvar pela tela e importar CSV com overwrite geram cópia datada
+        # do arquivo anterior em config/backups/, com retenção.
+        import copy
+        with tempfile.TemporaryDirectory() as root:
+            config = Path(root) / "config"
+            config.mkdir()
+            original = (self.fixtures / "printer_selectors.json").read_bytes()
+            (config / "printer_selectors.json").write_bytes(original)
+            changed = copy.deepcopy(self.payload)
+            changed["manufacturers"][0]["name"] = "Brother Alterado"
+            save_profiles(changed, root)
+            backups = sorted((config / "backups").glob("printer_selectors-*.json"))
+            self.assertEqual(1, len(backups))
+            self.assertEqual(original, backups[0].read_bytes())
+            # Import com overwrite também preserva o estado anterior.
+            import_profiles_csv(profile_to_csv(self.profile), root, overwrite=True)
+            backups = sorted((config / "backups").glob("printer_selectors-*.json"))
+            self.assertEqual(2, len(backups))
+            self.assertIn("Brother Alterado", backups[1].read_text(encoding="utf-8"))
+            self.assertEqual("Brother", load_profiles(root)[0]["name"])
 
 
 if __name__ == "__main__":
