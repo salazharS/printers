@@ -119,15 +119,23 @@ def operational_state(snapshot, supplies=None, policy=None,
     base = {"monitorAlert": monitor_alert,
             "lowSupplies": [{"name": i["name"], "percentage": i["percentage"]} for i in low],
             "emptySupplies": [{"name": i["name"], "percentage": i["percentage"]} for i in empty]}
-    if status in {"error", "offline"} or empty:
+    if status == "offline":
+        # Desligada/inacessível não é falha de coleta: estado próprio,
+        # fora do crítico. Níveis exibidos são os últimos conhecidos
+        # (stale) e não geram alerta novo.
+        return {**base, "kind": "offline",
+                "detail": "Offline: sem resposta na rede na última coleta",
+                "lowSupplies": [], "emptySupplies": []}
+    if status == "error" or empty:
         reasons = []
-        if status == "offline":
-            reasons.append("Sem resposta na última coleta")
-        elif status == "error":
+        if status == "error":
             reasons.append("Falha na última coleta")
-        reasons.extend(f"{item['name']} esgotado" for item in empty)
+        if status != "error":
+            reasons.extend(f"{item['name']} esgotado" for item in empty)
         return {**base, "kind": "critical",
-                "detail": " · ".join(reasons) or "Falha operacional"}
+                "detail": " · ".join(reasons) or "Falha operacional",
+                **({"lowSupplies": [], "emptySupplies": []}
+                   if status == "error" else {})}
     if status == "alerta" or monitor_alert or low:
         reasons = []
         if monitor_alert:

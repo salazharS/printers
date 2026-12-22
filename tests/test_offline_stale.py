@@ -1,0 +1,203 @@
+"""OFFLINE x ERRO e consumíveis stale (pedido do Felipe, 2026-12-22)."""
+
+import json
+import socket
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from printers44 import ping_checker, printer_collector
+from printers44.app_services import display_status, enrich_snapshot
+from printers44.history_storage import read_latest_snapshots, write_latest_snapshots
+from printers44.operational_state import operational_state
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+class ProbeTests(unittest.TestCase):
+    def test_tcp_accepted_is_reachable(self):
+        server = socket.socket()
+        server.bind(("127.0.0.1", 0))
+        server.listen(1)
+        try:
+            port = server.getsockname()[1]
+            result = ping_checker.probe_reachability(f"http://127.0.0.1:{port}")
+        finally:
+            server.close()
+        self.assertTrue(result["reachable"])
+        self.assertEqual(result["method"], "tcp")
+
+    def test_tcp_refused_still_answers(self):
+        probe = socket.socket()
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+        probe.close()
+        result = ping_checker.probe_reachability(f"http://127.0.0.1:{port}")
+        self.assertTrue(result["reachable"])
+        self.assertEqual(result["method"], "tcp-refused")
+
+    def test_no_tcp_no_ping_is_offline(self):
+        with mock.patch.object(ping_checker.socket, "create_connection",
+                               side_effect=TimeoutError), \
+                mock.patch.object(ping_checker, "check_printer",
+                                  return_value={"reachable": False}):
+            result = ping_checker.probe_reachability("http://192.0.2.10")
+        self.assertFalse(result["reachable"])
+
+    def test_ping_answer_is_reachable(self):
+        with mock.patch.object(ping_checker.socket, "create_connection",
+                               side_effect=TimeoutError), \
+                mock.patch.object(ping_checker, "check_printer",
+                                  return_value={"reachable": True, "latencyMs": 2.0}):
+            result = ping_checker.probe_reachability("http://192.0.2.10")
+        self.assertTrue(result["reachable"])
+        self.assertEqual(result["method"], "ping")
+
+    def test_host_injection_is_rejected(self):
+        for host in ("-c", "127.0.0.1; rm -rf /", "$(id)", ""):
+            result = ping_checker.probe_reachability(ip=host)
+            self.assertFalse(result["reachable"])
+            self.assertEqual(result["method"], "none")
+
+
+class ClassifyTests(unittest.TestCase):
+    def _info(self, kind="connection"):
+        return {"status": "error", "errorKind": kind,
+                "baseUrl": "http://192.0.2.10",
+                "errorMessage": "Não foi possível conectar à impressora."}
+
+    def test_unreachable_becomes_offline(self):
+        with mock.patch.object(printer_collector, "probe_reachability",
+                               return_value={"reachable": False, "method": "none"}):
+            info = printer_collector._classify_reachability(
+                self._info(), {"ip": "192.0.2.10"})
+        self.assertEqual(info["status"], "offline")
+        self.assertEqual(info["errorKind"], "offline")
+        self.assertIn("offline", info["errorMessage"].casefold())
+
+    def test_reachable_stays_error(self):
+        with mock.patch.object(printer_collector, "probe_reachability",
+                               return_value={"reachable": True, "method": "ping"}):
+            info = printer_collector._classify_reachability(
+                self._info("timeout"), {"ip": "192.0.2.10"})
+        self.assertEqual(info["status"], "error")
+        self.assertEqual(info["errorKind"], "timeout")
+
+    def test_http_failure_is_not_probed(self):
+        with mock.patch.object(printer_collector, "probe_reachability") as probe:
+            info = printer_collector._classify_reachability(
+                self._info("http"), {"ip": "192.0.2.10"})
+        probe.assert_not_called()
+        self.assertEqual(info["status"], "error")
+
+
+class DisplayStateTests(unittest.TestCase):
+    def test_offline_wins_over_error_message(self):
+        snapshot = {"status": "offline", "errorMessage": "sem resposta"}
+        self.assertEqual(display_status(snapshot), "offline")
+        enriched = enrich_snapshot({**snapshot, "toners": [
+            {"name": "Black", "level": 75}]})
+        self.assertEqual(enriched["displayStatus"], "offline")
+        self.assertEqual(enriched["tone"], "muted")
+        self.assertTrue(enriched["consumablesStale"])
+        self.assertEqual(enriched["toners"][0]["tone"], "muted")
+        self.assertEqual(enriched["operationalState"]["kind"], "offline")
+
+    def test_error_with_data_is_stale(self):
+        enriched = enrich_snapshot({
+            "status": "error", "errorMessage": "falha",
+            "consumablesStaleSince": "2026-12-22 10:00:00",
+            "toners": [{"name": "Black", "level": 0}]})
+        self.assertEqual(enriched["displayStatus"], "error")
+        self.assertTrue(enriched["consumablesStale"])
+        self.assertEqual(enriched["consumablesStaleSince"], "2026-12-22 10:00:00")
+        # Stale não gera toast de esgotado/alerta novo.
+        self.assertEqual(enriched["operationalState"]["emptySupplies"], [])
+        self.assertEqual(enriched["operationalState"]["lowSupplies"], [])
+
+    def test_online_is_not_stale(self):
+        enriched = enrich_snapshot({
+            "status": "online", "monitorStatus": "Pronta",
+            "toners": [{"name": "Black", "level": 75}]})
+        self.assertFalse(enriched["consumablesStale"])
+        self.assertIsNone(enriched["consumablesStaleSince"])
+
+    def test_operational_offline_is_not_critical(self):
+        state = operational_state({"status": "offline"},
+                                  [{"name": "Toner", "percentage": 0}])
+        self.assertEqual(state["kind"], "offline")
+        self.assertEqual(state["emptySupplies"], [])
+
+
+class StalePreservationTests(unittest.TestCase):
+    def _write(self, root, record):
+        write_latest_snapshots([record], root=root)
+        return read_latest_snapshots(root=root)[0]
+
+    def test_failure_keeps_last_known_consumables(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "data" / "history").mkdir(parents=True)
+            (root / "data" / "history" / "index.json").write_text(json.dumps(
+                {"printers": [{"serial": "SYN-1",
+                               "snapshotFile": "printers/SYN-1/latest.json"}]}))
+            ok = {"serial": "SYN-1", "status": "online",
+                  "lastUpdate": "2026-12-22 10:00:00",
+                  "toners": [{"name": "Black", "level": 75}],
+                  "maintenance": {"sections": [{
+                      "kind": "consumables", "title": "Vida útil",
+                      "items": [{"label": "Toner", "percentage": 75}]}],
+                      "errorHistory": []}}
+            self._write(root, ok)
+            failed = {"serial": "SYN-1", "status": "offline",
+                      "errorKind": "offline", "errorMessage": "offline",
+                      "lastUpdate": "2026-12-22 17:00:00", "toners": [],
+                      "maintenance": {"sections": [], "errorHistory": []}}
+            saved = self._write(root, failed)
+            self.assertEqual(saved["status"], "offline")
+            self.assertEqual(saved["toners"][0]["level"], 75)
+            self.assertTrue(saved["consumablesStale"])
+            self.assertEqual(saved["consumablesStaleSince"], "2026-12-22 10:00:00")
+            # Segunda falha seguida mantém o "desde" original.
+            saved = self._write(root, {**failed, "lastUpdate": "2026-12-22 18:00:00"})
+            self.assertEqual(saved["consumablesStaleSince"], "2026-12-22 10:00:00")
+            self.assertEqual(saved["toners"][0]["level"], 75)
+            # Volta online: stale limpa.
+            saved = self._write(root, {**ok, "lastUpdate": "2026-12-22 19:00:00"})
+            self.assertFalse(saved["consumablesStale"])
+            self.assertIsNone(saved["consumablesStaleSince"])
+
+    def test_failure_without_history_has_no_data(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / "data" / "history").mkdir(parents=True)
+            (root / "data" / "history" / "index.json").write_text(json.dumps(
+                {"printers": [{"serial": "SYN-2",
+                               "snapshotFile": "printers/SYN-2/latest.json"}]}))
+            saved = self._write(root, {
+                "serial": "SYN-2", "status": "error", "errorMessage": "falha",
+                "lastUpdate": "2026-12-22 17:00:00", "toners": [],
+                "maintenance": {"sections": [], "errorHistory": []}})
+            self.assertEqual(saved["toners"], [])
+            self.assertFalse(saved["consumablesStale"])
+
+
+class RenderingTests(unittest.TestCase):
+    def test_dashboard_and_theme_render_offline_stale(self):
+        dashboard = (ROOT / "web" / "printer_dashboard.html").read_text(encoding="utf-8")
+        self.assertIn("case 'offline': return 'Offline';", dashboard)
+        self.assertIn("consumables-stale", dashboard)
+        self.assertIn("Dados desatualizados desde", dashboard)
+        self.assertIn("offlinePrinters", dashboard)
+        theme = (ROOT / "web" / "app_theme.css").read_text(encoding="utf-8")
+        self.assertIn("--status-offline-bg", theme)
+        self.assertIn("--stale-meter", theme)
+        self.assertIn(".consumables-stale .consumable-fill", theme)
+        home = (ROOT / "web" / "home.html").read_text(encoding="utf-8")
+        self.assertIn("item.stale", home)
+        self.assertIn("Desatualizado", home)
+
+
+if __name__ == "__main__":
+    unittest.main()

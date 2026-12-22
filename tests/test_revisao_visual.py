@@ -48,6 +48,8 @@ class CoresImutaveisTests(unittest.TestCase):
                  "--status-warning-fg:#f39c12;"
                  "--status-danger-bg:#f8d7da;"
                  "--status-danger-fg:#e74c3c;"
+                 "--status-offline-bg:#e2e8f0;--status-offline-fg:#475569;"
+                 "--stale-meter:#94a3b8;"
                  "--kpi-blue-bg:#d8edfa;--kpi-blue-fg:#1688c5;"
                  "--kpi-purple-bg:#eee4f8;--kpi-purple-fg:#8055b8}")
         theme_css = (ROOT / "web/app_theme.css").read_text("utf-8")
@@ -56,7 +58,9 @@ class CoresImutaveisTests(unittest.TestCase):
         self.assertIn("--status-warning-bg:#fff3cd;", theme_css)
         self.assertIn("--status-warning-fg:#f39c12;", theme_css)
         self.assertIn("--status-danger-bg:#f8d7da;", theme_css)
-        self.assertIn("--status-danger-fg:#e74c3c}", theme_css)
+        self.assertIn("--status-danger-fg:#e74c3c;", theme_css)
+        self.assertIn("--status-offline-bg:#e2e8f0;", theme_css)
+        self.assertIn("--status-offline-fg:#475569;", theme_css)
         self.assertNotIn("--status-success-bg:color-mix", theme_css)
         self.assertNotIn("--status-warning-bg:color-mix", theme_css)
         self.assertNotIn("--status-danger-bg:color-mix", theme_css)

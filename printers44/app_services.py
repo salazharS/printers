@@ -392,10 +392,10 @@ def display_status(snapshot):
     """
     snapshot = snapshot if isinstance(snapshot, dict) else {}
     status = str(snapshot.get("status") or "").strip().casefold()
-    if snapshot.get("errorMessage") or status == "error":
-        return "error"
     if status == "offline":
         return "offline"
+    if snapshot.get("errorMessage") or status == "error":
+        return "error"
     state = snapshot.get("operationalState") or {}
     empty = state.get("emptySupplies")
     if empty is None:
@@ -416,7 +416,8 @@ def enrich_snapshot(snapshot, policy=None, normal_status_pattern=None):
     """Cópia do retrato com displayStatus/tone e tom por toner."""
     from .operational_state import level_tone, operational_state
     enriched = dict(snapshot) if isinstance(snapshot, dict) else {}
-    if not enriched.get("operationalState"):
+    raw_status = str(enriched.get("status") or "").strip().casefold()
+    if not enriched.get("operationalState") or raw_status in ("error", "offline"):
         supplies = [{"name": name, "percentage": level}
                     for name, level in _supply_levels(enriched)]
         enriched["operationalState"] = operational_state(
@@ -425,14 +426,26 @@ def enrich_snapshot(snapshot, policy=None, normal_status_pattern=None):
     status = display_status(enriched)
     enriched["displayStatus"] = status
     enriched["tone"] = _DISPLAY_TONES[status]
+    # Consumíveis exibidos em erro/offline são os últimos conhecidos:
+    # marcados stale no backend (inclusive retrato legado com dado
+    # presente), a tela só acinzenta e rotula.
+    has_supplies = bool(_supply_levels(enriched))
+    stale = status in ("error", "offline") and has_supplies
+    enriched["consumablesStale"] = stale
+    enriched["consumablesStaleSince"] = (
+        enriched.get("consumablesStaleSince")
+        or enriched.get("lastSuccessAt")) if stale else None
     toners = []
     for toner in enriched.get("toners") or []:
         if isinstance(toner, dict):
             toner = dict(toner)
-            try:
-                toner["tone"] = level_tone(toner.get("level"), policy)
-            except (TypeError, ValueError):
+            if stale:
                 toner["tone"] = "muted"
+            else:
+                try:
+                    toner["tone"] = level_tone(toner.get("level"), policy)
+                except (TypeError, ValueError):
+                    toner["tone"] = "muted"
         toners.append(toner)
     if toners:
         enriched["toners"] = toners

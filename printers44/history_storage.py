@@ -265,6 +265,59 @@ def read_latest_snapshots(root=None):
     return legacy if isinstance(legacy, list) else []
 
 
+def _has_consumable_data(record):
+    if not isinstance(record, dict):
+        return False
+    if record.get("toners"):
+        return True
+    sections = ((record.get("maintenance") or {}).get("sections")) or []
+    return any(section.get("kind") == "consumables" and section.get("items")
+               for section in sections if isinstance(section, dict))
+
+
+def _preserve_stale_consumables(record, previous):
+    """Falha (erro/offline) não apaga o último dado conhecido.
+
+    O retrato novo mantém status/erro da coleta atual, mas carrega os
+    consumíveis do retrato anterior marcados como desatualizados
+    (``consumablesStale``/``consumablesStaleSince``). Histórico não é
+    afetado: ``record_collection`` só aceita amostras online/alerta.
+    """
+    record = dict(record)
+    status = str(record.get("status") or "").strip().casefold()
+    if status in ("online", "alerta") and not record.get("errorMessage"):
+        record.setdefault("lastSuccessAt", record.get("lastUpdate"))
+        record["consumablesStale"] = False
+        record["consumablesStaleSince"] = None
+        return record
+    if status not in ("error", "offline"):
+        return record
+    if _has_consumable_data(record):
+        # Coleta parcial com dado fresco: não é stale.
+        record["consumablesStale"] = False
+        record["consumablesStaleSince"] = None
+        if isinstance(previous, dict) and previous.get("lastSuccessAt"):
+            record.setdefault("lastSuccessAt", previous["lastSuccessAt"])
+        return record
+    if not _has_consumable_data(previous):
+        record["consumablesStale"] = False
+        record["consumablesStaleSince"] = None
+        return record
+    record["toners"] = previous.get("toners") or []
+    record["maintenance"] = previous.get("maintenance") or {
+        "sections": [], "errorHistory": []}
+    since = (previous.get("consumablesStaleSince")
+             or previous.get("lastSuccessAt")
+             or previous.get("lastUpdate"))
+    record["consumablesStale"] = True
+    record["consumablesStaleSince"] = since
+    if previous.get("lastSuccessAt"):
+        record["lastSuccessAt"] = previous["lastSuccessAt"]
+    elif since:
+        record["lastSuccessAt"] = since
+    return record
+
+
 def write_latest_snapshots(records, root=None):
     """Atomically write one latest snapshot in each printer's own folder."""
     root = project_path(root)
@@ -281,7 +334,10 @@ def write_latest_snapshots(records, root=None):
             metadata = _read_json(metadata_path, {})
             if metadata.get("serial") and str(metadata["serial"]) != str(serial):
                 raise ValueError(f"Colisão no diretório de retrato da impressora {serial}.")
-            _write_json(os.path.join(directory, "latest.json"), record)
+            latest_path = os.path.join(directory, "latest.json")
+            previous = _read_json(latest_path, None)
+            _write_json(latest_path,
+                        _preserve_stale_consumables(record, previous))
 
         # Preserve the old combined snapshot as an archive after all per-printer
         # files have been written successfully.

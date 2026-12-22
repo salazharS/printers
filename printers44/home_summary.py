@@ -296,7 +296,7 @@ def _printer_dashboard_state(printer, snapshot, policy=None, root=None):
                               _normal_pattern_for(printer, snapshot, root))
     if state["kind"] == "operating":
         return None, ""
-    if state["kind"] in {"alert", "critical"}:
+    if state["kind"] in {"alert", "critical", "offline"}:
         return state["kind"], state["detail"]
     return None, ""
 
@@ -306,8 +306,13 @@ def _lowest_consumables(root: Path, printers, policy=None):
     for printer in printers:
         folder=root/"data"/"history"/"printers"/str(printer.get("serial", "")); snapshot=_read_json(folder/"latest.json", {}); analysis=_read_json(folder/"consumables_analysis.json", {})
         snapshot_time=_parse_datetime(snapshot.get("lastUpdate")); analysis_time=_parse_datetime(analysis.get("calculatedAt"))
-        if not analysis_time or not snapshot_time or analysis_time<snapshot_time: continue
-        fresh_count+=1; valid=[]
+        snap_status=str(snapshot.get("status") or "").strip().casefold()
+        # Erro/offline com análise anterior: anel stale (acinzentado na
+        # tela), sem contar compra/crítico a partir de dado velho.
+        stale=snap_status in ("error", "offline") and bool(analysis_time)
+        if not analysis_time or not snapshot_time or (analysis_time<snapshot_time and not stale): continue
+        if not stale: fresh_count+=1
+        valid=[]
         # Um nível por consumível: análise legada pode trazer o mesmo
         # toner nas chaves das duas fontes (home "black" × manutenção
         # "toner"); vale a leitura mais recente (levelAt), sem duplicar
@@ -318,12 +323,15 @@ def _lowest_consumables(root: Path, printers, policy=None):
             if level is None: level=_number(item.get("level"))
             name=item.get("name") or item.get("key") or "Consumível"
             entry={"printer":analysis.get("printer") or printer.get("name") or "Impressora","shortName":printer.get("shortName") or "","serial":printer.get("serial"),"consumable":name,"key":item.get("key"),"type":item.get("type"),"color":item.get("color"),"level":level,"levelAt":item.get("levelAt"),"tone":level_tone(level, policy) if level is not None and 0<=level<=100 else None,"status":status,"replacementDate":item.get("estimatedReplacementDate"),"_toner":is_toner(item)}
+            entry["stale"]=stale; entry["staleSince"]=(snapshot.get("consumablesStaleSince") or snapshot.get("lastSuccessAt") or entry["levelAt"]) if stale else None
+            if stale: entry["tone"]="muted"
             identity=consumable_identity(item)
             current=deduped.get(identity)
             if current is None or str(entry["levelAt"] or "")>=str(current["levelAt"] or ""):
                 deduped[identity]=entry
         for entry in deduped.values():
-            consumable_count+=1; status=entry["status"]; level=entry["level"]
+            if not stale: consumable_count+=1
+            status=entry["status"] if not stale else None; level=entry["level"]
             if status=="purchase_recommended": purchase_count+=1
             elif status=="critical_no_stock":
                 critical_count+=1; critical_items.append({"printer":entry["printer"],"consumable":entry["consumable"],"level":level,"detail":"Sem unidade compatível disponível"})
@@ -473,7 +481,7 @@ def build_summary(root=None, today=None):
         kind, detail = _printer_dashboard_state(printer, snapshot, policy, root)
         if not kind:
             continue
-        entry = {"printer": (snapshot or {}).get("name") or printer.get("name") or "Impressora", "detail": detail}
+        entry = {"printer": (snapshot or {}).get("name") or printer.get("name") or "Impressora", "detail": detail, "kind": kind}
         if kind == "critical":
             critical_items.append({"type": "printer", **entry})
         else:

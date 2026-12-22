@@ -65,6 +65,15 @@
                 </div>
                 <div class="stat-value" id="errorPrinters">—</div>
             </button>
+            <button class="stat-card" type="button" data-status-filter="offline" aria-haspopup="dialog" aria-controls="statusModal">
+                <div class="stat-header">
+                    <div class="stat-title">Offline</div>
+                    <div class="stat-icon offline">
+                        <i class="fas fa-plug" aria-hidden="true"></i>
+                    </div>
+                </div>
+                <div class="stat-value" id="offlinePrinters">—</div>
+            </button>
         </div>
 
         <!-- Filters Section -->
@@ -80,7 +89,7 @@
                         <option value="">Todos os Status</option>
                         <option value="online">Conectada</option>
                         <option value="alerta">Alerta</option>
-                        <option value="offline">Desconectada</option>
+                        <option value="offline">Offline</option>
                         <option value="error">Com Problemas</option>
                     </select>
                 </div>
@@ -220,7 +229,7 @@
                 filteredData = [];
                 printersDataAvailable = false;
                 printerDataStateMessage = 'Ainda não há retratos de coleta para exibir. Os indicadores ficarão indisponíveis até a primeira coleta válida.';
-                ['totalPrinters','onlinePrinters','alertPrinters','errorPrinters'].forEach(id => document.getElementById(id).textContent = '—');
+                ['totalPrinters','onlinePrinters','alertPrinters','errorPrinters','offlinePrinters'].forEach(id => document.getElementById(id).textContent = '—');
                 const state = document.getElementById('loadingState');
                 state.replaceChildren(document.createTextNode(printerDataStateMessage));
                 state.style.display = 'block';
@@ -248,7 +257,7 @@
             filteredData = [];
             printersDataAvailable = false;
             printerDataStateMessage = 'Não foi possível carregar os retratos das impressoras. Os indicadores estão indisponíveis; tente novamente mais tarde.';
-            ['totalPrinters','onlinePrinters','alertPrinters','errorPrinters'].forEach(id => document.getElementById(id).textContent = '—');
+            ['totalPrinters','onlinePrinters','alertPrinters','errorPrinters','offlinePrinters'].forEach(id => document.getElementById(id).textContent = '—');
             const state = document.getElementById('loadingState');
             state.replaceChildren(document.createTextNode(printerDataStateMessage));
             state.setAttribute('role', 'alert');
@@ -487,7 +496,8 @@
             const iconMap = {
                 'error': 'fa-times-circle',
                 'alerta': 'fa-triangle-exclamation',
-                'success': 'fa-check-circle'
+                'success': 'fa-check-circle',
+                'offline': 'fa-plug'
             };
             
             toast.innerHTML = `
@@ -534,9 +544,12 @@
                         `${printer.name} - ${consumable.name} está em ${consumable.percentage}%`);
                 });
                 
-                if (printer.status === 'error') {
-                    createToast('error', 'Impressora desconectada', 
-                        `${printer.name} está com problemas de conexão`);
+                if (getStatusColor(printer) === 'offline') {
+                    createToast('offline', 'Impressora offline',
+                        `${printer.name} não responde na rede`);
+                } else if (printer.status === 'error') {
+                    createToast('error', 'Impressora com erro',
+                        `${printer.name} responde, mas a coleta falhou`);
                 }
             });
         }
@@ -565,6 +578,10 @@
                 case 'error':
                     filteredPrinters = printersData.filter(p => getStatusColor(p) === 'error');
                     title = 'Impressoras com Problemas';
+                    break;
+                case 'offline':
+                    filteredPrinters = printersData.filter(p => getStatusColor(p) === 'offline');
+                    title = 'Impressoras offline';
                     break;
                 case 'alert':
                     filteredPrinters = printersData.filter(p => getStatusColor(p) === 'alerta');
@@ -596,7 +613,7 @@
                                         <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
                                             ${getConsumables(printer).map(consumable => `
                                                 <span style="background: var(--theme-surface,#ffffff); color: var(--theme-text,#24364b); padding: 0.25rem 0.5rem; border-radius: 4px; font-size: 0.8rem; border: 1px solid var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,#dfe7ef)))))));">
-                                                    <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: ${consumable.color}; margin-right: 0.25rem;"></span>
+                                                    <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: ${isStale(printer) ? 'var(--stale-meter,#94a3b8)' : consumable.color}; margin-right: 0.25rem;"></span>
                                                     ${escapeHtml(consumable.name)}: ${escapeHtml(consumable.percentage)}
                                                 </span>
                                             `).join('')}
@@ -618,6 +635,7 @@
                 case 'error': return 'var(--theme-danger,#c43d3d)';
                 case 'alerta': return 'var(--theme-warning,#f39c12)';
                 case 'online': return 'var(--theme-success,#16845b)';
+                case 'offline': return 'var(--status-offline-fg,#475569)';
                 default: return 'var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,#1767a8)))))))';
             }
         }
@@ -627,7 +645,7 @@
                 case 'online': return 'Conectada';
                 case 'alerta': return 'Alerta';
                 case 'error': return 'Erro';
-                case 'offline': return 'Desconectada';
+                case 'offline': return 'Offline';
                 default: return status;
             }
         }
@@ -639,7 +657,7 @@
 
         function updateStats() {
             if (!printersDataAvailable) {
-                ['totalPrinters', 'onlinePrinters', 'errorPrinters', 'alertPrinters'].forEach(id => document.getElementById(id).textContent = '—');
+                ['totalPrinters', 'onlinePrinters', 'errorPrinters', 'alertPrinters', 'offlinePrinters'].forEach(id => document.getElementById(id).textContent = '—');
                 return;
             }
             const total = printersData.length;
@@ -651,6 +669,7 @@
             document.getElementById('onlinePrinters').textContent = online;
             document.getElementById('errorPrinters').textContent = error;
             document.getElementById('alertPrinters').textContent = alertPrinters.length;
+            document.getElementById('offlinePrinters').textContent = printersData.filter(p => getStatusColor(p) === 'offline').length;
         }
 
         const escapeHtml = window.PrintersEscape.html;
@@ -689,10 +708,25 @@
             return consumables;
         }
 
+        function isStale(printer) {
+            return Boolean(printer.consumablesStale) ||
+                (['error', 'offline'].includes(getStatusColor(printer)) && getConsumables(printer).length > 0);
+        }
+
+        function staleNoteText(printer) {
+            const since = printer.consumablesStaleSince || printer.lastSuccessAt;
+            if (!since) return 'Dados desatualizados (última coleta válida desconhecida)';
+            const parsed = new Date(String(since).replace(' ', 'T'));
+            const label = Number.isNaN(parsed.getTime()) ? String(since)
+                : parsed.toLocaleString('pt-BR', {day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'});
+            return `Dados desatualizados desde ${label}`;
+        }
+
         function compactConsumablesHtml(printer) {
             const consumables = getConsumables(printer);
             if (!consumables.length) return '<span class="empty-data">Sem dados de consumíveis</span>';
-            return `<div class="consumable-list">${consumables.map(item => `
+            const stale = isStale(printer);
+            return `${stale ? `<div class="stale-note">${escapeHtml(staleNoteText(printer))}</div>` : ''}<div class="consumable-list${stale ? ' consumables-stale' : ''}">${consumables.map(item => `
                 <div class="consumable-meter" title="${escapeHtml(item.name)}${item.amount ? ` · ${escapeHtml(translateMaintenanceText(item.amount))}` : ''}">
                     <div class="consumable-meter-head"><span class="consumable-meter-name"><i class="consumable-dot" style="background:${item.color}"></i><span>${escapeHtml(item.name)}</span></span><strong>${item.percentage}%</strong></div>
                     <div class="consumable-track"><div class="consumable-fill" style="width:${item.percentage}%;background:${item.color}"></div></div>
@@ -798,7 +832,7 @@
 
         function buildPrinterExpansion(printer) {
             const root = document.createElement('div');
-            root.className = 'printer-expansion';
+            root.className = 'printer-expansion' + (isStale(printer) ? ' consumables-stale' : '');
             const title = document.createElement('div');
             title.className = 'expansion-heading';
             const heading = document.createElement('h3');
@@ -818,11 +852,18 @@
             }
 
             const consumables = getConsumables(printer);
+            const stale = isStale(printer);
             const consumableSection = document.createElement('section');
-            consumableSection.className = 'expansion-section';
+            consumableSection.className = 'expansion-section' + (stale ? ' consumables-stale' : '');
             const consumableHeading = document.createElement('h4');
             consumableHeading.textContent = 'Consumíveis e vida útil';
             consumableSection.appendChild(consumableHeading);
+            if (stale && consumables.length) {
+                const note = document.createElement('p');
+                note.className = 'stale-note';
+                note.textContent = staleNoteText(printer);
+                consumableSection.appendChild(note);
+            }
             if (consumables.length) {
                 const grid = document.createElement('div');
                 grid.className = 'expansion-consumables';

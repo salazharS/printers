@@ -210,8 +210,12 @@ class ResumoHomeTests(unittest.TestCase):
         self.assertEqual(2, summary["printerCount"])
         self.assertEqual(1, summary["connectedPrinterCount"])
         self.assertEqual(12000, summary["lifetimePages"])
-        self.assertEqual(["Offline"], [item["printer"] for item in summary["criticalItems"]
-                                       if item["type"] == "printer"])
+        # Offline não é crítico: vai para alertPrinters com kind próprio.
+        self.assertEqual([], [item for item in summary["criticalItems"]
+                              if item["type"] == "printer"])
+        self.assertEqual([("Offline", "offline")],
+                         [(item["printer"], item["kind"])
+                          for item in summary["alertPrinters"]])
 
 
 class ExtracaoPerfilTests(unittest.TestCase):

@@ -188,6 +188,7 @@ A tela de perfis exporta e importa CSV pensado para agents preencherem, não par
 ## Tema, status e permissões (resumo)
 
 - Referência de design/UX: Snipe-IT, ícones Font Awesome solid, sidebar escura; sem emoji nem ícone outline desenhado.
+- Status: `offline` (sem resposta TCP/ping na rede; badge cinza-azulado `#e2e8f0/#475569` no claro, sólido `#475569` no escuro) é distinto de `error` (responde, mas a coleta falhou). Em erro/offline, os últimos consumíveis conhecidos aparecem como dados desatualizados acinzentados, com a data da última coleta válida.
 - Cores de status imutáveis: sucesso `#16845b`, atenção `#f39c12`, erro `#c43d3d`. No escuro, sólido nessas cores; no claro, pares originais exatos `#d5f4e6/#27ae60`, `#fff3cd/#f39c12`, `#f8d7da/#e74c3c`. Ícones de KPI e status não mudam com o accent; sem clareamento automático da cor escolhida; contraste baixo nunca bloqueia salvar tema, só avisa.
 - Identidade visual com escopo pessoal × global; modo claro/escuro/sistema só com ícones sol/lua/PC ao lado da Paleta; prévia acompanha o modo efetivo.
 - Papéis: Visualização (somente leitura — sem botão Registrar troca, Configurações só com Identidade visual, escrita rejeitada com 403 no servidor), Técnico e Administrador.

@@ -11,7 +11,7 @@ import contextvars
 import getpass
 import threading
 from urllib.parse import urljoin
-from .ping_checker import monitor_status_is_alert
+from .ping_checker import monitor_status_is_alert, probe_reachability
 from .printer_profiles import select_all as profile_select_all, select_one as profile_select_one
 from .consumable_history import record_collection
 from .printer_connection import printer_base_url, resolve_auth_scheme, resolve_tls_verify
@@ -338,6 +338,22 @@ def _error_kind(exc):
     return "collection"
 
 
+def _classify_reachability(printer_info, printer):
+    """OFFLINE x ERRO: sem resposta na rede é offline; respondeu
+    (TCP/ping) mas a coleta falhou continua erro. Só sonda em falha de
+    conexão/timeout — HTTP/TLS/perfil/login já provam resposta."""
+    if printer_info.get("errorKind") not in ("connection", "timeout"):
+        return printer_info
+    probe = probe_reachability(printer_info.get("baseUrl"), printer.get("ip"))
+    printer_info["reachability"] = probe
+    if not probe.get("reachable"):
+        printer_info["status"] = "offline"
+        printer_info["errorKind"] = "offline"
+        printer_info["errorMessage"] = (
+            "Impressora offline: sem resposta na rede na última coleta.")
+    return printer_info
+
+
 def _collect_one(printer, index, config, profiles, profile_errors, policy,
                  settings, collect_maintenance, deadline):
     """Coleta uma impressora; falha dela nunca derruba a frota."""
@@ -561,6 +577,9 @@ def _collect_one(printer, index, config, profiles, profile_errors, policy,
         printer_info["toners"] = toners
         printer_info["errorMessage"] = None
         printer_info["errorKind"] = None
+        printer_info["lastSuccessAt"] = printer_info["lastUpdate"]
+        printer_info["consumablesStale"] = False
+        printer_info["consumablesStaleSince"] = None
     except requests.exceptions.RequestException as exc:
         _log_collection_error(printer, "conexão", exc)
         printer_info["errorKind"] = _error_kind(exc)
@@ -568,6 +587,7 @@ def _collect_one(printer, index, config, profiles, profile_errors, policy,
             "A impressora respondeu, mas o perfil não extraiu dados utilizáveis."
             if printer_info["errorKind"] == "profile"
             else "Não foi possível conectar à impressora.")
+        _classify_reachability(printer_info, printer)
     except Exception as exc:
         if printer_info["status"] in ("online", "alerta"):
             _log_collection_error(printer, "manutenção", exc)
@@ -636,7 +656,7 @@ def collect_printer_data(printers_list, config, progress_bar=None,
         _log_collection_error(printer, "deadline" if kind == "timeout" else "coleta",
                               "Orçamento por impressora esgotado." if kind == "timeout"
                               else str(result[2]) if len(result) > 2 else kind)
-        collected.append({
+        fallback = {
             **printer, "id": printer.get("id", index + 1), "status": "error",
             "errorKind": "timeout" if kind == "timeout" else "collection",
             "toners": [], "monitorStatus": None, "monitorAlert": False,
@@ -644,7 +664,12 @@ def collect_printer_data(printers_list, config, progress_bar=None,
             "maintenanceError": None,
             "lastUpdate": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             "errorMessage": "Não foi possível conectar à impressora.",
-        })
+        }
+        try:
+            fallback["baseUrl"] = printer_base_url(printer)
+        except ValueError:
+            fallback["baseUrl"] = str(printer.get("baseUrl") or "")
+        collected.append(_classify_reachability(fallback, printer))
     return collected
 
 def main(sink=None):

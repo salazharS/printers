@@ -1,10 +1,14 @@
 """Verificação isolada de conectividade de impressoras por ping."""
 
+import ipaddress
 import platform
 import re
+import socket
 import subprocess
 import sys
+import time
 from datetime import datetime
+from urllib.parse import urlparse
 
 
 def monitor_status_is_alert(status, normal_status_pattern=None):
@@ -30,6 +34,63 @@ def check_printer(ip, timeout_ms=1500):
         return {"reachable": result.returncode == 0, "checkedAt": checked_at, "latencyMs": latency}
     except (OSError, subprocess.TimeoutExpired) as exc:
         return {"reachable": False, "checkedAt": checked_at, "latencyMs": None, "error": str(exc)}
+
+
+_HOSTNAME_RE = re.compile(
+    r"^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?"
+    r"(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$")
+
+
+def _valid_host(host):
+    """IP ou hostname simples; nada que vire flag/argumento do ping."""
+    host = str(host or "").strip()
+    if not host or host.startswith("-"):
+        return None
+    try:
+        return str(ipaddress.ip_address(host))
+    except ValueError:
+        return host if _HOSTNAME_RE.match(host) else None
+
+
+def probe_reachability(base_url=None, ip=None, timeout_ms=1500):
+    """Sonda leve: TCP na porta web e, se preciso, ping ICMP.
+
+    ``reachable`` True = o equipamento responde na rede (TCP aceito ou
+    recusado — RST também é resposta — ou ping OK): falha de coleta
+    nesse caso é ERRO. Sem nenhuma resposta é OFFLINE. Timeout curto e
+    host validado; nunca usa shell.
+    """
+    host = None
+    port = 80
+    if base_url:
+        parsed = urlparse(str(base_url))
+        host = _valid_host(parsed.hostname)
+        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    if host is None:
+        host = _valid_host(ip)
+    checked_at = datetime.now().astimezone().isoformat(timespec="seconds")
+    if host is None:
+        return {"reachable": False, "method": "none",
+                "checkedAt": checked_at, "latencyMs": None}
+    started = time.monotonic()
+    try:
+        with socket.create_connection((host, port), timeout=timeout_ms / 1000):
+            return {"reachable": True, "method": "tcp",
+                    "checkedAt": checked_at,
+                    "latencyMs": round((time.monotonic() - started) * 1000, 1)}
+    except ConnectionRefusedError:
+        # RST: host vivo, serviço web fora do ar -> responde, é ERRO.
+        return {"reachable": True, "method": "tcp-refused",
+                "checkedAt": checked_at,
+                "latencyMs": round((time.monotonic() - started) * 1000, 1)}
+    except OSError:
+        pass
+    ping = check_printer(host, timeout_ms=timeout_ms)
+    if ping.get("reachable"):
+        return {"reachable": True, "method": "ping",
+                "checkedAt": checked_at, "latencyMs": ping.get("latencyMs")}
+    return {"reachable": False, "method": "none",
+            "checkedAt": checked_at, "latencyMs": None}
 
 
 def apply_ping_status(printer, ping_result):

@@ -137,10 +137,11 @@ class HomeSummaryDailyProductionTests(unittest.TestCase):
 
 
 class PrinterDashboardStateTests(unittest.TestCase):
-    def test_errors_and_unavailable_printers_are_critical(self):
-        for status in ("error", "offline"):
-            with self.subTest(status=status):
-                self.assertEqual(_printer_dashboard_state({"name": "Impressora"}, {"status": status})[0], "critical")
+    def test_error_is_critical_and_offline_is_its_own_state(self):
+        self.assertEqual(_printer_dashboard_state({"name": "Impressora"}, {"status": "error"})[0], "critical")
+        kind, detail = _printer_dashboard_state({"name": "Impressora"}, {"status": "offline"})
+        self.assertEqual(kind, "offline")
+        self.assertIn("Offline", detail)
 
     def test_empty_supply_is_critical(self):
         snapshot = {"status": "alerta", "toners": [{"name": "Black", "level": 0}]}
