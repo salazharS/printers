@@ -298,6 +298,8 @@ def last_known_consumables(serial, root=None):
             data = _read_json(os.path.join(readings_dir, filename), {})
         except RuntimeError:
             continue  # quarentena: arquivo corrompido não derruba a tela
+        if not isinstance(data, dict):
+            continue
         observations = [item for item in data.get("observations", [])
                         if isinstance(item, dict)
                         and item.get("level") is not None]
@@ -305,7 +307,9 @@ def last_known_consumables(serial, root=None):
             continue
         latest = max(observations,
                      key=lambda item: str(item.get("collectedAt") or ""))
-        consumable = data.get("consumable") or {}
+        consumable = data.get("consumable")
+        if not isinstance(consumable, dict):
+            consumable = {}
         try:
             level = float(latest["level"])
         except (TypeError, ValueError):
@@ -319,15 +323,33 @@ def last_known_consumables(serial, root=None):
             "level": max(0.0, min(100.0, level)),
             "collectedAt": latest.get("collectedAt"),
         })
+    recovered = _dedupe_recovered(recovered)
     recovered.sort(key=lambda item: item["name"].casefold())
     return recovered
+
+
+def _dedupe_recovered(recovered):
+    """Um nível por identidade: alias legado black x toner é o mesmo
+    suprimento; vale a observação mais recente (collectedAt), como
+    a home faz com levelAt — nunca o nível antigo por ordem de nome."""
+    from .consumable_catalog import consumable_identity
+    deduped = {}
+    for item in recovered or []:
+        if not isinstance(item, dict):
+            continue
+        identity = consumable_identity(item)
+        current = deduped.get(identity)
+        if (current is None or str(item.get("collectedAt") or "")
+                >= str(current.get("collectedAt") or "")):
+            deduped[identity] = item
+    return list(deduped.values())
 
 
 def _recovered_maintenance(recovered):
     """Consumíveis recuperados do histórico como seção de manutenção,
     o mesmo formato que a coleta grava e a tela já renderiza."""
     items = []
-    for item in recovered:
+    for item in _dedupe_recovered(recovered):
         name = item["name"]
         if item.get("type") == "toner" or item.get("key") in (
                 "black", "cyan", "magenta", "yellow"):
@@ -351,14 +373,35 @@ def _preserve_stale_consumables(record, previous, recovered=None):
     """
     record = dict(record)
     status = str(record.get("status") or "").strip().casefold()
-    if status in ("online", "alerta") and not record.get("errorMessage"):
+    from .operational_state import snapshot_is_offline
+    # Legado online/alerta + errorKind connection/timeout é falha
+    # (offline derivado), nao sucesso: preserva e marca stale.
+    failed = (status in ("error", "offline")
+              or snapshot_is_offline(record)
+              or bool(record.get("errorMessage")))
+    if status in ("online", "alerta") and not failed:
         record.setdefault("lastSuccessAt", record.get("lastUpdate"))
         record["consumablesStale"] = False
         record["consumablesStaleSince"] = None
         return record
-    if status not in ("error", "offline"):
+    if not failed:
         return record
     if _has_consumable_data(record):
+        if record.get("consumablesStale"):
+            # Dado carregado do retrato anterior (amostra rapida):
+            # continua stale, com o "desde" original.
+            record["consumablesStaleSince"] = (
+                record.get("consumablesStaleSince")
+                or (previous.get("consumablesStaleSince")
+                    if isinstance(previous, dict) else None)
+                or record.get("lastSuccessAt")
+                or (previous.get("lastSuccessAt")
+                    if isinstance(previous, dict) else None)
+                or (previous.get("lastUpdate")
+                    if isinstance(previous, dict) else None))
+            if isinstance(previous, dict) and previous.get("lastSuccessAt"):
+                record.setdefault("lastSuccessAt", previous["lastSuccessAt"])
+            return record
         # Coleta parcial com dado fresco: não é stale.
         record["consumablesStale"] = False
         record["consumablesStaleSince"] = None
@@ -409,14 +452,29 @@ def write_latest_snapshots(records, root=None):
             folder = _safe_component(serial)
             directory = os.path.join(storage, "printers", folder)
             metadata_path = os.path.join(directory, "printer.json")
-            metadata = _read_json(metadata_path, {})
+            try:
+                metadata = _read_json(metadata_path, {})
+            except RuntimeError:
+                metadata = {}  # quarentena: nao derruba a coleta
+            if not isinstance(metadata, dict):
+                metadata = {}
             if metadata.get("serial") and str(metadata["serial"]) != str(serial):
                 raise ValueError(f"Colisão no diretório de retrato da impressora {serial}.")
             latest_path = os.path.join(directory, "latest.json")
-            previous = _read_json(latest_path, None)
+            try:
+                previous = _read_json(latest_path, None)
+            except RuntimeError:
+                # latest corrompido: a escrita cura sobrescrevendo,
+                # sem derrubar a coleta da frota.
+                previous = None
+            if not isinstance(previous, dict):
+                previous = None
             recovered = None
-            if (str(record.get("status") or "").casefold()
+            from .operational_state import snapshot_is_offline
+            if ((str(record.get("status") or "").casefold()
                     in ("error", "offline")
+                    or snapshot_is_offline(record)
+                    or record.get("errorMessage"))
                     and not _has_consumable_data(record)
                     and not _has_consumable_data(previous)):
                 recovered = last_known_consumables(serial, root=root)
@@ -945,6 +1003,7 @@ def _normalize_replacement_cycle_metadata(storage):
 def record_collection(samples, root=None, run_id=None, collected_at=None, bootstrap=False, min_observation_interval_seconds=None):
     """Append readings to per-supply JSON files and swaps to each printer's event file."""
     from .consumables_collector import extract_consumables
+    from .operational_state import snapshot_is_offline
     from .printer_info_collector import extract_printer_info
 
     root = project_path(root)
@@ -959,7 +1018,9 @@ def record_collection(samples, root=None, run_id=None, collected_at=None, bootst
     with _storage_lock(storage):
         inventory_migrated = False
         for sample in samples:
-            if sample.get("status") not in ("online", "alerta") or sample.get("errorMessage"):
+            if (sample.get("status") not in ("online", "alerta")
+                    or sample.get("errorMessage")
+                    or snapshot_is_offline(sample)):
                 continue
             info = extract_printer_info(sample)
             serial = str(info.get("serial") or f"id:{sample.get('id')}")

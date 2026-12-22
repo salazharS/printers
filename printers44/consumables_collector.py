@@ -75,12 +75,28 @@ def _merge_fast_sample(previous, current):
     merged.update({key: value for key, value in current.items() if key not in ("maintenance", "maintenanceError", "ping", "pingStatus")})
     merged["webStatus"] = current.get("status", "error")
 
-    if merged["webStatus"] == "error":
+    # Offline preserva igual a erro: sem isto a amostra rápida
+    # apagava os consumíveis e gravava stale=False divergente.
+    if str(merged["webStatus"] or "").strip().casefold() in ("error", "offline"):
         merged["toners"] = previous.get("toners", []) if previous else []
         merged["deviceMonitorStatus"] = previous.get("deviceMonitorStatus", previous.get("monitorStatus")) if previous else None
+        has_previous = bool(previous and (previous.get("toners") or any(
+            section.get("kind") == "consumables" and section.get("items")
+            for section in ((previous.get("maintenance") or {})
+                            .get("sections") or [])
+            if isinstance(section, dict))))
+        merged["consumablesStale"] = has_previous
+        merged["consumablesStaleSince"] = (
+            (previous.get("consumablesStaleSince")
+             or previous.get("lastSuccessAt")
+             or previous.get("lastUpdate")) if has_previous else None)
+        if has_previous and previous.get("lastSuccessAt"):
+            merged["lastSuccessAt"] = previous["lastSuccessAt"]
     else:
         merged["toners"] = current.get("toners", [])
         merged["deviceMonitorStatus"] = current.get("monitorStatus")
+        merged["consumablesStale"] = False
+        merged["consumablesStaleSince"] = None
 
     current_maintenance = current.get("maintenance") or {}
     if current_maintenance.get("sections") or current_maintenance.get("errorHistory"):

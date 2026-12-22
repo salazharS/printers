@@ -10,7 +10,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from .consumable_catalog import consumable_identity, is_toner
-from .operational_state import level_tone, operational_state
+from .operational_state import level_tone, operational_state, snapshot_is_offline
 from .policy import load_policy, policy_payload
 
 
@@ -286,7 +286,12 @@ def _printer_dashboard_state(printer, snapshot, policy=None, root=None):
         return None, ""
     stored = snapshot.get("operationalState")
     status = str(snapshot.get("status") or "").strip().casefold()
-    if isinstance(stored, dict) and stored.get("kind") and status not in {"error", "offline"}:
+    # Legado online/alerta + errorKind connection/timeout: offline
+    # derivado manda; estado gravado critico/alerta nao vale.
+    if (isinstance(stored, dict) and stored.get("kind")
+            and status not in {"error", "offline"}
+            and not snapshot_is_offline(snapshot)
+            and not snapshot.get("errorMessage")):
         kind = stored["kind"]
         if kind == "operating":
             return None, ""
@@ -307,9 +312,12 @@ def _lowest_consumables(root: Path, printers, policy=None):
         folder=root/"data"/"history"/"printers"/str(printer.get("serial", "")); snapshot=_read_json(folder/"latest.json", {}); analysis=_read_json(folder/"consumables_analysis.json", {})
         snapshot_time=_parse_datetime(snapshot.get("lastUpdate")); analysis_time=_parse_datetime(analysis.get("calculatedAt"))
         snap_status=str(snapshot.get("status") or "").strip().casefold()
-        # Erro/offline com análise anterior: anel stale (acinzentado na
-        # tela), sem contar compra/crítico a partir de dado velho.
-        stale=snap_status in ("error", "offline") and bool(analysis_time)
+        # Erro/offline (inclusive legado online/alerta com errorKind
+        # de nao-conexao) com análise anterior: anel stale
+        # (acinzentado na tela), sem contar compra/crítico de dado velho.
+        stale=(snap_status in ("error", "offline")
+               or snapshot_is_offline(snapshot)
+               or bool(snapshot.get("errorMessage"))) and bool(analysis_time)
         if not analysis_time or not snapshot_time or (analysis_time<snapshot_time and not stale): continue
         if not stale: fresh_count+=1
         valid=[]
@@ -355,9 +363,11 @@ def _fleet_status(printers, collection_states, policy=None, root=None):
             counts[kind] += 1
             continue
         answered = (
-            isinstance(snapshot, dict)
+            kind != "offline"
+            and isinstance(snapshot, dict)
             and snapshot.get("status") in {"online", "alerta"}
             and not snapshot.get("errorMessage")
+            and not snapshot_is_offline(snapshot)
         )
         if not answered:
             counts["noResponse"] += 1
@@ -472,7 +482,9 @@ def build_summary(root=None, today=None):
         for printer in printers
     ]
     connected_count = sum(
-        bool(snapshot and snapshot.get("status") in {"online", "alerta"} and not snapshot.get("errorMessage"))
+        bool(snapshot and snapshot.get("status") in {"online", "alerta"}
+             and not snapshot.get("errorMessage")
+             and not snapshot_is_offline(snapshot))
         for snapshot in collection_states
     )
     critical_items = []
@@ -485,6 +497,7 @@ def build_summary(root=None, today=None):
         if kind == "critical":
             critical_items.append({"type": "printer", **entry})
         else:
+            # alert e offline (kind proprio, icone plug na home)
             alert_printers.append(entry)
     critical_items.extend({"type": "stock", **item} for item in critical_stock_items)
     return {

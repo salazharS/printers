@@ -487,9 +487,15 @@
 
         
 
+        // Teto de toasts simultaneos: no maximo 3 visiveis; ao
+        // exceder, o mais antigo sai na hora (o novo sempre entra).
+        const MAX_TOASTS = 3;
         // Função para criar toast
         function createToast(type, title, message, duration = 10000) {
             const toastContainer = document.getElementById('toastContainer');
+            while (toastContainer.children.length >= MAX_TOASTS) {
+                toastContainer.removeChild(toastContainer.firstElementChild);
+            }
             const toast = document.createElement('div');
             toast.className = `toast ${type}`;
             

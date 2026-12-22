@@ -14,7 +14,8 @@ from urllib.parse import urljoin
 from .ping_checker import monitor_status_is_alert, probe_reachability
 from .printer_profiles import select_all as profile_select_all, select_one as profile_select_one
 from .consumable_history import record_collection
-from .printer_connection import printer_base_url, resolve_auth_scheme, resolve_tls_verify
+from .printer_connection import (printer_base_url, resolve_auth_scheme,
+                                 resolve_tls_verify, sanitized_base_url)
 from .collection_pipeline import (
     CollectionSettings, PrinterDeadlineExceeded, ResponseTooLarge,
     collect_fleet, deterministic_run_id, fetch, run_pipeline,
@@ -365,7 +366,8 @@ def _collect_one(printer, index, config, profiles, profile_errors, policy,
     try:
         url = printer_base_url(printer)
     except ValueError as exc:
-        url = str(printer.get("baseUrl") or f"http://{ip}")
+        # Nunca a URL crua: pode trazer credenciais rejeitadas acima.
+        url = sanitized_base_url(printer.get("baseUrl"))
         printer_info = {
             **printer, "baseUrl": url, "id": printer.get("id", index + 1),
             "status": "error", "errorKind": "profile", "toners": [],
@@ -670,7 +672,8 @@ def collect_printer_data(printers_list, config, progress_bar=None,
         try:
             fallback["baseUrl"] = printer_base_url(printer)
         except ValueError:
-            fallback["baseUrl"] = str(printer.get("baseUrl") or "")
+            # Nunca a URL crua: pode trazer credenciais.
+            fallback["baseUrl"] = sanitized_base_url(printer.get("baseUrl"))
         collected.append(_classify_reachability(fallback, printer))
     return collected
 

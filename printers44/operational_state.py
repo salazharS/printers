@@ -67,6 +67,24 @@ def monitor_is_alert(status, normal_status_pattern=None):
         return True
 
 
+OFFLINE_ERROR_KINDS = frozenset({"offline", "connection", "timeout"})
+
+
+def snapshot_is_offline(snapshot):
+    """Offline derivado: status gravado ou errorKind de não-conexão.
+
+    Retrato legado pode vir ``online``/``alerta`` com
+    ``errorKind=connection|timeout`` (gravado antes da regra
+    web-não-conectou=offline); toda tela/caminho deriva por aqui,
+    nunca só pelo status bruto, para painel, home e stale não
+    divergirem sobre a mesma impressora.
+    """
+    snapshot = snapshot if isinstance(snapshot, dict) else {}
+    status = str(snapshot.get("status") or "").strip().casefold()
+    kind = str(snapshot.get("errorKind") or "").strip().casefold()
+    return status == "offline" or kind in OFFLINE_ERROR_KINDS
+
+
 def level_tone(level, policy=None):
     """Tom de exibição do nível segundo a política (danger/alert/ok)."""
     policy = policy or default_policy()
@@ -119,9 +137,7 @@ def operational_state(snapshot, supplies=None, policy=None,
     base = {"monitorAlert": monitor_alert,
             "lowSupplies": [{"name": i["name"], "percentage": i["percentage"]} for i in low],
             "emptySupplies": [{"name": i["name"], "percentage": i["percentage"]} for i in empty]}
-    if status == "offline" or str(
-            snapshot.get("errorKind") or "").strip().casefold() in (
-            "offline", "connection", "timeout"):
+    if snapshot_is_offline(snapshot):
         # Web nao conectou = offline (ping respondendo nao muda):
         # estado proprio, fora do critico. Niveis exibidos sao os
         # ultimos conhecidos (stale) e nao geram alerta novo.

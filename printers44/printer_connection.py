@@ -25,6 +25,34 @@ def printer_base_url(printer):
     return urlunsplit(parsed._replace(fragment="")).rstrip("/")
 
 
+def sanitized_base_url(value):
+    """URL base segura p/ gravar/exibir: sem credenciais, ou "".
+
+    ``printer_base_url`` rejeita credencial na URL; o fallback que
+    gravava a URL crua vazava usuário/senha no retrato e em
+    /api/printer-status. Aqui o userinfo é removido (host/porta/
+    caminho ficam) e esquema/host/porta inválidos viram "".
+    """
+    text = str(value or "").strip()
+    if not text:
+        return ""
+    try:
+        parsed = urlsplit(text)
+        host = parsed.hostname
+        port = parsed.port
+    except ValueError:
+        return ""
+    if parsed.scheme.lower() not in ("http", "https") or not host:
+        return ""
+    if port is not None and not 1 <= port <= 65535:
+        return ""
+    netloc = f"[{host}]" if ":" in host else host
+    if port is not None:
+        netloc = f"{netloc}:{port}"
+    return urlunsplit((parsed.scheme.lower(), netloc, parsed.path,
+                       parsed.query, "")).rstrip("/")
+
+
 def _tls_value(source):
     """(verify, ca_path) de um dict, ou (None, '') se não configurado."""
     if not isinstance(source, dict):

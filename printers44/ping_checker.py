@@ -63,13 +63,24 @@ def probe_reachability(base_url=None, ip=None, timeout_ms=1500):
     """
     host = None
     port = 80
+    checked_at = datetime.now().astimezone().isoformat(timespec="seconds")
     if base_url:
-        parsed = urlparse(str(base_url))
-        host = _valid_host(parsed.hostname)
-        port = parsed.port or (443 if parsed.scheme == "https" else 80)
+        try:
+            parsed = urlparse(str(base_url))
+            host = _valid_host(parsed.hostname)
+            # parsed.port levanta ValueError p/ porta fora de 0-65535
+            # ou não numérica (99999, :abc): host inválido, sem sonda
+            # — a exceção não pode escapar como erro de coleta.
+            parsed_port = parsed.port
+        except ValueError:
+            return {"reachable": False, "method": "none",
+                    "checkedAt": checked_at, "latencyMs": None}
+        if parsed_port is not None and not 1 <= parsed_port <= 65535:
+            return {"reachable": False, "method": "none",
+                    "checkedAt": checked_at, "latencyMs": None}
+        port = parsed_port or (443 if parsed.scheme == "https" else 80)
     if host is None:
         host = _valid_host(ip)
-    checked_at = datetime.now().astimezone().isoformat(timespec="seconds")
     if host is None:
         return {"reachable": False, "method": "none",
                 "checkedAt": checked_at, "latencyMs": None}

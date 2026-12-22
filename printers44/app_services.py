@@ -15,6 +15,7 @@ from .app_config import app_root, write_json_atomic
 
 def get_catalog(root=None):
     root = root or app_root()
+    from .printer_connection import sanitized_base_url
     from .register_toner import load_printers, monitored_consumables
     try:
         printers = load_printers(root)
@@ -29,7 +30,7 @@ def get_catalog(root=None):
             "id": printer.get("id"), "name": printer.get("name"), "shortName": printer.get("shortName", ""), "serial": printer.get("serial"),
             "model": printer.get("model"), "manufacturer": printer.get("manufacturer", ""), "ip": printer.get("ip"),
             "assetTag": printer.get("assetTag", ""), "location": printer.get("location", ""),
-            "macAddress": printer.get("macAddress", ""), "baseUrl": printer.get("baseUrl", ""),
+            "macAddress": printer.get("macAddress", ""), "baseUrl": sanitized_base_url(printer.get("baseUrl")),
             "maintenancePath": printer.get("maintenancePath", ""),
             "maintenanceAuthRequired": bool(printer.get("maintenanceAuthRequired", False)),
             "nodeName": printer.get("nodeName", ""),
@@ -393,10 +394,10 @@ def display_status(snapshot):
     snapshot = snapshot if isinstance(snapshot, dict) else {}
     status = str(snapshot.get("status") or "").strip().casefold()
     # Interface web nao conectou = offline, mesmo com ping respondendo
-    # (inclusive retrato legado gravado como error antes da regra).
-    if status == "offline" or str(
-            snapshot.get("errorKind") or "").strip().casefold() in (
-            "offline", "connection", "timeout"):
+    # (inclusive retrato legado online/alerta com errorKind de
+    # nao-conexao, gravado antes da regra).
+    from .operational_state import snapshot_is_offline
+    if snapshot_is_offline(snapshot):
         return "offline"
     if snapshot.get("errorMessage") or status == "error":
         return "error"
@@ -420,8 +421,15 @@ def enrich_snapshot(snapshot, policy=None, normal_status_pattern=None, root=None
     """Cópia do retrato com displayStatus/tone e tom por toner."""
     from .operational_state import level_tone, operational_state
     enriched = dict(snapshot) if isinstance(snapshot, dict) else {}
-    raw_status = str(enriched.get("status") or "").strip().casefold()
-    if not enriched.get("operationalState") or raw_status in ("error", "offline"):
+    # Retrato legado pode trazer baseUrl com credenciais: nunca sai.
+    if "baseUrl" in enriched:
+        from .printer_connection import sanitized_base_url
+        enriched["baseUrl"] = sanitized_base_url(enriched.get("baseUrl"))
+    # Deriva pelo displayStatus/errorKind, nao so pelo status bruto:
+    # legado online/alerta + connection/timeout e offline aqui, na
+    # home e no stale — estado gravado (critico/alerta) nao manda.
+    derived = display_status(enriched)
+    if not enriched.get("operationalState") or derived in ("error", "offline"):
         supplies = [{"name": name, "percentage": level}
                     for name, level in _supply_levels(enriched)]
         enriched["operationalState"] = operational_state(
@@ -430,7 +438,7 @@ def enrich_snapshot(snapshot, policy=None, normal_status_pattern=None, root=None
     # Retrato em erro/offline sem consumíveis (apagado por falha antiga,
     # antes do stale): reconstrói do histórico para a tela mostrar o
     # último dado conhecido acinzentado em vez de "Sem dados".
-    if (raw_status in ("error", "offline") and root is not None
+    if (derived in ("error", "offline") and root is not None
             and not _supply_levels(enriched)):
         try:
             from .history_storage import (_recovered_maintenance,
