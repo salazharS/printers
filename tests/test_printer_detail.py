@@ -250,6 +250,73 @@ class DetailServiceTests(unittest.TestCase):
         self.assertEqual(1800.0, forecast["remainingPages"])
         self.assertEqual("2027-01-15", forecast["estimatedReplacementDate"])
 
+    def test_tank_without_maintenance_percent_keeps_home_and_counter(self):
+        # Tanque sintético: manutenção sem percentual (só contador),
+        # nível só na home e nenhuma leitura de consumível no
+        # histórico — produção vem das observações de contador.
+        printer_dir = (self.root / "data" / "history" / "printers" / "S1")
+        latest = json.loads((printer_dir / "latest.json").read_text(
+            encoding="utf-8"))
+        latest["toners"] = [{"name": "Black", "level": 55},
+                            {"name": "Cyan", "level": 70}]
+        latest["maintenance"] = {"sections": [
+            {"title": "Page Counter", "kind": "counters", "items": [
+                {"label": "Total", "value": "10000",
+                 "dataType": "page_counter"}]},
+        ], "errorHistory": []}
+        write_json(printer_dir / "latest.json", latest)
+        write_json(printer_dir / "counter_observations.json", {
+            "schemaVersion": 1,
+            "observations": [
+                {"collectedAt": "2026-11-01T10:00:00",
+                 "pageCounter": 8000},
+                {"collectedAt": "2026-12-01T10:00:00",
+                 "pageCounter": 9500},
+                {"collectedAt": "2026-12-20T10:00:00",
+                 "pageCounter": 10000},
+            ]})
+        index_path = self.root / "data" / "history" / "index.json"
+        index = json.loads(index_path.read_text(encoding="utf-8"))
+        index["printers"][0]["consumables"] = []
+        write_json(index_path, index)
+        payload = self.detail()
+        levels = {item["name"]: item["percentage"]
+                  for item in payload["consumables"]}
+        self.assertEqual({"Black": 55.0, "Cyan": 70.0}, levels)
+        months = {item["month"]: item["pages"]
+                  for item in payload["production"]["months"]}
+        self.assertEqual(2000, months["2026-12"])
+        self.assertEqual(2000, payload["kpis"]["pagesThisMonth"])
+
+    def test_tank_without_any_level_stays_empty_but_produces(self):
+        # Equipamento que não expõe nível em lugar nenhum: consumível
+        # vazio honesto (sem inventar %), produção pelo contador.
+        printer_dir = (self.root / "data" / "history" / "printers" / "S1")
+        latest = json.loads((printer_dir / "latest.json").read_text(
+            encoding="utf-8"))
+        latest["toners"] = []
+        latest["maintenance"] = {"sections": [
+            {"title": "Page Counter", "kind": "counters", "items": [
+                {"label": "Total", "value": "10000",
+                 "dataType": "page_counter"}]},
+        ], "errorHistory": []}
+        write_json(printer_dir / "latest.json", latest)
+        write_json(printer_dir / "counter_observations.json", {
+            "schemaVersion": 1,
+            "observations": [
+                {"collectedAt": "2026-12-01T10:00:00",
+                 "pageCounter": 9500},
+                {"collectedAt": "2026-12-20T10:00:00",
+                 "pageCounter": 10000},
+            ]})
+        index_path = self.root / "data" / "history" / "index.json"
+        index = json.loads(index_path.read_text(encoding="utf-8"))
+        index["printers"][0]["consumables"] = []
+        write_json(index_path, index)
+        payload = self.detail()
+        self.assertEqual([], payload["consumables"])
+        self.assertEqual(500, payload["kpis"]["pagesThisMonth"])
+
     def test_missing_and_unknown_serial(self):
         from printers44.app_services import ApiError, get_printer_detail
         with self.assertRaises(ApiError) as caught:
@@ -427,10 +494,22 @@ class DetailFrontendContractTests(unittest.TestCase):
                      "Impressora offline", "kpiCounter",
                      "productionMode", "exchangeModal"):
             self.assertNotIn(gone, self.page, gone)
-        # Voltar abaixo do IP, à esquerda, no padrão das páginas de
-        # formulário; embaixo do nome só o IP.
-        self.assertLess(self.page.index('id="printerIp"'),
+        # Status embaixo do nome (sem IP no cabeçalho; IP vai para o
+        # Resumo) e Voltar abaixo do status, à esquerda.
+        self.assertNotIn('id="printerIp"', self.page)
+        self.assertLess(self.page.index('id="printerName"'),
+                        self.page.index('id="statusBadge"'))
+        self.assertLess(self.page.index('id="statusBadge"'),
                         self.page.index('class="settings-detail-toolbar"'))
+        self.assertIn("['IP', printer.ip]", self.page)
+        display_js = (WEB / "maintenance_display.js").read_text(
+            encoding="utf-8")
+        self.assertIn("return 'Saudável'", display_js)
+        dashboard = (WEB / "printer_dashboard.html").read_text(
+            encoding="utf-8")
+        self.assertIn('<option value="online">Saudável</option>', dashboard)
+        self.assertNotIn('Conectada', dashboard)
+        self.assertNotIn('Conectada', display_js)
         self.assertLess(self.page.index('class="settings-detail-toolbar"'),
                         self.page.index('id="printerActions"'))
         self.assertIn("> Voltar</a>", self.page)
@@ -504,7 +583,9 @@ class DetailFrontendContractTests(unittest.TestCase):
                       self.dashboard)
         self.assertIn("printer-name-link", self.dashboard)
         self.assertIn("printer-details-link", self.dashboard)
-        self.assertIn("fa-chevron-right", self.dashboard)
+        # Ações: impressorazinha (fa-print), não setinha.
+        self.assertIn("detailButton.innerHTML = "
+                      "'<i class=\"fas fa-print\"", self.dashboard)
         for gone in ("buildPrinterExpansion", "togglePrinterDetails",
                      "collapsePrinterDetails", "printer-expansion-row",
                      "expandedPrinterId", "printer-details-toggle"):

@@ -46,9 +46,12 @@ class PrinterProfileTests(unittest.TestCase):
         self.assertEqual("Pronta", result["monitorStatus"])
         self.assertFalse(monitor_status_is_alert(result["monitorStatus"], self.profile["selectors"]["home"]["normalMonitorStatusPattern"]))
         self.assertTrue(monitor_status_is_alert("Service Required", self.profile["selectors"]["home"]["normalMonitorStatusPattern"]))
-        # Fonte do perfil brother é a manutenção: home não gera toners,
-        # o nível (42%) vem da seção Remaining Life já extraída.
-        self.assertEqual([], result["toners"])
+        # Fonte do perfil brother é a manutenção, mas a home também é
+        # extraída (fallback de tanque sem % na manutenção); quem
+        # decide a fonte é o coletor, e o nível oficial (42%) vem da
+        # seção Remaining Life.
+        self.assertEqual([("Black", 49)],
+                         [(i["name"], i["level"]) for i in result["toners"]])
         self.assertEqual("consumables", result["maintenance"]["sections"][0]["kind"])
         self.assertEqual(42.0, result["maintenance"]["sections"][0]["items"][0]["percentage"])
         self.assertEqual("life_remaining", result["maintenance"]["sections"][0]["items"][0]["dataType"])

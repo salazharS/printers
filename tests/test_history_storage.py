@@ -32,6 +32,36 @@ class PartitionedHistoryTests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
+    def test_counter_observation_without_consumables(self):
+        # Tanque sem nível: nenhuma leitura de consumível, mas o
+        # contador coletado entra no histórico (produção mensal).
+        ensure_history_structure(
+            printers=[{"id": 1, "serial": "SERIAL-1", "name": "Demo"}],
+            root=str(self.root))
+        tank = sample(0, 1000)
+        tank["toners"] = []
+        record_collection([tank], root=str(self.root), run_id="c1",
+                          collected_at="2026-11-01T10:00:00+00:00")
+        tank2 = sample(0, 1600)
+        tank2["toners"] = []
+        record_collection([tank2], root=str(self.root), run_id="c2",
+                          collected_at="2026-12-01T10:00:00+00:00")
+        path = (self.root / "data/history/printers/SERIAL-1"
+                / "counter_observations.json")
+        data = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual([1000, 1600],
+                         [o["pageCounter"] for o in data["observations"]])
+        index = json.loads((self.root / "data/history/index.json")
+                           .read_text(encoding="utf-8"))
+        self.assertEqual(
+            "printers/SERIAL-1/counter_observations.json",
+            index["printers"][0]["counterFile"])
+        # Repetir a mesma execução não duplica observação.
+        record_collection([tank2], root=str(self.root), run_id="c2",
+                          collected_at="2026-12-01T10:00:00+00:00")
+        data = json.loads(path.read_text(encoding="utf-8"))
+        self.assertEqual(2, len(data["observations"]))
+
     def test_confirmed_replacement_automatically_consumes_matching_consumable_stock(self):
         ensure_history_structure(printers=[{"id": 1, "serial": "SERIAL-1", "name": "Demo"}], root=str(self.root))
         purchase_path = self.root / "data/history/printers/SERIAL-1/consumable_purchases.json"

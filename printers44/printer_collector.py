@@ -526,7 +526,13 @@ def _collect_one(printer, index, config, profiles, profile_errors, policy,
         if consumables_source(profile) == "maintenance":
             # Níveis da página de manutenção já buscada acima: sem
             # requisição extra e sem depender dos seletores home.
-            toners = maintenance_toners(printer_info.get("maintenance"))
+            # Manutenção sem nenhum percentual (ex.: tanque que não
+            # expõe vida útil ali) não apaga nível lido na home: a
+            # fonte declarada manda quando entrega, senão vale a home.
+            maintenance_levels = maintenance_toners(
+                printer_info.get("maintenance"))
+            if maintenance_levels:
+                toners = maintenance_levels
         maintenance_data = printer_info.get("maintenance") or {}
         has_maintenance_data = bool(maintenance_data.get("sections") or maintenance_data.get("errorHistory"))
         if home_login_ignored and not toners and monitor_status is None and not has_maintenance_data:

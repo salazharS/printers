@@ -463,8 +463,10 @@ def extract_profile(profile, soup):
     selectors = profile["selectors"]
     home = selectors["home"]
     toners = []
-    home_items = [] if consumables_source(profile) == "maintenance" \
-        or not str(home.get("tonerItems") or "").strip() \
+    # Home sempre é lida quando há seletor: a fonte declarada decide
+    # no coletor, e manutenção sem percentual (tanque) cai para a
+    # home em vez de apagar o nível.
+    home_items = [] if not str(home.get("tonerItems") or "").strip() \
         else select_all(soup, home["tonerItems"])
     for element in home_items:
         candidates = [element, *select_all(element, home["levelCandidates"])]

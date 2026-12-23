@@ -102,7 +102,7 @@
 
   function statusText(status) {
     switch (status) {
-      case 'online': return 'Conectada';
+      case 'online': return 'Saudável';
       case 'alerta': return 'Alerta';
       case 'error': return 'Erro';
       case 'offline': return 'Offline';

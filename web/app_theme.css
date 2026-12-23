@@ -1761,9 +1761,7 @@ body.printer-dashboard .printers-table td{overflow:visible;text-overflow:clip}
 
 /* Página dedicada da impressora (minimalista, protótipo aprovado):
    só grade/posicionamento; aparência dos componentes padronizados. */
-.printer-detail .pd-title-row{display:flex;align-items:center;gap:.9rem;flex-wrap:wrap}
-.printer-detail .pd-ip{display:inline-block;margin-top:.3rem;color:var(--h-muted);font-size:.92rem;font-variant-numeric:tabular-nums;text-decoration:none}
-.printer-detail .pd-ip:hover{color:var(--h-accent);text-decoration:underline}
+.printer-detail .pd-status-row{margin-top:.35rem}
 .printer-detail .page-heading .settings-detail-toolbar{margin:.9rem 0 0!important}
 .printer-detail .page-heading .button-row{align-items:stretch;gap:.5rem}
 .printer-detail .page-heading .button-row .btn-primary{min-height:44px}

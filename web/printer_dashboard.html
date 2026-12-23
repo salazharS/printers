@@ -87,7 +87,7 @@
                     <label for="statusFilter">Status</label>
                     <select id="statusFilter">
                         <option value="">Todos os Status</option>
-                        <option value="online">Conectada</option>
+                        <option value="online">Saudável</option>
                         <option value="alerta">Alerta</option>
                         <option value="offline">Offline</option>
                         <option value="error">Com Problemas</option>
@@ -531,7 +531,7 @@
                     break;
                 case 'online':
                     filteredPrinters = printersData.filter(p => getStatusColor(p) === 'online');
-                    title = 'Impressoras conectadas';
+                    title = 'Impressoras saudáveis';
                     break;
                 case 'error':
                     filteredPrinters = printersData.filter(p => getStatusColor(p) === 'error');
@@ -710,7 +710,7 @@
                 detailButton.href = `printer.html?serial=${encodeURIComponent(printer.serial || '')}`;
                 detailButton.title = 'Abrir página da impressora';
                 detailButton.setAttribute('aria-label', `Abrir página de ${printer.name || printer.serial || ''}`);
-                detailButton.innerHTML = '<i class="fas fa-chevron-right" aria-hidden="true"></i>';
+                detailButton.innerHTML = '<i class="fas fa-print" aria-hidden="true"></i>';
                 const openButton = document.createElement('button');
                 openButton.className = 'btn-icon';
                 openButton.title = 'Abrir página da impressora';

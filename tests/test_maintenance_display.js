@@ -41,7 +41,7 @@ test('tradução, percentual, cor e status compartilhados', () => {
   assert.equal(display.consumableColor({type: 'toner', color: 'cyan'}),
                '#1597c9');
   assert.equal(display.consumableColor('Unidade do fusor'), '#e67e22');
-  assert.equal(display.statusText('online'), 'Conectada');
+  assert.equal(display.statusText('online'), 'Saudável');
   assert.equal(display.statusText('offline'), 'Offline');
 });
 

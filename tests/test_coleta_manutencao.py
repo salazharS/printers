@@ -44,13 +44,14 @@ class Resp:
         pass
 
 
-def collect(profile, collect_maintenance=True):
+def collect(profile, collect_maintenance=True, home=None, maintenance=None):
     calls = []
 
     class Session:
         def get(self, url, timeout=None, **kw):
             calls.append(url)
-            return Resp(MAINTENANCE if "information" in url else HOME, url)
+            return Resp((maintenance or MAINTENANCE) if "information" in url
+                        else (home or HOME), url)
 
         def close(self):
             pass
@@ -83,6 +84,26 @@ class FonteManutencaoTests(unittest.TestCase):
         readings = extract_consumables(result)
         self.assertEqual(3, len(readings))  # sem duplicar toner/manutenção
         self.assertTrue(all(r["source"] == "maintenance" for r in readings))
+
+    def test_manutencao_sem_percentual_nao_apaga_nivel_da_home(self):
+        # Tanque: manutenção só tem contador, nenhum %; nível lido na
+        # home não pode ser apagado pela fonte declarada vazia.
+        home = ('<div id="moni_data"><span class="moni">Pronta</span></div>'
+                '<div class="tonerremain"><img alt="Black" height="31">'
+                '</div>'
+                '<a href="/general/information.html?kind=item">'
+                'Maintenance</a>')
+        maintenance = """
+<div id="pageContents">
+ <h3>Device Status</h3>
+ <dl class="items"><dt>Page Counter</dt><dd>12345</dd></dl>
+</div>"""
+        result, _ = collect(initial_profile_seed(), home=home,
+                            maintenance=maintenance)
+        self.assertEqual("online", result["status"], result)
+        levels = {t["name"]: t["level"] for t in result["toners"]}
+        self.assertEqual({"Black"}, set(levels))
+        self.assertGreater(levels["Black"], 0)
 
     def test_home_continua_padrao_e_compativel(self):
         profile = initial_profile_seed()

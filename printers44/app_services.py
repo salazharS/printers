@@ -731,6 +731,15 @@ def monthly_production_series(root, summary, month_limit=5, serial=None):
         covered.add(_serial_key(key))
         files = [item.get("file") for item in printer.get("consumables") or []
                  if isinstance(item, dict) and item.get("file")]
+        # Contador da impressora tem observação própria (tanque sem
+        # nível não gera leitura de consumível); entra na mesma série,
+        # deduplicado por instante na montagem dos snapshots.
+        counter_rel = printer.get("counterFile")
+        if not counter_rel and printer.get("replacementsFile"):
+            counter_rel = (str(printer["replacementsFile"]).rsplit("/", 1)[0]
+                           + "/counter_observations.json")
+        if counter_rel and (history_root / counter_rel).is_file():
+            files.append(counter_rel)
         if files:
             read = collect(key, [_history_reading_path(history_root, f) for f in files],
                            mark_partial=False)
@@ -759,6 +768,9 @@ def monthly_production_series(root, summary, month_limit=5, serial=None):
                 readings = folder / "readings"
                 if readings.is_dir():
                     fallback_paths = sorted(readings.glob("*.json"))
+                counter_path = folder / "counter_observations.json"
+                if counter_path.is_file():
+                    fallback_paths.append(counter_path)
                 break
         if fallback_paths and collect(serial, fallback_paths):
             continue
@@ -1040,8 +1052,26 @@ def get_printer_detail(serial, root=None, today=None):
         if isinstance(item, dict):
             catalog_by_identity[consumable_identity(item)] = item
 
+    supply_items = _supply_details(enriched)
+    if not supply_items:
+        # Fallback canônico: vida útil da manutenção vazia (tanque sem
+        # percentual ali) não esconde consumível que a home/display
+        # já conhece. Mesma identidade tipo+cor, sem duplicidade; o
+        # cilindro da manutenção, quando existe, já veio acima.
+        from .consumable_catalog import consumable_type_color
+        for item in enriched.get("displayConsumables") or []:
+            if not isinstance(item, dict) or item.get("percentage") is None:
+                continue
+            name = str(item.get("name") or "Consumível")
+            type_, color = consumable_type_color(
+                {"key": name, "name": name, "type": item.get("type"),
+                 "color": item.get("color")})
+            supply_items.append({
+                "name": name, "percentage": item["percentage"],
+                "source": item.get("source") or "home",
+                "type": type_, "color": color})
     consumables = []
-    for item in _supply_details(enriched):
+    for item in supply_items:
         identity = consumable_identity(
             {"key": item["name"], "name": item["name"],
              "type": item.get("type"), "color": item.get("color"),

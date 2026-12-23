@@ -125,6 +125,57 @@ def _reading_path(directory, key):
     return os.path.join(directory, "readings", f"{_safe_component(key)}.json")
 
 
+COUNTER_OBSERVATIONS_FILE = "counter_observations.json"
+
+
+def _record_counter_observation(directory, printer, serial, counter,
+                                collected_at, run_id,
+                                min_observation_interval_seconds=None):
+    """Observação do contador da impressora, fora das partições de
+    consumível.
+
+    Impressora sem nível exposto (tanque) não gera leitura de
+    consumível; sem este registro o contador coletado sumia do
+    histórico e produção mensal/Este mês ficavam vazios mesmo com
+    coleta saudável. Retorna True se o arquivo foi criado agora.
+    """
+    if counter is None:
+        return False
+    path = os.path.join(directory, COUNTER_OBSERVATIONS_FILE)
+    created = not os.path.exists(path)
+    data = _read_json(path, {"schemaVersion": 1, "printer": {},
+                             "observations": []})
+    observations = data.get("observations") or []
+    if any(entry.get("runId") == run_id for entry in observations
+           if isinstance(entry, dict)):
+        return False
+    previous = _latest_record(observations)
+    if previous and min_observation_interval_seconds is not None:
+        try:
+            age = (datetime.fromisoformat(collected_at)
+                   - datetime.fromisoformat(
+                       previous.get("collectedAt", ""))).total_seconds()
+        except (TypeError, ValueError):
+            age = min_observation_interval_seconds
+        if (previous.get("pageCounter") == counter
+                and age < min_observation_interval_seconds):
+            return False
+    observations.append({
+        "runId": run_id,
+        "collectedAt": collected_at,
+        "printerId": printer.get("id"),
+        "serial": serial,
+        "printerName": printer.get("name"),
+        "model": printer.get("model"),
+        "location": printer.get("location"),
+        "pageCounter": counter,
+    })
+    data.update({"schemaVersion": 1, "printer": printer,
+                 "observations": observations})
+    _write_json(path, data)
+    return created
+
+
 def _dedupe_records(records, identity):
     result = []
     seen = set()
@@ -222,12 +273,17 @@ def _rebuild_index(storage, active_serials=None):
                         **({"color": consumable["color"]} if consumable.get("color") else {}),
                         "file": f"printers/{folder}/readings/{filename}",
                     })
-            printers.append({
+            entry = {
                 **metadata,
                 "replacementsFile": f"printers/{folder}/replacements.json",
                 "snapshotFile": f"printers/{folder}/latest.json",
                 "consumables": consumables,
-            })
+            }
+            if os.path.isfile(os.path.join(
+                    directory, COUNTER_OBSERVATIONS_FILE)):
+                entry["counterFile"] = (
+                    f"printers/{folder}/{COUNTER_OBSERVATIONS_FILE}")
+            printers.append(entry)
     index_path = os.path.join(storage, "index.json")
     try:
         previous = _read_json(index_path, {})
@@ -1032,6 +1088,11 @@ def record_collection(samples, root=None, run_id=None, collected_at=None, bootst
                 "location": info.get("location"),
             }
             directory = _save_printer_metadata(storage, printer)
+            if _record_counter_observation(
+                    directory, printer, serial, info.get("pageCounter"),
+                    collected_at, run_id,
+                    min_observation_interval_seconds):
+                index_dirty = True
             if not inventory_migrated:
                 from .inventory_storage import migrate_legacy_purchases
 

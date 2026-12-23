@@ -146,6 +146,15 @@ def _read_printer_history(root: Path, printer):
             continue
         payload = _read_json(history_root / relative, {})
         observations.extend(payload.get("observations", []))
+    # Contador próprio: tanque sem nível não gera leitura de
+    # consumível, mas a produção dele existe.
+    counter_rel = printer.get("counterFile")
+    if not counter_rel and printer.get("replacementsFile"):
+        counter_rel = (str(printer["replacementsFile"]).rsplit("/", 1)[0]
+                       + "/counter_observations.json")
+    if counter_rel and (history_root / counter_rel).is_file():
+        payload = _read_json(history_root / counter_rel, {})
+        observations.extend(payload.get("observations", []))
 
     replacements_path = printer.get("replacementsFile")
     events = _read_json(history_root / replacements_path, {}).get("events", []) if replacements_path else []

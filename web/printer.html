@@ -22,11 +22,10 @@
 
       <header class="page-heading report-page-heading">
         <div>
-          <div class="pd-title-row">
-            <h1 id="printerName">Carregando…</h1>
+          <h1 id="printerName">Carregando…</h1>
+          <div class="pd-status-row">
             <span class="status-badge" id="statusBadge" hidden></span>
           </div>
-          <a class="pd-ip" id="printerIp" href="#" title="Abrir página da impressora" hidden></a>
           <div class="settings-detail-toolbar">
             <a class="btn btn-back" href="printer_dashboard.html"><i class="fas fa-arrow-left" aria-hidden="true"></i> Voltar</a>
           </div>
@@ -139,7 +138,7 @@
         document.title = 'Impressora · Printers';
       }
 
-      /* ---------- Cabeçalho: nome, status, só o IP, Voltar abaixo ---------- */
+      /* ---------- Cabeçalho: nome, status embaixo, Voltar abaixo ---------- */
       function renderHeader() {
         const printer = detail.printer, status = detail.status;
         document.title = `${printer.name} · Printers`;
@@ -149,9 +148,6 @@
         badge.hidden = false;
         badge.className = `status-badge status-${status.displayStatus}`;
         badge.textContent = display.statusText(status.displayStatus);
-        const ip = $('printerIp');
-        ip.textContent = printer.ip || '';
-        ip.hidden = !printer.ip;
         const remove = document.querySelector('.printer-remove');
         remove.disabled = false;
         remove.dataset.serial = printer.serial;
@@ -254,6 +250,7 @@
           ['Contador', pages(kpis.pageCounter)],
           ['Este mês', pages(kpis.pagesThisMonth)],
         ];
+        if (printer.ip) rows.push(['IP', printer.ip]);
         if (printer.location) rows.push(['Localização', printer.location]);
         if (kpis.pool?.name) rows.push(['Pool', kpis.pool.name]);
         if (printer.assetTag) rows.push(['Patrimônio', printer.assetTag]);
@@ -431,10 +428,6 @@
           message => window.alert(message));
       }
       $('openPrinterPage').addEventListener('click', openEquipmentPage);
-      $('printerIp').addEventListener('click', event => {
-        event.preventDefault();
-        openEquipmentPage();
-      });
 
       loadDetail();
     })();
