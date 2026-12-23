@@ -399,6 +399,8 @@ class DetailFrontendContractTests(unittest.TestCase):
                      "home-timeline", "report-detail-row",
                      "expansion-consumable", "statusNotice",
                      "Impacto ambiental", "Histórico de erros",
+                     "páginas desde a instalação", "páginas por dia útil",
+                     "Últimos registros do equipamento",
                      "Vida útil restante", "páginas restantes",
                      "Crítico · trocar agora", "Alerta · troca em breve",
                      "Impressora offline", "kpiCounter",
@@ -418,6 +420,19 @@ class DetailFrontendContractTests(unittest.TestCase):
         self.assertIn("min-height:44px", self.css)
         self.assertIn("animation:printers-fill-grow", self.css)
         self.assertIn("@keyframes pd-bar-grow", self.css)
+        # Resumo sem descrições secundárias; unidade junto do valor.
+        self.assertIn("Páginas`", self.page)
+        self.assertIn("pages(kpis.pageCounter)", self.page)
+        self.assertIn("pages(kpis.pagesThisMonth)", self.page)
+        # Gráfico flexível: corpo estica, coluna em % da área.
+        self.assertIn("pd-bar-track", self.page)
+        self.assertIn("100 * Number(item.pages) / max", self.page)
+        self.assertNotIn("84 * Number(item.pages)", self.page)
+        self.assertIn("#productionBody{flex:1", self.css)
+        self.assertIn(".pd-bar-track{flex:1", self.css)
+        self.assertIn(".pd-bars{display:flex;align-items:stretch",
+                      self.css)
+        self.assertNotIn("gap:1.4rem;height:132px", self.css)
         self.assertIn("prefers-reduced-motion", self.css)
         exchange_js = (WEB / "exchange_add.js").read_text(encoding="utf-8")
         self.assertIn("params.get('serial')", exchange_js)

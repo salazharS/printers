@@ -226,10 +226,14 @@
         bars.setAttribute('aria-label', `Páginas por mês: ${rows.map(item => `${monthLabel(item.month)} ${fmt.format(item.pages)}`).join('; ')}`);
         rows.forEach((item, index) => {
           const bar = el('div', `pd-bar${item.month === production.currentMonth ? ' current' : ''}`);
+          /* Altura em % da área do gráfico: a coluna acompanha o
+             card quando ele estica para casar a coluna vizinha. */
+          const track = el('span', 'pd-bar-track');
           const column = el('i', '');
-          column.style.height = `${Math.max(item.pages > 0 ? 4 : 0, Math.round(84 * Number(item.pages) / max))}px`;
+          column.style.height = `${Math.max(item.pages > 0 ? 3 : 0, Math.round(100 * Number(item.pages) / max))}%`;
           column.style.setProperty('--pd-delay', `${index * 60}ms`);
-          bar.append(el('b', '', fmt.format(item.pages)), column, el('span', '', monthLabel(item.month)));
+          track.append(column);
+          bar.append(el('b', '', fmt.format(item.pages)), track, el('span', '', monthLabel(item.month)));
           bars.append(bar);
         });
         host.append(bars);
@@ -247,11 +251,10 @@
       }
       function renderSummary() {
         const printer = detail.printer, status = detail.status, kpis = detail.kpis;
+        const pages = value => known(value) ? `${count(value)} Páginas` : '—';
         const rows = [
-          ['Contador', count(kpis.pageCounter), 'páginas desde a instalação'],
-          ['Este mês', count(kpis.pagesThisMonth),
-           known(kpis.pagesPerWorkday)
-             ? `~${count(Math.round(kpis.pagesPerWorkday))} páginas por dia útil` : null],
+          ['Contador', pages(kpis.pageCounter)],
+          ['Este mês', pages(kpis.pagesThisMonth)],
         ];
         if (printer.location) rows.push(['Localização', printer.location]);
         if (kpis.pool?.name) rows.push(['Pool', kpis.pool.name]);
@@ -262,11 +265,9 @@
         if (forecast) rows.push(['Previsão de troca do toner', dateFmt.format(forecast)]);
         const list = $('summaryList');
         list.replaceChildren();
-        rows.forEach(([label, value, note]) => {
+        rows.forEach(([label, value]) => {
           const row = el('div', '');
-          const dd = el('dd', '', value);
-          if (note) dd.append(el('small', '', note));
-          row.append(el('dt', '', label), dd);
+          row.append(el('dt', '', label), el('dd', '', value));
           list.append(row);
         });
       }
@@ -375,7 +376,7 @@
           grid.append(card);
         });
         if (hasHistory) {
-          const card = rawCard('Histórico de dados', 'Últimos registros do equipamento', count(history.total));
+          const card = rawCard('Histórico de dados');
           const columns = (history.columns || []).slice(0, 4);
           const wrap = el('div', 'expansion-table-wrap');
           const table = el('table', 'expansion-table pd-history');
