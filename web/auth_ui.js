@@ -61,7 +61,7 @@
   const modalStates = new Map();
   let lastFocusOutsideModal = null;
   const focusableSelector = 'a[href],button:not([disabled]),input:not([disabled]):not([type="hidden"]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
-  const dialogRoot = dialog => dialog.closest('.modal,.eco-modal,.columns-modal') || dialog;
+  const dialogRoot = dialog => dialog.closest('.modal,.app-modal,.eco-modal,.columns-modal') || dialog;
   const isDialogOpen = dialog => {
     const root = dialogRoot(dialog);
     if (!dialog.isConnected || root.hidden || root.getAttribute('aria-hidden') === 'true') return false;
@@ -118,7 +118,7 @@
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();
-      const close = dialog.querySelector('button.close,button.eco-close,button[aria-label*="Fechar"], [data-close-home-summary], [data-close-report-detail]');
+      const close = dialog.querySelector('button.close,button.app-modal-close,button.eco-close,button[aria-label*="Fechar"]');
       if (close) close.click();
       else {
         const root = dialogRoot(dialog);
@@ -294,7 +294,7 @@
       // da página anterior e transplanta os da próxima, senão o script da
       // página quebra em elemento null e o conteúdo nunca carrega.
       document.querySelectorAll('body > :not(.header):not(main):not(footer):not(.app-sidebar):not(script)').forEach(node => node.remove());
-      document.body.classList.remove('eco-modal-open');
+      document.body.classList.remove('app-modal-open','eco-modal-open');
       currentMain.replaceWith(nextMain);
       [...nextDocument.body.children]
         .filter(node => !node.matches('.header,main,footer,script'))

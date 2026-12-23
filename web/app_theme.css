@@ -1034,17 +1034,10 @@ body.printer-dashboard .table-actions>.filter-trigger,body.printer-dashboard .ta
 body.printer-dashboard .table-actions>.filter-trigger:hover,body.printer-dashboard .table-actions>.columns-trigger:hover,body.reports-dashboard .table-actions>.filter-trigger:hover,body.reports-dashboard .table-actions>.columns-trigger:hover{border-color:#aebdca;background:color-mix(in srgb,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,#1767a8))))))) 8%,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,#ffffff))))))))}
 body.printer-dashboard .rows-per-page,body.reports-dashboard .rows-per-page{display:flex;align-items:center;gap:.55rem;padding:.35rem .65rem .35rem .85rem;border:1px solid var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,#dfe7ef)))))));border-radius:9px;background:color-mix(in srgb,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,#1767a8))))))) 8%,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,#ffffff))))))));color:var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,#5b6b7c)))))));font-size:.88rem}
 body.printer-dashboard .rows-per-page select,body.reports-dashboard .rows-per-page select{border:0;background:transparent;color:var(--theme-text,var(--theme-text,var(--theme-text,var(--theme-text,var(--theme-text,var(--theme-text,var(--theme-text,#24364b)))))));font-weight:700;outline:0;cursor:pointer}
-body.printer-dashboard .printer-filters-modal,body.reports-dashboard .printer-filters-modal{overflow-y:auto;padding:1.5rem 0}
-body.printer-dashboard .printer-filters-modal .modal-content,body.reports-dashboard .printer-filters-modal .modal-content{max-width:900px;margin:0 auto}
-body.printer-dashboard .printer-filters-modal .filters-section,body.reports-dashboard .printer-filters-modal .filters-section{margin:0;border:0;box-shadow:none;padding:0}
-body.printer-dashboard .printer-filters-modal .filters-actions,body.reports-dashboard .printer-filters-modal .filters-actions{margin-top:1rem}
-body.reports-dashboard .modal{display:none;position:fixed;z-index:1000;inset:0;box-sizing:border-box;width:100%;height:100%;overflow-y:auto;padding:1.5rem 0;background:rgba(0,0,0,.5);backdrop-filter:blur(5px)}
-body.reports-dashboard .modal-content{box-sizing:border-box;width:94%;max-width:900px;max-height:90vh;overflow-y:auto;margin:2% auto;padding:0;border-radius:12px;background:var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,#ffffff)))))));box-shadow:0 10px 30px rgba(0,0,0,.3);animation:modalSlideIn .3s ease}
-body.reports-dashboard .modal-header{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;padding:1.15rem 1.5rem;border-radius:12px 12px 0 0;background:var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,#1767a8)))))));color:#fff}
-body.reports-dashboard .modal-title{margin:0;color:#fff;font-size:1.2rem;font-weight:700}
-body.reports-dashboard .close{padding:.4rem .6rem;border:0;border-radius:6px;background:transparent;color:#fff;font-size:1.6rem;line-height:1;cursor:pointer}
-body.reports-dashboard .close:hover{background:rgba(255,255,255,.12)}
-body.reports-dashboard .modal-body{padding:1.4rem}
+body.printer-dashboard .printer-filters-modal{overflow-y:auto;padding:1.5rem 0}
+body.printer-dashboard .printer-filters-modal .modal-content{max-width:900px;margin:0 auto}
+body.printer-dashboard .printer-filters-modal .filters-section{margin:0;border:0;box-shadow:none;padding:0}
+body.printer-dashboard .printer-filters-modal .filters-actions{margin-top:1rem}
 body.reports-dashboard .filters-section{margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
 body.reports-dashboard .filters-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin:0}
 body.reports-dashboard .filter-group{display:flex;min-width:0;flex-direction:column;gap:.4rem}
@@ -1082,7 +1075,7 @@ body.printer-dashboard .manage-form .form-hint{line-height:1.45}
 body.printer-dashboard #printerAddModal .modal-content,body.printer-dashboard #printerEditModal .modal-content{max-width:860px}
 body.printer-dashboard #consumableAddModal .modal-content{max-width:760px}
 @media(max-width:620px){body.printer-dashboard .form-grid{grid-template-columns:1fr;gap:.85rem}body.printer-dashboard .form-grid .span-2{grid-column:auto}body.printer-dashboard .modal-body{padding:1.15rem}body.printer-dashboard .modal-header{padding:1rem 1.15rem}body.printer-dashboard .form-actions{flex-wrap:wrap}}
-@media(max-width:700px){body.printer-dashboard .printer-search,body.reports-dashboard .printer-search{min-width:100%}body.printer-dashboard .table-actions,body.reports-dashboard .table-actions{width:100%}body.printer-dashboard .rows-per-page,body.reports-dashboard .rows-per-page{margin-left:auto}body.reports-dashboard .filters-grid{grid-template-columns:1fr}body.reports-dashboard .modal-content{width:95%;margin:5% auto}body.reports-dashboard .modal-body{padding:1.1rem}}
+@media(max-width:700px){body.printer-dashboard .printer-search,body.reports-dashboard .printer-search{min-width:100%}body.printer-dashboard .table-actions,body.reports-dashboard .table-actions{width:100%}body.printer-dashboard .rows-per-page,body.reports-dashboard .rows-per-page{margin-left:auto}body.reports-dashboard .filters-grid{grid-template-columns:1fr}}
 .report-stats{margin:0 0 1.25rem}
 .report-stats .stat-card{min-height:125px;padding:1.25rem;cursor:default}
 .report-stats .stat-card:hover{transform:none}
@@ -1169,31 +1162,61 @@ body.printer-dashboard #consumableAddModal .modal-content{max-width:760px}
 @media(max-width:1050px){.chart-filter-toolbar{grid-template-columns:1fr}.chart-display-controls{width:100%}}
 @media(max-width:700px){.chart-filter-footer{padding:.8rem}.chart-filter-title{display:grid;grid-template-columns:1fr}.chart-display-controls{grid-template-columns:1fr}.chart-display-controls .field{min-width:0}.report-filter-grid{grid-template-columns:1fr}.filter-helpbox{grid-column:auto}}
 
-/* Modal ECO: estrutura e animação no padrão dos modais do painel de impressoras. */
-.eco-modal{position:fixed;inset:0;z-index:1200;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:2vh 1rem;background:rgba(0,0,0,.5);backdrop-filter:blur(5px)}
-.eco-modal[hidden]{display:none}
-.eco-modal-backdrop{position:fixed;inset:0}
-.eco-modal-dialog{position:relative;z-index:1;width:min(800px,94vw);max-height:96vh;overflow:auto;margin:auto 0;border-radius:12px;background:var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,#ffffff)))))));box-shadow:0 10px 30px rgba(0,0,0,.3);animation:modalSlideIn .3s ease}
-.eco-modal-header{display:flex;align-items:center;gap:1rem;padding:1.25rem 1.5rem;border-radius:12px 12px 0 0;background:var(--theme-brand,var(--theme-brand,var(--theme-brand,var(--theme-brand,var(--theme-brand,var(--theme-brand,var(--theme-brand,#0053a5)))))));color:#fff}
-.eco-title-mark{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;border:1px solid rgba(255,255,255,.28);border-radius:12px;background:rgba(255,255,255,.14);color:#c7f4d5;font-size:1.25rem}
-.eco-modal-heading{min-width:0;flex:1}
-.eco-modal-heading h2{margin:0;color:#fff;font-size:1.25rem;line-height:1.3}
-.eco-modal-heading p{margin:.25rem 0 0;color:rgba(255,255,255,.82);font-size:.9rem}
-.eco-close{width:40px;height:40px;border:0;border-radius:6px;background:transparent;color:#fff;font-size:1.8rem;line-height:1;cursor:pointer}
-.eco-close:hover{background:rgba(255,255,255,.14)}
-.eco-modal-body{padding:1.35rem 1.5rem 1.5rem}
-.eco-modal-toolbar{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1rem}
-.eco-period-label{color:var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,#5b6b7c)))))));font-size:.88rem}
+/* Modal padrão (.app-modal): ÚNICO padrão visual/estrutural dos modais de
+   Início, Relatórios, Consumíveis e Trocas, inspirado nos modais do painel
+   de impressoras (backdrop com blur, dialog 800px/raio 12px/sombra,
+   animação modalSlideIn, cabeçalho na cor brand). O painel de impressoras
+   NÃO usa estas classes (segue em .modal escopado em body.printer-dashboard).
+   Os seletores levam `body` + duas classes de propósito: precisam vencer o
+   reset `body.printer-dashboard > :not(.app-sidebar) *` (margin/padding 0),
+   que alcança Consumíveis/Trocas por também terem body.printer-dashboard.
+   As classes eco-modal* são aliases legados do mesmo padrão. Estrutura:
+   .app-modal > .app-modal-backdrop[data-app-modal-close] + section.app-modal-dialog
+   (role=dialog, aria-modal, aria-labelledby) > header.app-modal-header
+   (ícone opcional + .app-modal-heading h2/p + button.app-modal-close),
+   .app-modal-body e, quando houver ações, .app-modal-footer. */
+body .app-modal.app-modal,body .eco-modal.eco-modal{position:fixed;inset:0;z-index:1200;box-sizing:border-box;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:2vh 1rem;background:rgba(0,0,0,.5);backdrop-filter:blur(5px)}
+body .app-modal[hidden],body .eco-modal[hidden]{display:none!important}
+body .app-modal .app-modal-backdrop,body .eco-modal .eco-modal-backdrop{position:fixed;inset:0}
+body .app-modal .app-modal-dialog,body .eco-modal .eco-modal-dialog{position:relative;z-index:1;box-sizing:border-box;width:min(800px,100%);max-height:96vh;max-height:calc(100dvh - 4vh);overflow:auto;margin:auto 0;border-radius:12px;background:var(--theme-surface,#ffffff);color:var(--theme-text,#24364b);box-shadow:0 10px 30px rgba(0,0,0,.3);animation:modalSlideIn .3s ease}
+body .app-modal .app-modal-dialog:focus,body .eco-modal .eco-modal-dialog:focus{outline:none}
+body .app-modal .app-modal-header,body .eco-modal .eco-modal-header{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:1rem;padding:1.25rem 1.5rem;border-radius:12px 12px 0 0;background:var(--theme-brand,#0053a5);color:#fff}
+body .app-modal .app-modal-icon,body .eco-modal .eco-title-mark{display:grid;place-items:center;flex:0 0 44px;width:44px;height:44px;border:1px solid rgba(255,255,255,.28);border-radius:12px;background:rgba(255,255,255,.14);color:#fff;font-size:1.25rem}
+body .app-modal .app-modal-heading,body .eco-modal .eco-modal-heading{min-width:0;flex:1}
+body .app-modal .app-modal-heading h2,body .eco-modal .eco-modal-heading h2{margin:0;color:#fff;font-size:1.25rem;font-weight:700;line-height:1.3;overflow-wrap:anywhere}
+body .app-modal .app-modal-heading p,body .eco-modal .eco-modal-heading p{margin:.25rem 0 0;color:rgba(255,255,255,.82);font-size:.9rem;line-height:1.4;overflow-wrap:anywhere}
+body .app-modal .app-modal-heading p:empty,body .eco-modal .eco-modal-heading p:empty{display:none}
+body .app-modal .app-modal-close,body .eco-modal .eco-close{flex:0 0 40px;width:40px;height:40px;padding:0;border:0;border-radius:6px;background:transparent;color:#fff;font-size:1.8rem;line-height:1;cursor:pointer}
+body .app-modal .app-modal-close:hover,body .eco-modal .eco-close:hover{background:rgba(255,255,255,.14)}
+body .app-modal .app-modal-close:focus-visible,body .eco-modal .eco-close:focus-visible{outline:2px solid #fff;outline-offset:2px}
+body .app-modal .app-modal-body,body .eco-modal .eco-modal-body{padding:1.5rem}
+body .app-modal .app-modal-footer{display:flex;justify-content:flex-end;gap:.65rem;flex-wrap:wrap;position:sticky;bottom:0;padding:1rem 1.5rem;border-top:1px solid var(--theme-border,#dfe7ef);border-radius:0 0 12px 12px;background:var(--theme-surface,#ffffff)}
+body .app-modal .app-modal-toolbar,body .eco-modal .eco-modal-toolbar{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin-bottom:1rem}
+body .app-modal .app-modal-scope,body .eco-modal .eco-period-label{color:var(--theme-muted,#5b6b7c);font-size:.88rem}
+/* Formulário de filtros dentro do modal padrão: mesma grade/campos/rodapé
+   de ações em todas as páginas, nos tokens do tema (claro e escuro). */
+body .app-modal .filters-section{margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+body .app-modal .filters-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin:0}
+body .app-modal .filter-group{display:flex;flex-direction:column;gap:.4rem;min-width:0}
+body .app-modal .filter-group label{color:var(--theme-muted,#5b6b7c);font-size:.9rem;font-weight:600}
+body .app-modal .filter-group :is(input,select){box-sizing:border-box;width:100%;min-height:42px;padding:.6rem .75rem;border:1px solid var(--theme-border,#dfe7ef);border-radius:8px;background:var(--theme-surface,#ffffff);color:var(--theme-text,#24364b);font:inherit}
+body .app-modal .filter-group :is(input,select):focus{outline:none;border-color:var(--theme-accent,#1767a8);box-shadow:0 0 0 3px color-mix(in srgb,var(--theme-accent,#1767a8) 18%,transparent)}
+body .app-modal .filters-actions{display:flex;justify-content:flex-end;gap:.65rem;flex-wrap:wrap;margin-top:1.25rem;padding-top:1rem;border-top:1px solid var(--theme-border,#dfe7ef)}
+/* Detalhe em pares rótulo/valor (ex.: modal de uma troca). */
+body .app-modal .app-modal-details{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.75rem;margin:0}
+body .app-modal .app-modal-detail{padding:.8rem .95rem;border:1px solid var(--theme-border,#dfe7ef);border-radius:9px;background:color-mix(in srgb,var(--theme-muted,#5b6b7c) 6%,var(--theme-surface,#ffffff))}
+body .app-modal .app-modal-detail dt{color:var(--theme-muted,#5b6b7c);font-size:.8rem;font-weight:650}
+body .app-modal .app-modal-detail dd{margin:.2rem 0 0;color:var(--theme-text,#24364b);font-weight:600;overflow-wrap:anywhere}
+body.app-modal-open,body.eco-modal-open{overflow:hidden}
+@media(max-width:620px){body .app-modal .filters-grid{grid-template-columns:1fr}body .app-modal .app-modal-details{grid-template-columns:1fr}}
+@media(max-width:600px){body .app-modal.app-modal,body .eco-modal.eco-modal{padding:.5rem}body .app-modal .app-modal-dialog,body .eco-modal .eco-modal-dialog{width:100%;max-height:calc(100dvh - 1rem)}body .app-modal .app-modal-header,body .eco-modal .eco-modal-header{gap:.75rem;padding:1rem}body .app-modal .app-modal-icon,body .eco-modal .eco-title-mark{flex-basis:38px;width:38px;height:38px;font-size:1.05rem}body .app-modal .app-modal-heading h2,body .eco-modal .eco-modal-heading h2{font-size:1.1rem}body .app-modal .app-modal-heading p,body .eco-modal .eco-modal-heading p{font-size:.82rem}body .app-modal .app-modal-body,body .eco-modal .eco-modal-body{padding:1rem}body .app-modal .app-modal-footer{padding:.85rem 1rem}body .app-modal .app-modal-footer .btn,body .app-modal .filters-actions .btn{flex:1}}
+@media(prefers-reduced-motion:reduce){body .app-modal .app-modal-dialog,body .eco-modal .eco-modal-dialog{animation:none}}
 .eco-methodology{margin:0;padding:.9rem 1rem;border:1px solid var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,#dfe7ef)))))));border-radius:9px;background:color-mix(in srgb,var(--theme-success,var(--theme-success,var(--theme-success,var(--theme-success,var(--theme-success,var(--theme-success,var(--theme-success,#16845b))))))) 10%,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,#ffffff))))))));color:var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,#5b6b7c)))))));font-size:.87rem;line-height:1.5}
 .eco-methodology summary{color:var(--theme-success,var(--theme-success,var(--theme-success,var(--theme-success,var(--theme-success,var(--theme-success,var(--theme-success,#16845b)))))));font-weight:700;cursor:pointer}
 .eco-methodology ul{margin:.65rem 0 .6rem;padding-left:1.25rem}
 .eco-methodology li+li{margin-top:.3rem}
 .eco-methodology a,.eco-sources a{color:var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,#1767a8)))))))}
 .eco-sources{font-size:.82rem}
-body.eco-modal-open{overflow:hidden}
-@media(max-width:600px){.eco-modal{padding:.5rem}.eco-modal-dialog{width:100%;max-height:99vh}.eco-modal-header{padding:1rem}.eco-modal-heading h2{font-size:1.1rem}.eco-modal-heading p{font-size:.82rem}.eco-modal-body{padding:1rem}}
-
-
 .report-summary-card{width:100%;font:inherit;text-align:left;color:inherit;cursor:pointer;transition:all .2s ease}
 .report-summary-card:hover{transform:translateY(-2px);border-color:var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,#dfe7ef)))))));box-shadow:0 5px 16px #142b4214}
 .report-stats .report-summary-card{cursor:pointer}
@@ -1347,13 +1370,13 @@ body:not(.printer-dashboard) .main-content,body.printer-dashboard .main-content{
 @media(max-width:520px){.columns-dialog>footer{flex-wrap:wrap}.columns-dialog>footer span{display:none}}
 
 /* Modais sem trilhos de rolagem visíveis; conteúdo longo segue acessível por rolagem. */
-:is(.modal,.modal-content,.eco-modal,.eco-modal-dialog,.columns-modal,.columns-dialog),
-:is(.modal,.modal-content,.eco-modal,.eco-modal-dialog,.columns-modal,.columns-dialog) *{
+:is(.modal,.modal-content,.app-modal,.app-modal-dialog,.eco-modal,.eco-modal-dialog,.columns-modal,.columns-dialog),
+:is(.modal,.modal-content,.app-modal,.app-modal-dialog,.eco-modal,.eco-modal-dialog,.columns-modal,.columns-dialog) *{
   scrollbar-width:none;
   -ms-overflow-style:none;
 }
-:is(.modal,.modal-content,.eco-modal,.eco-modal-dialog,.columns-modal,.columns-dialog)::-webkit-scrollbar,
-:is(.modal,.modal-content,.eco-modal,.eco-modal-dialog,.columns-modal,.columns-dialog) *::-webkit-scrollbar{
+:is(.modal,.modal-content,.app-modal,.app-modal-dialog,.eco-modal,.eco-modal-dialog,.columns-modal,.columns-dialog)::-webkit-scrollbar,
+:is(.modal,.modal-content,.app-modal,.app-modal-dialog,.eco-modal,.eco-modal-dialog,.columns-modal,.columns-dialog) *::-webkit-scrollbar{
   display:none;
   width:0;
   height:0;
@@ -1436,7 +1459,7 @@ body.has-sidebar footer{margin-left:var(--sidebar-current-width);transition:marg
 @media(prefers-reduced-motion:reduce){.app-sidebar,body.has-sidebar .header,body.has-sidebar .main-content,body.has-sidebar footer,.sidebar-label{transition:none!important}}
 
 /* Diálogos devem ficar acima do shell fixo, inclusive com a barra expandida. */
-body.has-sidebar .modal,body.has-sidebar .eco-modal,body.has-sidebar .columns-modal{z-index:1400!important}
+body.has-sidebar .modal,body.has-sidebar .app-modal,body.has-sidebar .eco-modal,body.has-sidebar .columns-modal{z-index:1400!important}
 
 /* Botão Voltar único (mesmo visual do Gerar relatório) em todas as páginas. */
 .btn.btn-back{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;padding:.6rem 1rem;border:1px solid var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,#dfe7ef)))))));border-radius:6px;background:var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,#ffffff)))))));color:var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,#1767a8)))))));font:inherit;font-weight:500;text-decoration:none;cursor:pointer}

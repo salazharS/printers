@@ -473,6 +473,25 @@ class Policy:
                 "currency": str(raw.get("currency") or "BRL")}
 
     @property
+    def eco_comparisons(self) -> dict:
+        """Fatores dos comparativos ECO (dado da politica).
+
+        Defaults documentados para instalacao antiga sem a chave:
+        area por arvore 9 m2 (espacamento 3x3), campo 7.140 m2,
+        piscina olimpica 2,5 mi L, banho 65 L, garrafa 0,5 L,
+        carro 0,25 kg CO2/km, referencia per capita 2.000 kg/ano,
+        notebook R$ 3.000 e rendimento ilustrativo de 0,8%/mes.
+        """
+        defaults = {"treeAreaM2": 9, "footballFieldM2": 7140,
+                    "olympicPoolLiters": 2500000, "showerLiters": 65,
+                    "bottleLiters": 0.5, "carCo2KgPerKm": 0.25,
+                    "annualPerCapitaCo2Kg": 2000, "notebookPrice": 3000,
+                    "monthlyYieldRate": 0.008}
+        raw = self.values.get("ecoComparisons") or {}
+        return {key: float(raw.get(key) or default)
+                for key, default in defaults.items()}
+
+    @property
     def eco_factors(self) -> dict:
         raw = self.values.get("ecoFactors") or {}
         return {key: float(raw.get(key) or 0) for key in

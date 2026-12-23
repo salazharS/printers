@@ -29,6 +29,17 @@
       "co2KgPerPage": 0.00464,
       "paperCostPerPage": 0.06,
       "treesPerPage": 9.35015459911705e-05
+    },
+    "ecoComparisons": {
+      "treeAreaM2": 9,
+      "footballFieldM2": 7140,
+      "olympicPoolLiters": 2500000,
+      "showerLiters": 65,
+      "bottleLiters": 0.5,
+      "carCo2KgPerKm": 0.25,
+      "annualPerCapitaCo2Kg": 2000,
+      "notebookPrice": 3000,
+      "monthlyYieldRate": 0.008
     }
   }
 }

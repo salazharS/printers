@@ -107,8 +107,11 @@
 
     /* Mini-floresta ECO na home (Felipe, 2026-12-22): mesma identidade
        da pagina ECO, so apresentacao; numeros vem do backend. */
-    .home-eco-forest{position:relative;overflow:hidden;margin:0 -1.5rem .65rem;border-block:1px solid color-mix(in srgb,var(--h-success) 22%,var(--h-border));background:linear-gradient(180deg,color-mix(in srgb,var(--h-success) 12%,var(--h-surface)),color-mix(in srgb,var(--h-success) 24%,var(--h-surface)));background-size:100% 220%;animation:homeEcoSky 240s ease-in-out infinite alternate}
-    .home-eco-forest svg{display:block;width:100%;height:clamp(58px,10vw,88px)}
+    /* Fog do ceu em camada propria surgindo bem lentamente (16s);
+       lua/sol no SVG sao estaticos, sempre visiveis. */
+    .home-eco-forest{position:relative;overflow:hidden;margin:0 -1.5rem .65rem;border-block:1px solid color-mix(in srgb,var(--h-success) 22%,var(--h-border));background:var(--h-surface)}
+    .home-eco-forest::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,color-mix(in srgb,var(--h-success) 12%,var(--h-surface)),color-mix(in srgb,var(--h-success) 24%,var(--h-surface)));background-size:100% 220%;animation:homeEcoFogIn 16s ease-out both,homeEcoSky 240s ease-in-out infinite alternate}
+    .home-eco-forest svg{position:relative;z-index:1;display:block;width:100%;height:clamp(58px,10vw,88px)}
     .home-eco-forest .hill-back{fill:color-mix(in srgb,var(--h-success) 26%,var(--h-surface))}
     .home-eco-forest .hill-front{fill:color-mix(in srgb,var(--h-success) 52%,var(--h-surface))}
     .home-eco-forest .pine{fill:color-mix(in srgb,var(--h-success) 72%,#06231a)}
@@ -118,13 +121,14 @@
     .home-eco-forest .eco-tree.is-cut .stump{display:block;fill:#6b4a2a}
     .home-eco-forest .sun{fill:#f5b921;opacity:calc(1 - var(--eco-night,0))}
     .home-eco-forest .moon{fill:#e8eef7;opacity:var(--eco-night,0)}
+    @keyframes homeEcoFogIn{from{opacity:0}to{opacity:1}}
     @keyframes homeEcoSky{from{background-position:50% 0}to{background-position:50% 100%}}
     @keyframes homeEcoGrow{from{opacity:0;transform:translateY(5px) scaleY(0)}60%{opacity:1}to{opacity:1;transform:none}}
     @keyframes homeEcoRise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
     .home-eco-forest .is-entering .eco-tree .canopy,.home-eco-forest .is-entering .eco-tree .stump{transform-box:fill-box;transform-origin:50% 100%;animation:homeEcoGrow .65s cubic-bezier(.22,.9,.32,1.15) both;animation-delay:var(--eco-tree-delay,0s)}
     .home-eco-tile{animation:homeEcoRise .7s ease-out both}
     .home-eco-tile:nth-child(2){animation-delay:.08s}.home-eco-tile:nth-child(3){animation-delay:.16s}.home-eco-tile:nth-child(4){animation-delay:.24s}
-    @media(prefers-reduced-motion:reduce){.home-eco-forest,.home-eco-tile,.home-eco-forest .is-entering .eco-tree .canopy,.home-eco-forest .is-entering .eco-tree .stump{animation:none!important}}
+    @media(prefers-reduced-motion:reduce){.home-eco-forest::before,.home-eco-forest,.home-eco-tile,.home-eco-forest .is-entering .eco-tree .canopy,.home-eco-forest .is-entering .eco-tree .stump{animation:none!important}}
 
     /* ---------- Últimas trocas ---------- */
     .home-timeline{position:relative;display:grid;gap:.15rem;margin:0;padding:0 0 0 1.35rem;list-style:none;flex:1;align-content:start}
@@ -140,7 +144,7 @@
     .home-timeline>li>.home-empty{margin-left:-1.35rem}
 
     /* ---------- Modal de resumo ---------- */
-    .home-summary-modal[hidden]{display:none!important}.home-summary-modal .eco-modal-dialog{width:min(800px,94vw)}.home-summary-modal .report-detail-list{max-height:64vh;overflow:auto;padding:.1rem}.home-summary-modal .report-detail-row{grid-template-columns:40px minmax(0,1fr) auto;animation:homeDetailEnter .22s ease both}.home-summary-modal .report-detail-row:nth-child(2){animation-delay:20ms}.home-summary-modal .report-detail-row:nth-child(3){animation-delay:40ms}.home-summary-modal .report-detail-row:nth-child(4){animation-delay:60ms}.home-summary-modal .report-detail-row:nth-child(5){animation-delay:80ms}.home-summary-modal .report-detail-value{font-variant-numeric:tabular-nums}
+    .home-summary-modal .report-detail-list{max-height:64vh;overflow:auto;padding:.1rem}.home-summary-modal .report-detail-row{grid-template-columns:40px minmax(0,1fr) auto;animation:homeDetailEnter .22s ease both}.home-summary-modal .report-detail-row:nth-child(2){animation-delay:20ms}.home-summary-modal .report-detail-row:nth-child(3){animation-delay:40ms}.home-summary-modal .report-detail-row:nth-child(4){animation-delay:60ms}.home-summary-modal .report-detail-row:nth-child(5){animation-delay:80ms}.home-summary-modal .report-detail-value{font-variant-numeric:tabular-nums}
     .home-summary-modal .home-printer-card{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:.8rem;padding:.8rem .9rem;border:1px solid var(--h-border);border-radius:9px;background:var(--h-surface);animation:homeDetailEnter .22s ease both}
     .home-printer-card-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:9px;background:var(--status-success-bg,#d5f4e6);color:var(--status-success-fg,#27ae60);font-size:1rem}
     .home-printer-card-info{display:flex;flex-direction:column;gap:.15rem;min-width:0}
@@ -153,7 +157,7 @@
     @media(max-width:1240px){.home-span-8{grid-column:span 7}.home-span-4{grid-column:span 5}}
     @media(max-width:1050px){.home-dashboard>.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.home-span-4,.home-span-5,.home-span-7,.home-span-8{grid-column:span 6}.home-toner-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}}
     @media(max-width:820px){.home-span-4,.home-span-5,.home-span-7,.home-span-8,.home-span-12{grid-column:span 12}}
-    @media(max-width:600px){.home-grid{gap:.75rem}.home-card{padding:1rem}.home-eco-forest{margin-inline:-1rem}.home-card-head{flex-wrap:wrap}.home-card-tools{margin-left:auto}.home-chart-mode{flex:1;padding-inline:.35rem;font-size:.68rem}.home-chart{min-height:340px}.home-production-svg{min-height:330px}.home-autonomy-card{min-height:360px}.home-autonomy-display{min-height:230px}.home-toner-grid{grid-template-columns:repeat(auto-fill,minmax(124px,1fr))}.home-eco-tile strong{font-size:1.15rem}.home-summary-modal .eco-modal-dialog{width:100%;max-height:99vh}.home-summary-modal .eco-modal-body{padding:1rem}.home-summary-modal .report-detail-list{max-height:72vh}.home-summary-modal .report-detail-row{grid-template-columns:34px minmax(0,1fr) auto;padding:.7rem;gap:.55rem}.home-summary-modal .report-detail-value{grid-column:auto;text-align:right;white-space:nowrap}}
+    @media(max-width:600px){.home-grid{gap:.75rem}.home-card{padding:1rem}.home-eco-forest{margin-inline:-1rem}.home-card-head{flex-wrap:wrap}.home-card-tools{margin-left:auto}.home-chart-mode{flex:1;padding-inline:.35rem;font-size:.68rem}.home-chart{min-height:340px}.home-production-svg{min-height:330px}.home-autonomy-card{min-height:360px}.home-autonomy-display{min-height:230px}.home-toner-grid{grid-template-columns:repeat(auto-fill,minmax(124px,1fr))}.home-eco-tile strong{font-size:1.15rem}.home-summary-modal .report-detail-list{max-height:72vh}.home-summary-modal .report-detail-row{grid-template-columns:34px minmax(0,1fr) auto;padding:.7rem;gap:.55rem}.home-summary-modal .report-detail-value{grid-column:auto;text-align:right;white-space:nowrap}}
     @media(prefers-reduced-motion:reduce){.home-dashboard .home-metric,.home-toner,.home-production-mark,.home-production-bar,.home-production-line,.home-production-point,.home-autonomy-arc,.home-link,.home-chart-mode,.home-summary-modal .report-detail-row{transition:none!important;animation:none!important}}
   </style>
 </head>
@@ -223,11 +227,11 @@
 
     </div>
   </main>
-  <div class="eco-modal home-summary-modal" id="homeSummaryModal" aria-hidden="true" hidden>
-    <div class="eco-modal-backdrop" data-close-home-summary></div>
-    <section class="eco-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="homeSummaryTitle" aria-describedby="homeSummaryDescription" tabindex="-1">
-      <header class="eco-modal-header"><span class="eco-title-mark"><i id="homeSummaryIcon" class="fas fa-print" aria-hidden="true"></i></span><div class="eco-modal-heading"><h2 id="homeSummaryTitle">Resumo</h2><p id="homeSummaryDescription"></p></div><button class="eco-close" id="closeHomeSummary" type="button" aria-label="Fechar detalhes">&times;</button></header>
-      <div class="eco-modal-body"><div class="report-detail-list" id="homeSummaryContent" role="list"></div></div>
+  <div class="app-modal home-summary-modal" id="homeSummaryModal" aria-hidden="true" hidden>
+    <div class="app-modal-backdrop" data-app-modal-close></div>
+    <section class="app-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="homeSummaryTitle" aria-describedby="homeSummaryDescription" tabindex="-1">
+      <header class="app-modal-header"><span class="app-modal-icon"><i id="homeSummaryIcon" class="fas fa-print" aria-hidden="true"></i></span><div class="app-modal-heading"><h2 id="homeSummaryTitle">Resumo</h2><p id="homeSummaryDescription"></p></div><button class="app-modal-close" id="closeHomeSummary" type="button" aria-label="Fechar detalhes">&times;</button></header>
+      <div class="app-modal-body"><div class="report-detail-list" id="homeSummaryContent" role="list"></div></div>
     </section>
   </div>
   <footer><div class="made-by"><p>Made by Felps</p></div></footer>
@@ -403,8 +407,8 @@
       if(kind==='critical'){const rows=homeSummary?.criticalItems||[];if(rows.length)rows.forEach(item=>{const stock=item.type==='stock',level=item.level===null||item.level===undefined?'Nível crítico':`${pct.format(Number(item.level))}%`;addReportRow(list,{name:stock?`${item.consumable} · ${item.printer}`:item.printer,meta:stock?`${level} · ${item.detail}`:item.detail},list.children.length,{icon:stock?'fa-box-open':'fa-print',tone:'red',value:stock?'Crítico':'Falha'})});else addEmpty(list,Number(homeSummary?.analysisFreshPrinterCount)<Number(homeSummary?.printerCount)?'Nenhum item confirmado; análise de estoque incompleta.':'Nenhum item crítico.')}
       if(kind==='alerts'){const rows=homeSummary?.alertPrinters||[];if(rows.length)rows.forEach(item=>addReportRow(list,{name:item.printer||'Impressora',meta:item.detail||'Alerta'},list.children.length,item.kind==='offline'?{icon:'fa-plug',tone:'gray',value:'Offline'}:{icon:'fa-bell',tone:'amber',value:'Alerta'}));else addEmpty(list,'Nenhuma impressora em alerta.')}
       showSummaryModal(trigger)}
-    function showSummaryModal(trigger){lastFocused=trigger||document.activeElement;const modal=$('homeSummaryModal');modal.hidden=false;modal.setAttribute('aria-hidden','false');document.body.classList.add('eco-modal-open');modal.querySelector('[role="dialog"]').focus()}
-    function closeSummary(){const modal=$('homeSummaryModal');if(modal.hidden)return;modal.hidden=true;modal.setAttribute('aria-hidden','true');document.body.classList.remove('eco-modal-open');lastFocused?.focus?.()}
+    function showSummaryModal(trigger){lastFocused=trigger||document.activeElement;const modal=$('homeSummaryModal');modal.hidden=false;modal.setAttribute('aria-hidden','false');document.body.classList.add('app-modal-open');modal.querySelector('[role="dialog"]').focus()}
+    function closeSummary(){const modal=$('homeSummaryModal');if(modal.hidden)return;modal.hidden=true;modal.setAttribute('aria-hidden','true');document.body.classList.remove('app-modal-open');lastFocused?.focus?.()}
     function renderReplacements(summary){const list=$('recentReplacements'),source=Array.isArray(summary.recentReplacements)?summary.recentReplacements:(summary.recentRecords||[]).filter(record=>record.kind==='replacement'),sortTime=record=>{const primary=record.dateStatus==='unknown'||!record.date?record.registeredAt:record.date,parsed=Date.parse(primary||'');if(Number.isFinite(parsed))return parsed;const registered=Date.parse(record.registeredAt||'');return Number.isFinite(registered)?registered:0},replacements=[...source].sort((a,b)=>sortTime(b)-sortTime(a)).slice(0,5);list.replaceChildren();if(!replacements.length)addEmpty(list,'Nenhuma troca recente.');replacements.forEach(record=>{const date=parseDate(record.date),row=el('li',''),copy=el('div','home-timeline-copy');if(record.dateStatus==='unknown')row.dataset.tone='alert';copy.append(el('strong','',record.consumable||'Consumível'),el('span','',`${record.printer||'Impressora'} · ${replacementMeta(record)}`));row.append(copy);if(date){const stamp=el('time','',dateFmt.format(date));stamp.dateTime=date.toISOString();row.append(stamp)}list.append(row)})}
 
     function render(summary){homeDataAvailable=true;homeSummary=summary;renderOverview(summary);renderProduction(summary);renderAutonomy(summary);renderToners(summary.tonerLevels||[]);renderEco(summary.lifetimePages);renderReplacements(summary)}
@@ -430,7 +434,7 @@
         renderUnavailable();
       }
     }
-    initProductionControls();document.querySelectorAll('[data-summary]').forEach(button=>button.addEventListener('click',()=>openSummary(button.dataset.summary,button)));$('ecoLink').addEventListener('click',()=>{location.href='eco_dashboard.html'});$('replacementsLink').addEventListener('click',()=>{location.href='trocas_dashboard.html'});$('closeHomeSummary').addEventListener('click',closeSummary);$('homeSummaryModal').addEventListener('click',event=>{if(event.target.matches('[data-close-home-summary]'))closeSummary()});PrintersShell.on(document,'keydown',event=>{if(event.key==='Escape'&&!$('homeSummaryModal').hidden)closeSummary()});layoutHomeEco();if(window.ResizeObserver)new ResizeObserver(()=>layoutHomeEco()).observe(document.querySelector('.home-eco-forest'));loadHome();
+    initProductionControls();document.querySelectorAll('[data-summary]').forEach(button=>button.addEventListener('click',()=>openSummary(button.dataset.summary,button)));$('ecoLink').addEventListener('click',()=>{location.href='eco_dashboard.html'});$('replacementsLink').addEventListener('click',()=>{location.href='trocas_dashboard.html'});$('closeHomeSummary').addEventListener('click',closeSummary);$('homeSummaryModal').addEventListener('click',event=>{if(event.target.matches('[data-app-modal-close]'))closeSummary()});PrintersShell.on(document,'keydown',event=>{if(event.key==='Escape'&&!$('homeSummaryModal').hidden)closeSummary()});layoutHomeEco();if(window.ResizeObserver)new ResizeObserver(()=>layoutHomeEco()).observe(document.querySelector('.home-eco-forest'));loadHome();
   </script>
   </body>
 </html>

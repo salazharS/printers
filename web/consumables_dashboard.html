@@ -49,7 +49,6 @@
     @media(max-width:900px){.chart-comparison-grid.is-comparing{grid-template-columns:minmax(0,1fr);gap:.75rem}}
     @media(max-width:700px){.chart-comparison-grid.is-comparing{grid-template-columns:minmax(0,1fr)}.chart-panel .report-chart-heading,.chart-panel .chart-legend{height:auto;min-height:0}.chart-filter-footer.is-comparing{grid-template-columns:minmax(0,1fr)}.chart-filter-primary .report-filter-grid,.compare-controls .report-filter-grid,.chart-filter-footer.is-comparing .report-filter-grid{grid-template-columns:1fr}.chart-filter-primary .period-filter-block,.compare-controls .period-filter-block{height:auto;min-height:0}}
     @media(prefers-reduced-motion:reduce){.chart-comparison-grid,.chart-panel,.chart-filter-footer,.chart-filter-primary,.compare-controls{transition:none}.comparison-entering{transform:none}}
-    body.reports-dashboard #observationFiltersModal .filters-actions{margin-top:.75rem;padding-top:0;border-top:0}
   </style>
 </head>
 <body class="reports-dashboard">
@@ -70,22 +69,22 @@
     <div class="notice" id="notice" role="status"></div>
 
     <section class="stats-grid report-stats" aria-label="Resumo do período aplicado">
-      <button class="stat-card report-summary-card" id="summaryEventsCard" type="button" data-summary="events" aria-label="Detalhar consumíveis trocados" aria-haspopup="dialog"><div class="stat-header"><div class="stat-title">Consumíveis trocados</div><div class="stat-icon report-stat-icon report-icon-blue"><i class="fas fa-sync-alt" aria-hidden="true"></i></div></div><div class="stat-value" id="eventCount">—</div></button>
-      <button class="stat-card report-summary-card" id="summaryCyclesCard" type="button" data-summary="cycles" aria-label="Detalhar média de páginas por ciclo" aria-haspopup="dialog"><div class="stat-header"><div class="stat-title">Média de páginas por ciclo</div><div class="stat-icon report-stat-icon report-icon-green"><i class="fas fa-chart-line" aria-hidden="true"></i></div></div><div class="stat-value" id="avgPages">—</div></button>
-      <button class="stat-card report-summary-card" id="summaryPagesCard" type="button" data-summary="pages" aria-label="Detalhar total de páginas por impressora" aria-haspopup="dialog"><div class="stat-header"><div class="stat-title">Total de páginas</div><div class="stat-icon report-stat-icon report-icon-orange"><i class="fas fa-file-alt" aria-hidden="true"></i></div></div><div class="stat-value" id="printedPages">—</div></button>
-      <button class="stat-card report-summary-card" id="summarySuppliesCard" type="button" data-summary="supplies" aria-label="Listar suprimentos monitorados" aria-haspopup="dialog"><div class="stat-header"><div class="stat-title">Suprimentos monitorados</div><div class="stat-icon report-stat-icon report-icon-purple"><i class="fas fa-boxes" aria-hidden="true"></i></div></div><div class="stat-value" id="trackedCount">—</div></button>
+      <button class="stat-card report-summary-card" id="summaryEventsCard" type="button" data-summary="events" aria-label="Detalhar consumíveis trocados" aria-haspopup="dialog" aria-controls="reportDetailModal"><div class="stat-header"><div class="stat-title">Consumíveis trocados</div><div class="stat-icon report-stat-icon report-icon-blue"><i class="fas fa-sync-alt" aria-hidden="true"></i></div></div><div class="stat-value" id="eventCount">—</div></button>
+      <button class="stat-card report-summary-card" id="summaryCyclesCard" type="button" data-summary="cycles" aria-label="Detalhar média de páginas por ciclo" aria-haspopup="dialog" aria-controls="reportDetailModal"><div class="stat-header"><div class="stat-title">Média de páginas por ciclo</div><div class="stat-icon report-stat-icon report-icon-green"><i class="fas fa-chart-line" aria-hidden="true"></i></div></div><div class="stat-value" id="avgPages">—</div></button>
+      <button class="stat-card report-summary-card" id="summaryPagesCard" type="button" data-summary="pages" aria-label="Detalhar total de páginas por impressora" aria-haspopup="dialog" aria-controls="reportDetailModal"><div class="stat-header"><div class="stat-title">Total de páginas</div><div class="stat-icon report-stat-icon report-icon-orange"><i class="fas fa-file-alt" aria-hidden="true"></i></div></div><div class="stat-value" id="printedPages">—</div></button>
+      <button class="stat-card report-summary-card" id="summarySuppliesCard" type="button" data-summary="supplies" aria-label="Listar suprimentos monitorados" aria-haspopup="dialog" aria-controls="reportDetailModal"><div class="stat-header"><div class="stat-title">Suprimentos monitorados</div><div class="stat-icon report-stat-icon report-icon-purple"><i class="fas fa-boxes" aria-hidden="true"></i></div></div><div class="stat-value" id="trackedCount">—</div></button>
     </section>
 
-    <div class="eco-modal report-detail-modal" id="reportDetailModal" aria-hidden="true" hidden>
-      <div class="eco-modal-backdrop" data-close-report-detail></div>
-      <section class="eco-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="reportDetailTitle" aria-describedby="reportDetailDescription" tabindex="-1">
-        <header class="eco-modal-header">
-          <div class="eco-title-mark"><i id="reportDetailIcon" class="fas fa-chart-simple" aria-hidden="true"></i></div>
-          <div class="eco-modal-heading"><h2 id="reportDetailTitle">Detalhes do resumo</h2><p id="reportDetailDescription"></p></div>
-          <button class="eco-close" id="closeReportDetail" type="button" aria-label="Fechar detalhes">&times;</button>
+    <div class="app-modal report-detail-modal" id="reportDetailModal" aria-hidden="true" hidden>
+      <div class="app-modal-backdrop" data-app-modal-close></div>
+      <section class="app-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="reportDetailTitle" aria-describedby="reportDetailDescription" tabindex="-1">
+        <header class="app-modal-header">
+          <div class="app-modal-icon"><i id="reportDetailIcon" class="fas fa-chart-simple" aria-hidden="true"></i></div>
+          <div class="app-modal-heading"><h2 id="reportDetailTitle">Detalhes do resumo</h2><p id="reportDetailDescription"></p></div>
+          <button class="app-modal-close" id="closeReportDetail" type="button" aria-label="Fechar detalhes">&times;</button>
         </header>
-        <div class="eco-modal-body">
-          <div class="eco-modal-toolbar"><span class="eco-period-label" id="reportDetailScope"></span></div>
+        <div class="app-modal-body">
+          <div class="app-modal-toolbar"><span class="app-modal-scope" id="reportDetailScope"></span></div>
           <div class="report-detail-list" id="reportDetailList" role="list"></div>
         </div>
       </section>
@@ -145,14 +144,15 @@
     </section>
 
     <section class="data-card report-table-card">
-      <div class="report-table-heading"><h2 class="section-title">Leituras recentes</h2><div class="table-actions"><label class="printer-search"><i class="fas fa-search" aria-hidden="true"></i><input type="search" id="observationSearch" placeholder="Buscar leitura..." aria-label="Buscar leituras recentes"></label><button class="btn-icon filter-trigger" type="button" id="openObservationFilters" title="Filtrar leituras" aria-label="Abrir filtros"><i class="fas fa-filter" aria-hidden="true"></i></button><label class="rows-per-page"><span>Exibir</span><select id="observationsRowsPerPage" aria-label="Leituras por página"><option value="20">20</option><option value="25">25</option><option value="50">50</option><option value="100">100</option></select></label></div></div>
+      <div class="report-table-heading"><h2 class="section-title">Leituras recentes</h2><div class="table-actions"><label class="printer-search"><i class="fas fa-search" aria-hidden="true"></i><input type="search" id="observationSearch" placeholder="Buscar leitura..." aria-label="Buscar leituras recentes"></label><button class="btn-icon filter-trigger" type="button" id="openObservationFilters" title="Filtrar leituras" aria-label="Abrir filtros" aria-haspopup="dialog" aria-controls="observationFiltersModal"><i class="fas fa-filter" aria-hidden="true"></i></button><label class="rows-per-page"><span>Exibir</span><select id="observationsRowsPerPage" aria-label="Leituras por página"><option value="20">20</option><option value="25">25</option><option value="50">50</option><option value="100">100</option></select></label></div></div>
       <div class="table-wrap"><table class="data-table"><thead><tr><th>Data</th><th>Equipamento</th><th>Suprimento</th><th>Nível</th><th>Contador de páginas</th></tr></thead><tbody id="observationsBody"></tbody></table><div class="empty" id="observationsEmpty" hidden>Nenhuma leitura encontrada com esses filtros.</div></div>
       <div class="table-pagination"><span id="observationsPageInfo">—</span><div><button class="page-btn" id="observationsPrev" type="button" aria-label="Página anterior">‹</button><button class="page-btn" id="observationsNext" type="button" aria-label="Próxima página">›</button></div></div>
     </section>
-    <div class="modal printer-filters-modal" id="observationFiltersModal" aria-hidden="true">
-      <section class="modal-content" role="dialog" aria-modal="true" aria-labelledby="observationFiltersTitle">
-        <div class="modal-header"><h2 class="modal-title" id="observationFiltersTitle">Filtros das leituras</h2><button class="close" id="closeObservationFilters" type="button" aria-label="Fechar">&times;</button></div>
-        <div class="modal-body"><div class="filters-section"><div class="filters-grid">
+    <div class="app-modal" id="observationFiltersModal" aria-hidden="true" hidden>
+      <div class="app-modal-backdrop" data-app-modal-close></div>
+      <section class="app-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="observationFiltersTitle" aria-describedby="observationFiltersDescription" tabindex="-1">
+        <header class="app-modal-header"><span class="app-modal-icon"><i class="fas fa-filter" aria-hidden="true"></i></span><div class="app-modal-heading"><h2 id="observationFiltersTitle">Filtros das leituras</h2><p id="observationFiltersDescription">Refine as leituras exibidas na tabela.</p></div><button class="app-modal-close" id="closeObservationFilters" type="button" aria-label="Fechar filtros">&times;</button></header>
+        <div class="app-modal-body"><div class="filters-section"><div class="filters-grid">
           <div class="filter-group"><label for="observationFrom">Data inicial</label><input type="date" id="observationFrom"></div><div class="filter-group"><label for="observationTo">Data final</label><input type="date" id="observationTo"></div>
           <div class="filter-group"><label for="observationPrinter">Impressora</label><select id="observationPrinter"></select></div><div class="filter-group"><label for="observationSupply">Suprimento</label><select id="observationSupply"></select></div>
         </div><div class="filters-actions"><button class="btn btn-outline" id="clearObservationFilters" type="button">Limpar filtros</button><button class="btn btn-primary" id="applyObservationFilters" type="button"><i class="fas fa-filter" aria-hidden="true"></i> Aplicar filtros</button></div></div></div>
@@ -419,11 +419,11 @@
       $('reportDetailScope').textContent=`${chartPeriodLabel(appliedFilters)} · ${printerScope} · ${supplyScope}`;
       renderDetailRows(type);
       const modal=$('reportDetailModal');modal.hidden=false;modal.setAttribute('aria-hidden','false');modal.dataset.returnFocus=trigger?.id||'';
-      document.body.classList.add('eco-modal-open');modal.querySelector('[role="dialog"]').focus();
+      document.body.classList.add('app-modal-open');modal.querySelector('[role="dialog"]').focus();
     }
     function closeReportDetail() {
       const modal=$('reportDetailModal');if(modal.hidden)return;
-      const returnId=modal.dataset.returnFocus;modal.hidden=true;modal.setAttribute('aria-hidden','true');document.body.classList.remove('eco-modal-open');
+      const returnId=modal.dataset.returnFocus;modal.hidden=true;modal.setAttribute('aria-hidden','true');document.body.classList.remove('app-modal-open');
       (returnId?$(returnId):null)?.focus();
     }
     function buildCatalogs() {
@@ -1031,7 +1031,7 @@
     $('openCsvReport').addEventListener('click',openCsvReportPage);
     document.querySelectorAll('[data-summary]').forEach(button=>button.addEventListener('click',()=>openReportDetail(button.dataset.summary,button)));
     $('closeReportDetail').addEventListener('click',closeReportDetail);
-    $('reportDetailModal').addEventListener('click',event=>{if(event.target.matches('[data-close-report-detail]'))closeReportDetail()});
+    $('reportDetailModal').addEventListener('click',event=>{if(event.target.matches('[data-app-modal-close]'))closeReportDetail()});
     PrintersShell.on(document,'keydown',event=>{if(event.key==='Escape'&&!$('reportDetailModal').hidden)closeReportDetail()});
     $('periodPresets').addEventListener('click',event=>{const button=event.target.closest('button[data-period]');if(!button)return;setPeriod(button.dataset.period);if(button.dataset.period!=='custom')applyReportFilters();else if($('globalFrom').value&&$('globalTo').value)applyReportFilters()});
     ['globalFrom','globalTo'].forEach(id=>$(id).addEventListener('change',()=>{if($('periodPresets').querySelector('button.active')?.dataset.period==='custom'&&$('globalFrom').value&&$('globalTo').value)applyReportFilters()}));
@@ -1045,10 +1045,10 @@
     ['compareMetric','compareGrouping','compareType','compareSortOrder'].forEach(id=>$(id).addEventListener('change',renderCompareChart));
     PrintersShell.on(document,'pointerdown',event=>{document.querySelectorAll('details.check-picker[open]').forEach(picker=>{if(!picker.contains(event.target))picker.open=false})});
     const observationFiltersModal=$('observationFiltersModal');
-    const closeObservationFilters=()=>{observationFiltersModal.style.display='none';observationFiltersModal.setAttribute('aria-hidden','true')};
-    $('openObservationFilters').addEventListener('click',()=>{observationFiltersModal.style.display='block';observationFiltersModal.setAttribute('aria-hidden','false');$('observationFrom').focus()});
+    const closeObservationFilters=()=>{if(observationFiltersModal.hidden)return;observationFiltersModal.hidden=true;observationFiltersModal.setAttribute('aria-hidden','true');document.body.classList.remove('app-modal-open');$('openObservationFilters').focus()};
+    $('openObservationFilters').addEventListener('click',()=>{observationFiltersModal.hidden=false;observationFiltersModal.setAttribute('aria-hidden','false');document.body.classList.add('app-modal-open');$('observationFrom').focus()});
     $('closeObservationFilters').addEventListener('click',closeObservationFilters);
-    observationFiltersModal.addEventListener('click',event=>{if(event.target===observationFiltersModal)closeObservationFilters()});
+    observationFiltersModal.addEventListener('click',event=>{if(event.target===observationFiltersModal||event.target.matches('[data-app-modal-close]'))closeObservationFilters()});
     $('applyObservationFilters').addEventListener('click',()=>{observationPage=1;renderObservations();closeObservationFilters()});
     $('clearObservationFilters').addEventListener('click',()=>{['observationFrom','observationTo','observationSearch'].forEach(id=>$(id).value='');$('observationPrinter').value='';$('observationSupply').value='';observationPage=1;renderObservations();closeObservationFilters()});
     $('observationSearch').addEventListener('input',()=>{observationPage=1;renderObservations()});

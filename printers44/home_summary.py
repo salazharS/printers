@@ -528,6 +528,7 @@ def build_summary(root=None, today=None):
         "policy": policy_payload(policy),
         "regional": policy.regional,
         "ecoFactors": policy.eco_factors,
+        "ecoComparisons": policy.eco_comparisons,
         "recentRecords": _recent_records(all_records),
         "recentReplacements": _recent_replacements(all_records),
     }

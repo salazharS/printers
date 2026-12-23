@@ -74,4 +74,5 @@ def policy_payload(policy: Policy) -> dict:
         "tonerPurchaseWorkdays": policy.toner_purchase_workdays,
         "regional": policy.regional,
         "ecoFactors": policy.eco_factors,
+        "ecoComparisons": policy.eco_comparisons,
     }

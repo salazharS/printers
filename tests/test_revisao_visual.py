@@ -510,11 +510,22 @@ class EcoFlorestaTests(unittest.TestCase):
         self.assertIn("prefers-reduced-motion:reduce){.eco-hero", html)
         # Ceu bem lento (240s por sentido); so a coloracao desacelerou.
         self.assertIn("eco-sky-stage 240s ease-in-out infinite alternate", html)
-        # Ceu surge bem lentamente: fade-in longo da camada do ceu
-        # (gradiente + sol/lua) sobre a base do tema, sem flash.
-        self.assertIn("@keyframes eco-sky-in", html)
+        # Fog do ceu surge bem lentamente (fade da camada de cor e
+        # transicao do --eco-degrade posto pelo JS, sem salto); lua/
+        # sol/estrelas estaticos, sempre visiveis, sem fade nem drift.
+        self.assertIn("@keyframes eco-fog-in", html)
         self.assertIn(".eco-hero::before", html)
-        self.assertIn("eco-sky-in 16s ease-out both", html)
+        self.assertIn("eco-fog-in 16s ease-out both", html)
+        self.assertIn("@property --eco-degrade", html)
+        self.assertIn("transition:--eco-degrade 16s ease", html)
+        self.assertNotIn(".eco-sky{animation:", html)
+        self.assertNotIn("eco-drift", html)
+        # Cards ECO clicaveis: modal comparativo padronizado, fatores
+        # da politica (ecoComparisons), valores do periodo real.
+        for marker in ("data-eco-compare", "ecoCompareModal", "app-modal",
+                       "ecoComparisons", "footballFieldM2",
+                       "olympicPoolLiters", "carCo2KgPerKm"):
+            self.assertIn(marker, html)
         # Card ECO da home com mini-floresta na mesma identidade.
         home = (ROOT / "web" / "home.html").read_text(encoding="utf-8")
         for marker in ("homeEcoForest", "homeEcoTrees", "@keyframes homeEcoGrow",
@@ -524,7 +535,8 @@ class EcoFlorestaTests(unittest.TestCase):
         # Mini-floresta full-bleed: ocupa toda a largura do card,
         # sem letterbox lateral (altura proporcional ao viewBox).
         self.assertIn("margin:0 -1.5rem .65rem", home)
-        self.assertIn(".home-eco-forest svg{display:block;width:100%;height:clamp(58px,10vw,88px)}", home)
+        self.assertIn(".home-eco-forest svg{position:relative;z-index:1;display:block;width:100%;height:clamp(58px,10vw,88px)}", home)
+        self.assertIn("homeEcoFogIn 16s ease-out both", home)
         # Responsivo: viewBox dinamico nas duas cenas (ResizeObserver),
         # arvores redistribuidas sem deformar em qualquer largura.
         self.assertIn("layoutEcoScene", html)
@@ -532,3 +544,100 @@ class EcoFlorestaTests(unittest.TestCase):
         self.assertIn("layoutHomeEco", home)
         self.assertIn("ResizeObserver", home)
         self.assertNotIn(".home-eco-forest svg{display:block;width:100%;height:64px}", home)
+
+
+class ModaisPadronizadosTests(unittest.TestCase):
+    """Padronização dos modais (2026-12-23): um único padrão .app-modal*
+    em Início, Relatórios, Consumíveis e Trocas, inspirado nos modais do
+    painel de impressoras — que segue intacto no padrão .modal próprio."""
+
+    PAGINAS = ("web/home.html", "web/consumables_dashboard.html",
+               "web/toner_dashboard.html", "web/trocas_dashboard.html")
+
+    def test_padrao_unico_no_css_compartilhado(self):
+        theme = (ROOT / "web/app_theme.css").read_text("utf-8")
+        # Backdrop, dialog, cabeçalho brand, corpo, rodapé e scroll lock.
+        for marker in ("body .app-modal.app-modal", "backdrop-filter:blur(5px)",
+                       "width:min(800px,100%)", "border-radius:12px",
+                       "animation:modalSlideIn .3s ease",
+                       "background:var(--theme-brand,#0053a5)",
+                       "body .app-modal .app-modal-body",
+                       "body .app-modal .app-modal-footer",
+                       "body.app-modal-open,body.eco-modal-open{overflow:hidden}",
+                       "body .app-modal .filters-grid",
+                       "body .app-modal .app-modal-details"):
+            self.assertIn(marker, theme)
+        # Responsivo e movimento reduzido.
+        self.assertIn("@media(max-width:600px){body .app-modal.app-modal", theme)
+        self.assertIn("prefers-reduced-motion:reduce){body .app-modal "
+                      ".app-modal-dialog", theme)
+        # Filtros de relatórios não têm mais modal próprio divergente.
+        self.assertNotIn("body.reports-dashboard .modal{", theme)
+        self.assertNotIn("body.reports-dashboard .modal-header{", theme)
+
+    def test_paginas_usam_so_o_padrao(self):
+        import re
+        for pagina in self.PAGINAS:
+            html = (ROOT / pagina).read_text("utf-8")
+            self.assertIn('class="app-modal', html, pagina)
+            self.assertIn('app-modal-backdrop" data-app-modal-close', html,
+                          pagina)
+            self.assertIn('role="dialog" aria-modal="true" '
+                          'aria-labelledby=', html, pagina)
+            self.assertIn("app-modal-header", html, pagina)
+            self.assertIn("app-modal-close", html, pagina)
+            self.assertIn("app-modal-body", html, pagina)
+            # Scroll lock no JS da página (em Trocas, no arquivo externo).
+            js = html + (ROOT / "web/exchanges_dashboard.js").read_text("utf-8")
+            self.assertIn("app-modal-open", js, pagina)
+            # Nenhum resquício dos padrões antigos.
+            for antigo in (r"eco-modal", r"eco-close", r"eco-title-mark",
+                           r'class="modal[\s"]', r"(?<!app-)modal-content",
+                           r"(?<!app-)modal-header", r"(?<!app-)modal-title",
+                           r"(?<!app-)modal-body", r"printer-filters-modal"):
+                self.assertIsNone(re.search(antigo, html),
+                                  f"{pagina}: {antigo}")
+
+    def test_painel_impressoras_intacto_sem_vazamento(self):
+        printers = (ROOT / "web/printer_dashboard.html").read_text("utf-8")
+        self.assertIn('class="modal printer-filters-modal"', printers)
+        self.assertNotIn("app-modal", printers)
+        theme = (ROOT / "web/app_theme.css").read_text("utf-8")
+        self.assertIn("body.printer-dashboard .printer-filters-modal{",
+                      theme)
+
+    def test_shell_reconhece_app_modal(self):
+        shell = (ROOT / "web/auth_ui.js").read_text("utf-8")
+        self.assertIn("closest('.modal,.app-modal,.eco-modal,"
+                      ".columns-modal')", shell)
+        self.assertIn("button.app-modal-close", shell)
+        self.assertIn("classList.remove('app-modal-open','eco-modal-open')",
+                      shell)
+
+    def test_consumiveis_preserva_agrupamento_expansivel(self):
+        html = (ROOT / "web/toner_dashboard.html").read_text("utf-8")
+        self.assertIn("toner-modal-group", html)
+        self.assertIn("toner-modal-row", html)
+        self.assertIn("aria-expanded", html)
+        self.assertIn('id="tonerModalDescription"', html)
+
+    def test_trocas_tem_detalhe_acessivel_da_troca(self):
+        html = (ROOT / "web/trocas_dashboard.html").read_text("utf-8")
+        self.assertIn('id="exchangeDetailModal"', html)
+        self.assertIn('id="exchangeDetailList"', html)
+        self.assertIn('id="closeExchangeDetailFooter"', html)
+        js = (ROOT / "web/exchanges_dashboard.js").read_text("utf-8")
+        self.assertIn("openExchangeDetail", js)
+        self.assertIn("exchange-detail", js)
+        self.assertIn("aria-haspopup','dialog'", js)
+        self.assertIn("aria-controls','exchangeDetailModal'", js)
+        # Dados do evento já disponíveis, sem backend novo.
+        for campo in ("detectedAt", "serial", "consumableName", "manualEntry",
+                      "pagesSincePreviousReplacement", "pagesCycleStatus",
+                      "registeredAt", "pageCounter", "previousLevel"):
+            self.assertIn(campo, js)
+        # Detalhe montado com textContent, nunca innerHTML com dado.
+        detalhe = js[js.index("const openExchangeDetail"):]
+        detalhe = detalhe[:detalhe.index("const openEdit")]
+        self.assertIn("textContent", detalhe)
+        self.assertNotIn("innerHTML", detalhe)

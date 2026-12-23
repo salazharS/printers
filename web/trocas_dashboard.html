@@ -22,8 +22,9 @@
     body.exchanges-dashboard .exchange-date-unknown{display:inline-flex;padding:.22rem .5rem;border-radius:20px;background:color-mix(in srgb,var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,#c43d3d))))))) 16%,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,#ffffff))))))));color:var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,#c43d3d)))))));font-size:.78rem;font-weight:650}
     body.exchanges-dashboard .exchange-empty{padding:2rem;text-align:center;color:var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,#5b6b7c)))))))}
     body.exchanges-dashboard .exchange-error{margin:1rem 0;padding:.85rem 1rem;border:1px solid var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,#dfe7ef)))))));border-radius:8px;background:color-mix(in srgb,var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,#c43d3d))))))) 8%,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,#ffffff))))))));color:var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,#c43d3d)))))))}
-    body.exchanges-dashboard .exchange-modal-content{max-width:700px}
-    body.exchanges-dashboard .exchange-filters-modal .modal-content{max-width:760px}
+    body.exchanges-dashboard .exchange-actions-cell{display:flex;align-items:center;gap:.45rem;white-space:nowrap}
+    body.exchanges-dashboard .exchange-actions-cell .btn-icon{width:36px;height:36px}
+    body.exchanges-dashboard .exchange-row{cursor:pointer}
     body.exchanges-dashboard .exchange-date-option{display:flex;align-items:center;gap:.55rem;color:var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,#5b6b7c)))))));font-size:.9rem}
     body.exchanges-dashboard .exchange-date-option input{width:17px;height:17px;accent-color:var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,#1767a8)))))))}
     body.exchanges-dashboard .exchange-actions{display:flex;align-items:center;gap:.45rem;white-space:nowrap}
@@ -57,7 +58,7 @@
         <h2 id="exchangeHistoryTitle">Trocas</h2>
         <div class="table-actions">
           <label class="printer-search"><i class="fas fa-search" aria-hidden="true"></i><input id="exchangeSearch" type="search" placeholder="Buscar troca..." aria-label="Buscar troca"></label>
-          <button class="btn-icon filter-trigger" type="button" id="openExchangeFilters" title="Filtrar trocas" aria-label="Abrir filtros" aria-haspopup="dialog"><i class="fas fa-filter" aria-hidden="true"></i></button>
+          <button class="btn-icon filter-trigger" type="button" id="openExchangeFilters" title="Filtrar trocas" aria-label="Abrir filtros" aria-haspopup="dialog" aria-controls="exchangeFiltersModal"><i class="fas fa-filter" aria-hidden="true"></i></button>
           <label class="rows-per-page"><span>Exibir</span><select id="exchangeRowsPerPage" aria-label="Trocas por página"><option value="20">20</option><option value="25">25</option><option value="50">50</option><option value="100">100</option></select></label>
         </div>
       </div>
@@ -66,10 +67,11 @@
     </section>
     <p id="exchangeError" class="exchange-error" role="alert" hidden></p>
   </main>
-  <div class="modal printer-filters-modal exchange-filters-modal" id="exchangeFiltersModal" aria-hidden="true">
-    <section class="modal-content" role="dialog" aria-modal="true" aria-labelledby="exchangeFiltersTitle">
-      <div class="modal-header"><h2 class="modal-title" id="exchangeFiltersTitle">Filtros de trocas</h2><button class="close" id="closeExchangeFilters" type="button" aria-label="Fechar">&times;</button></div>
-      <div class="modal-body"><div class="filters-section"><div class="filters-grid">
+  <div class="app-modal" id="exchangeFiltersModal" aria-hidden="true" hidden>
+    <div class="app-modal-backdrop" data-app-modal-close></div>
+    <section class="app-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="exchangeFiltersTitle" aria-describedby="exchangeFiltersDescription" tabindex="-1">
+      <header class="app-modal-header"><span class="app-modal-icon"><i class="fas fa-filter" aria-hidden="true"></i></span><div class="app-modal-heading"><h2 id="exchangeFiltersTitle">Filtros de trocas</h2><p id="exchangeFiltersDescription">Refine as trocas exibidas no histórico.</p></div><button class="app-modal-close" id="closeExchangeFilters" type="button" aria-label="Fechar filtros">&times;</button></header>
+      <div class="app-modal-body"><div class="filters-section"><div class="filters-grid">
         <div class="filter-group"><label for="exchangeFrom">Data inicial</label><input id="exchangeFrom" type="date"></div>
         <div class="filter-group"><label for="exchangeTo">Data final</label><input id="exchangeTo" type="date"></div>
         <div class="filter-group"><label for="exchangePrinter">Impressora</label><select id="exchangePrinter"><option value="">Todas as impressoras</option></select></div>
@@ -77,6 +79,14 @@
         <div class="filter-group"><label for="exchangeOrigin">Registro</label><select id="exchangeOrigin"><option value="">Todos</option><option value="manual">Manual</option><option value="automatic">Automático</option></select></div>
         <label class="exchange-date-option"><input id="exchangeUnknownOnly" type="checkbox"> Sem data conhecida</label>
       </div><p id="exchangeFilterMessage" class="form-message" role="status"></p><div class="filters-actions"><button class="btn btn-outline" id="clearExchangeFilters" type="button">Limpar filtros</button><button class="btn btn-primary" id="applyExchangeFilters" type="button"><i class="fas fa-filter" aria-hidden="true"></i> Aplicar filtros</button></div></div></div>
+    </section>
+  </div>
+  <div class="app-modal" id="exchangeDetailModal" aria-hidden="true" hidden>
+    <div class="app-modal-backdrop" data-app-modal-close></div>
+    <section class="app-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="exchangeDetailTitle" aria-describedby="exchangeDetailDescription" tabindex="-1">
+      <header class="app-modal-header"><span class="app-modal-icon"><i class="fas fa-arrows-rotate" aria-hidden="true"></i></span><div class="app-modal-heading"><h2 id="exchangeDetailTitle">Detalhes da troca</h2><p id="exchangeDetailDescription"></p></div><button class="app-modal-close" id="closeExchangeDetail" type="button" aria-label="Fechar detalhes">&times;</button></header>
+      <div class="app-modal-body"><dl class="app-modal-details" id="exchangeDetailList"></dl></div>
+      <footer class="app-modal-footer"><button class="btn btn-outline" id="closeExchangeDetailFooter" type="button">Fechar</button></footer>
     </section>
   </div>
   <script src="exchanges_dashboard.js"></script>
