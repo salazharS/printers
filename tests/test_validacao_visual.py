@@ -120,6 +120,10 @@ class ContratosVisuaisTests(unittest.TestCase):
         self.assertIn("factors=null", eco)
         self.assertIn("has=known.length>0&&!!factors", eco)
         self.assertIn("renderForest(has?total*factors.trees:0,has)", eco)
+        # Banner fixo sem fatores: paginas do total geral, estimados
+        # do balao como '—' (grandHas exige fatores), nunca zero.
+        self.assertIn("const grandHas=latestCounters.size>0&&!!factors", eco)
+        self.assertIn("value:grandHas?", eco)
 
 
 class AjustesVisuaisTests(unittest.TestCase):

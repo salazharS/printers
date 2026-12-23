@@ -306,7 +306,7 @@
           printers=records.filter(item=>item.serial).sort((a,b)=>a.name.localeCompare(b.name,regionalLocale));
           printers.forEach(printer=>{if(printer.counter!==null)latestCounters.set(printer.serial,printer.counter);observations.push(...printer.readings)});
           const select=$('ecoPrinter');printers.forEach(printer=>select.add(new Option(printer.name,printer.serial)));
-          $('ecoApply').disabled=false;render();
+          $('ecoApply').disabled=false;updateBanner();render();
         }catch(error){$('ecoNotice').textContent='Não foi possível carregar o histórico de impressões. Abra esta página pelo serviço Printers e tente novamente.';$('ecoNotice').classList.add('show');$('ecoCoverage').textContent='Dados indisponíveis';$('ecoPrinterRows').innerHTML='<tr><td class="eco-empty" colspan="5">Histórico indisponível.</td></tr>';console.error(error)}
       }
       function pageRows(){
@@ -317,16 +317,24 @@
       const compact=value=>{if(value>=1e6)return `${new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:1}).format(value/1e6)} mi`;if(value>=1e3)return `${new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:1}).format(value/1e3)} mil`;return numberFormat.format(value)};
       const currency=value=>new Intl.NumberFormat(regionalLocale,{style:'currency',currency:regionalCurrency}).format(value);
       const co2=value=>{const kg=value*factors.co2;return kg>=1000?`${new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:1}).format(kg/1000)} t`:`${new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:2}).format(kg)} kg`};
-      function updateHero(total,has,knownCount){
-        $('ecoPages').textContent=knownCount>0?compact(total):'—';
+      /* Banner fixo no total geral (Felipe, 2026-12-23): paginas e
+         balao branco sempre da leitura mais recente de TODAS as
+         impressoras (latestCounters), ignorando filtro de periodo e
+         de impressora. So e chamado no carregamento; aplicar/limpar
+         filtro nao troca os valores nem reinicia a rotacao. A
+         floresta, os cards, a tabela e os modais seguem o filtro
+         em render(). Sem fatores/contadores: '—', nunca zero. */
+      function updateBanner(){
+        const grandTotal=[...latestCounters.values()].reduce((sum,value)=>sum+value,0);
+        const grandHas=latestCounters.size>0&&!!factors;
+        $('ecoPages').textContent=latestCounters.size>0?compact(grandTotal):'—';
         spotlightMetrics=[
-          {label:'Equivalente em árvores',value:has?`${new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:2}).format(total*factors.trees)} eq.`:'—',icon:'fa-tree'},
-          {label:'Custo estimado do papel',value:has?currency(total*factors.paper):'—',icon:'fa-coins'},
-          {label:'Água associada',value:has?`${compact(total*factors.water)} L`:'—',icon:'fa-droplet'},
-          {label:'CO₂e emitido pelo papel',value:has?co2(total):'—',icon:'fa-cloud'},
+          {label:'Equivalente em árvores',value:grandHas?`${new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:2}).format(grandTotal*factors.trees)} eq.`:'—',icon:'fa-tree'},
+          {label:'Custo estimado do papel',value:grandHas?currency(grandTotal*factors.paper):'—',icon:'fa-coins'},
+          {label:'Água associada',value:grandHas?`${compact(grandTotal*factors.water)} L`:'—',icon:'fa-droplet'},
+          {label:'CO₂e emitido pelo papel',value:grandHas?co2(grandTotal):'—',icon:'fa-cloud'},
         ];
-        spotlightIndex=0;showSpotlightMetric(spotlightIndex);
-        renderForest(has?total*factors.trees:0,has);
+        showSpotlightMetric(spotlightIndex);
       }
       function render(){
         const rows=pageRows(),known=rows.filter(item=>item.pages!==null),total=known.reduce((sum,item)=>sum+item.pages,0),has=known.length>0&&!!factors;ecoTotals=has?{pages:total,trees:total*factors.trees,water:total*factors.water,co2Kg:total*factors.co2,cost:total*factors.paper}:null;
@@ -335,7 +343,7 @@
         $('ecoScopeLabel').textContent=label;
         $('ecoWater').textContent=has?`${compact(total*factors.water)} L`:'—';$('ecoCo2').textContent=has?co2(total):'—';$('ecoTrees').textContent=has?`${new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:2}).format(total*factors.trees)} eq.`:'—';$('ecoCost').textContent=has?currency(total*factors.paper):'—';
         $('ecoCoverage').textContent=`Contadores disponíveis para ${known.length} de ${rows.length} impressoras`;
-        updateHero(total,has,known.length);
+        renderForest(has?total*factors.trees:0,has);
         const body=$('ecoPrinterRows'),foot=$('ecoPrinterFoot');body.replaceChildren();foot.replaceChildren();
         if(!rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=5;td.className='eco-empty';td.textContent='Nenhuma impressora disponível para os filtros.';tr.append(td);body.append(tr);return}
         rows.sort((a,b)=>(b.pages??-1)-(a.pages??-1)||a.printer.name.localeCompare(b.printer.name,regionalLocale)).forEach(item=>{

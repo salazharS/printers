@@ -503,6 +503,29 @@ class EcoFlorestaTests(unittest.TestCase):
         self.assertIn("is-desert", html)
         self.assertIn("--eco-degrade", html)
         self.assertIn("renderForest(has?total*factors.trees:0,has)", html)
+        # Banner fixo no total geral (Felipe, 2026-12-23): paginas e
+        # balao branco da leitura mais recente de TODAS as impressoras
+        # (latestCounters), ignorando periodo e impressora; floresta,
+        # cards, tabela e modais (ecoTotals) seguem o filtro. Filtrar
+        # nao reinicia a rotacao do balao.
+        self.assertIn("function updateBanner()", html)
+        self.assertIn("const grandTotal=[...latestCounters.values()]", html)
+        self.assertIn("const grandHas=latestCounters.size>0&&!!factors", html)
+        self.assertIn("$('ecoPages').textContent=latestCounters.size>0?compact(grandTotal):'—'", html)
+        for marker in ("grandTotal*factors.trees", "grandTotal*factors.paper",
+                       "grandTotal*factors.water", "co2(grandTotal)"):
+            self.assertIn(marker, html)
+        self.assertIn("updateBanner();render();", html)
+        self.assertNotIn("updateHero", html)
+        self.assertNotIn("spotlightIndex=0;showSpotlightMetric", html)
+        # render() (filtrado) nao toca banner/balao: so floresta/cards/
+        # tabela/modais a partir do total do periodo.
+        render_body = html.split("function render(){", 1)[1].split(
+            "const periodNames=", 1)[0]
+        self.assertNotIn("ecoPages", render_body)
+        self.assertNotIn("spotlightMetrics", render_body)
+        self.assertIn("ecoTotals=has?{pages:total", render_body)
+        self.assertIn("renderForest(has?total*factors.trees:0,has)", render_body)
         # Animação sutil de entrada: fade/subida, árvores do chão em
         # ordem embaralhada, céu lento; reduced-motion desliga tudo.
         for marker in ("@keyframes eco-rise", "@keyframes eco-grow",
