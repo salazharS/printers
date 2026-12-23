@@ -317,6 +317,39 @@ class DetailServiceTests(unittest.TestCase):
         self.assertEqual([], payload["consumables"])
         self.assertEqual(500, payload["kpis"]["pagesThisMonth"])
 
+    def test_manufacturer_name_and_subtitle_without_duplication(self):
+        from printers44.app_services import get_catalog, get_printer_status
+        from printers44.printer_profiles import (
+            manufacturer_display_name, manufacturer_model_subtitle)
+        payload = self.detail()
+        self.assertEqual("Brother", payload["printer"]["manufacturerName"])
+        self.assertEqual("Brother MFC-Exemplo",
+                         payload["printer"]["subtitle"])
+        # Modelo já prefixado (nome ou id) não duplica o fabricante.
+        self.assertEqual(
+            "Brother DCP-Exemplo",
+            manufacturer_model_subtitle(
+                "brother", "Brother DCP-Exemplo", str(self.root)))
+        self.assertEqual(
+            "Brother DCP-Exemplo",
+            manufacturer_model_subtitle(
+                "brother", "brother DCP-Exemplo", str(self.root)))
+        # Sem perfil: capitalização genérica, sem hardcode por marca.
+        self.assertEqual("Acme Print",
+                         manufacturer_display_name("acme-print",
+                                                   str(self.root)))
+        self.assertEqual("", manufacturer_model_subtitle("", "", str(self.root)))
+        self.assertEqual("MFC-Exemplo", manufacturer_model_subtitle(
+            "", "MFC-Exemplo", str(self.root)))
+        # Catálogo e status expõem o nome para a coluna Fabricante.
+        catalog = {item["serial"]: item
+                   for item in get_catalog(str(self.root))["printers"]}
+        self.assertEqual("Brother", catalog["S1"]["manufacturerName"])
+        status = {item["serial"]: item
+                  for item in get_printer_status(str(self.root))["printers"]}
+        self.assertEqual("brother", status["S1"]["manufacturer"])
+        self.assertEqual("Brother", status["S1"]["manufacturerName"])
+
     def test_missing_and_unknown_serial(self):
         from printers44.app_services import ApiError, get_printer_detail
         with self.assertRaises(ApiError) as caught:
@@ -494,13 +527,36 @@ class DetailFrontendContractTests(unittest.TestCase):
                      "Impressora offline", "kpiCounter",
                      "productionMode", "exchangeModal"):
             self.assertNotIn(gone, self.page, gone)
-        # Status embaixo do nome (sem IP no cabeçalho; IP vai para o
-        # Resumo) e Voltar abaixo do status, à esquerda.
+        # Status ao lado do nome; subtítulo Fabricante + modelo
+        # embaixo (sem IP no cabeçalho; IP vai para o Resumo) e
+        # Voltar abaixo do subtítulo, à esquerda.
         self.assertNotIn('id="printerIp"', self.page)
+        self.assertIn('class="pd-title-row"', self.page)
         self.assertLess(self.page.index('id="printerName"'),
                         self.page.index('id="statusBadge"'))
         self.assertLess(self.page.index('id="statusBadge"'),
+                        self.page.index('id="printerSubtitle"'))
+        self.assertLess(self.page.index('id="printerSubtitle"'),
                         self.page.index('class="settings-detail-toolbar"'))
+        self.assertIn("printer.subtitle", self.page)
+        # Voltar e ações na mesma fileira abaixo do subtítulo.
+        self.assertIn('class="pd-toolbar"', self.page)
+        self.assertIn(".pd-toolbar{display:flex;align-items:center;"
+                      "justify-content:space-between", self.css)
+        # Coluna Fabricante na tabela, antes de Modelo, com busca e
+        # larguras fixas sem sobreposição serial/modelo.
+        self.assertIn("<th>Fabricante</th>", self.dashboard)
+        self.assertLess(self.dashboard.index("<th>Fabricante</th>"),
+                        self.dashboard.index("<th>Modelo</th>"))
+        self.assertIn("printer.manufacturerName", self.dashboard)
+        self.assertIn("cell.colSpan = 10", self.dashboard)
+        self.assertIn('th[data-column-key="fabricante"]{width:125px}',
+                      self.css)
+        self.assertIn("table-layout:fixed", self.css)
+        self.assertNotIn("printers-table{table-layout:auto}", self.css)
+        self.assertIn("td.printer-serial-cell", self.css)
+        columns_js = (WEB / "table_columns.js").read_text(encoding="utf-8")
+        self.assertIn("Coluna nova", columns_js)
         self.assertIn("['IP', printer.ip]", self.page)
         display_js = (WEB / "maintenance_display.js").read_text(
             encoding="utf-8")

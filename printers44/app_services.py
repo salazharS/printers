@@ -23,12 +23,16 @@ def get_catalog(root=None):
         # Instalação nova, sem impressora cadastrada: catálogo vazio é
         # estado válido da tela, não erro 500.
         printers = []
+    from .printer_profiles import manufacturer_display_name
     result = []
     for printer in printers:
         consumables = monitored_consumables(root, printer)
         result.append({
             "id": printer.get("id"), "name": printer.get("name"), "shortName": printer.get("shortName", ""), "serial": printer.get("serial"),
-            "model": printer.get("model"), "manufacturer": printer.get("manufacturer", ""), "ip": printer.get("ip"),
+            "model": printer.get("model"), "manufacturer": printer.get("manufacturer", ""),
+            "manufacturerName": manufacturer_display_name(
+                printer.get("manufacturer", ""), root),
+            "ip": printer.get("ip"),
             "assetTag": printer.get("assetTag", ""), "location": printer.get("location", ""),
             "macAddress": printer.get("macAddress", ""), "baseUrl": sanitized_base_url(printer.get("baseUrl")),
             "maintenancePath": printer.get("maintenancePath", ""),
@@ -571,6 +575,12 @@ def get_printer_status(root=None):
                     "printerPoolName", "assetTag"):
             if not enriched.get(key) and cadastro.get(key):
                 enriched[key] = cadastro[key]
+        # Coluna Fabricante da tabela: id do perfil + nome de
+        # exibição derivado aqui, a tela só renderiza.
+        from .printer_profiles import manufacturer_display_name
+        enriched["manufacturer"] = manufacturer
+        enriched["manufacturerName"] = manufacturer_display_name(
+            manufacturer, root)
         printers.append(enriched)
     counts = {"total": len(printers), "online": 0, "alerta": 0,
               "error": 0, "offline": 0}
@@ -1027,6 +1037,12 @@ def get_printer_detail(serial, root=None, today=None):
         "printerPoolId": registered.get("printerPoolId") or "",
         "printerPoolName": registered.get("printerPoolName") or "",
     }
+    from .printer_profiles import (manufacturer_display_name,
+                                   manufacturer_model_subtitle)
+    printer["manufacturerName"] = manufacturer_display_name(
+        printer["manufacturer"], root)
+    printer["subtitle"] = manufacturer_model_subtitle(
+        printer["manufacturer"], printer["model"], root)
     pool_id = str(printer["printerPoolId"] or "")
     pool = next((item for item in catalog.get("printerPools") or []
                  if str(item.get("id")) == pool_id), None) if pool_id else None

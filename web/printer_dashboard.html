@@ -124,7 +124,7 @@
             <div class="table-header">
                 <div class="table-title">Impressoras</div>
                 <div class="table-actions">
-                    <label class="printer-search"><i class="fas fa-search" aria-hidden="true"></i><input id="printerSearch" type="search" placeholder="Buscar impressora..." aria-label="Buscar por nome da impressora"></label>
+                    <label class="printer-search"><i class="fas fa-search" aria-hidden="true"></i><input id="printerSearch" type="search" placeholder="Buscar impressora..." aria-label="Buscar por nome, fabricante, modelo ou número de série"></label>
                     <button class="btn-icon filter-trigger" type="button" id="openPrinterFilters" title="Filtrar impressoras" aria-label="Abrir filtros" aria-haspopup="dialog"><i class="fas fa-filter" aria-hidden="true"></i></button>
                     <label class="rows-per-page"><span>Exibir</span><select id="rowsPerPage" aria-label="Impressoras por página">
                         <option value="20">20</option>
@@ -145,6 +145,7 @@
                             <th>Nome da Impressora</th>
                             <th>Patrimônio</th>
                             <th>Número de série</th>
+                            <th>Fabricante</th>
                             <th>Modelo</th>
                             <th>Localização</th>
                             <th>Status</th>
@@ -680,7 +681,7 @@
             if (pageData.length === 0) {
                 const row = document.createElement('tr');
                 const cell = document.createElement('td');
-                cell.colSpan = 9;
+                cell.colSpan = 10;
                 cell.className = 'loading';
                 cell.textContent = 'Nenhuma impressora encontrada com os filtros aplicados.';
                 row.appendChild(cell);
@@ -695,10 +696,11 @@
                 const row = document.createElement('tr');
                 const safeId = Number(printer.id);
                 row.innerHTML = `
-                    <td><div class="printer-name"><a class="printer-name-link" href="printer.html?serial=${encodeURIComponent(printer.serial || '')}">${escapeHtml(printer.name)}</a></div><div class="printer-ip">${escapeHtml(printer.ip)}</div></td>
+                    <td class="printer-name-cell"><div class="printer-name"><a class="printer-name-link" href="printer.html?serial=${encodeURIComponent(printer.serial || '')}">${escapeHtml(printer.name)}</a></div><div class="printer-ip">${escapeHtml(printer.ip)}</div></td>
                     <td>${escapeHtml(printer.assetTag || '')}</td>
-                    <td>${escapeHtml(printer.serial || '')}</td>
-                    <td>${escapeHtml(printer.model || '')}</td>
+                    <td class="printer-serial-cell" title="${escapeHtml(printer.serial || '')}">${escapeHtml(printer.serial || '')}</td>
+                    <td class="printer-manufacturer-cell" title="${escapeHtml(printer.manufacturerName || printer.manufacturer || '')}">${escapeHtml(printer.manufacturerName || printer.manufacturer || '')}</td>
+                    <td class="printer-model-cell" title="${escapeHtml(printer.model || '')}">${escapeHtml(printer.model || '')}</td>
                     <td>${escapeHtml(printer.location || '')}</td>
                     <td><span class="status-badge status-${statusColor}" title="${escapeHtml(reachabilityDiagnostic(printer))}">${getStatusText(statusColor)}</span></td>
                     <td class="printer-pool-cell">${escapeHtml(printer.printerPoolName || 'Sem pool')}</td>
@@ -820,7 +822,8 @@
             })).filter(criteria => criteria.key && criteria.operator && criteria.targetText !== '')
               .map(criteria => ({...criteria, target: Number(criteria.targetText)}));
             filteredData = printersData.filter(printer => {
-                if (search && !String(printer.name || '').toLocaleLowerCase('pt-BR').includes(search)) return false;
+                if (search && ![printer.name, printer.manufacturerName, printer.manufacturer, printer.model, printer.serial]
+                    .some(value => String(value || '').toLocaleLowerCase('pt-BR').includes(search))) return false;
                 if (statusFilter && getStatusColor(printer) !== statusFilter) return false;
                 if (locationFilter && printer.location !== locationFilter) return false;
                 const metrics = getPrinterMetrics(printer);

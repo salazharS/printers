@@ -22,19 +22,22 @@
 
       <header class="page-heading report-page-heading">
         <div>
-          <h1 id="printerName">Carregando…</h1>
-          <div class="pd-status-row">
+          <div class="pd-title-row">
+            <h1 id="printerName">Carregando…</h1>
             <span class="status-badge" id="statusBadge" hidden></span>
           </div>
+          <p class="pd-subtitle" id="printerSubtitle" hidden></p>
+        </div>
+        <div class="pd-toolbar">
           <div class="settings-detail-toolbar">
             <a class="btn btn-back" href="printer_dashboard.html"><i class="fas fa-arrow-left" aria-hidden="true"></i> Voltar</a>
           </div>
-        </div>
-        <div class="button-row" id="printerActions">
+          <div class="button-row" id="printerActions">
           <a class="btn btn-primary" id="openExchange" href="exchange_add.html"><i class="fas fa-right-left" aria-hidden="true"></i> Registrar troca</a>
           <button class="btn-icon" type="button" id="openPrinterPage" title="Abrir página da impressora" aria-label="Abrir página da impressora" disabled><i class="fas fa-external-link-alt" aria-hidden="true"></i></button>
           <a class="btn-icon printer-edit" id="editPrinter" href="printer_add.html" title="Editar impressora" aria-label="Editar impressora"><i class="fas fa-pen" aria-hidden="true"></i></a>
           <button class="btn-icon printer-remove" type="button" title="Remover das impressoras" aria-label="Remover das impressoras" disabled><i class="fas fa-trash" aria-hidden="true"></i></button>
+          </div>
         </div>
       </header>
 
@@ -138,12 +141,15 @@
         document.title = 'Impressora · Printers';
       }
 
-      /* ---------- Cabeçalho: nome, status embaixo, Voltar abaixo ---------- */
+      /* ---------- Cabeçalho: nome + status, subtítulo, Voltar ---------- */
       function renderHeader() {
         const printer = detail.printer, status = detail.status;
         document.title = `${printer.name} · Printers`;
         $('breadcrumbName').textContent = printer.name;
         $('printerName').textContent = printer.name;
+        const subtitle = $('printerSubtitle');
+        subtitle.textContent = printer.subtitle || '';
+        subtitle.hidden = !printer.subtitle;
         const badge = $('statusBadge');
         badge.hidden = false;
         badge.className = `status-badge status-${status.displayStatus}`;

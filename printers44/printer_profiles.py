@@ -425,6 +425,62 @@ def get_profile(manufacturer_id, root=None):
     return next((item for item in load_profiles(root) if item["id"].casefold() == wanted), None)
 
 
+def _generic_manufacturer_name(manufacturer_id):
+    """Capitaliza um id sem perfil, sem hardcode por marca."""
+    words = [word for word in
+             str(manufacturer_id or "").replace("_", "-").split("-") if word]
+    return " ".join(word[:1].upper() + word[1:] for word in words)
+
+
+def manufacturer_display_name(manufacturer_id, root=None):
+    """Nome de exibição do fabricante/perfil, derivado uma vez.
+
+    O nome vem do perfil salvo (id "brother" -> "Brother"); leitura
+    sem semear arquivo. Sem perfil, capitaliza o id de forma
+    genérica. Valor que já é nome (com espaço/maiúscula) passa como
+    está.
+    """
+    raw = str(manufacturer_id or "").strip()
+    if not raw:
+        return ""
+    path = profile_path(root)
+    if os.path.isfile(path):
+        try:
+            with open(path, "r", encoding="utf-8") as handle:
+                data = json.load(handle)
+            for profile in data.get("manufacturers") or []:
+                if (isinstance(profile, dict)
+                        and str(profile.get("id") or "").casefold()
+                        == raw.casefold()
+                        and str(profile.get("name") or "").strip()):
+                    return str(profile["name"]).strip()
+        except (OSError, ValueError):
+            pass
+    if any(char.isspace() or char.isupper() for char in raw):
+        return raw
+    return _generic_manufacturer_name(raw)
+
+
+def manufacturer_model_subtitle(manufacturer_id, model, root=None):
+    """Subtítulo "Fabricante Modelo", sem duplicar o fabricante.
+
+    Modelo que já começa pelo fabricante (nome de exibição ou id)
+    não repete: "Brother DCP-..." continua uma vez só, com o nome
+    de exibição. Sem fabricante ou sem modelo, devolve o que houver.
+    """
+    name = manufacturer_display_name(manufacturer_id, root)
+    model_text = " ".join(str(model or "").split())
+    if not name:
+        return model_text
+    if not model_text:
+        return name
+    for prefix in (name, str(manufacturer_id or "").strip()):
+        if prefix and model_text.casefold().startswith(prefix.casefold()):
+            rest = model_text[len(prefix):].strip(" -–—")
+            return f"{name} {rest}".strip() if rest else name
+    return f"{name} {model_text}"
+
+
 def load_profiles_isolated(root=None):
     """Perfis válidos + erros por id: um fabricante inválido não derruba a frota.
 

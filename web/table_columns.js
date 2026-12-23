@@ -27,8 +27,17 @@
        escondia TODAS as colunas. Casa pelo slug sem o sufixo. */
     const migrate=k=>canonical.includes(k)?k:canonical.find(c=>c===String(k).replace(/-\d+$/,''));
     const savedOrder=(Array.isArray(saved.order)?saved.order:[]).map(migrate).filter(Boolean);
-    const order=[...fixed,...savedOrder.filter(k=>!fixed.includes(k)),...canonical.filter(k=>!fixed.includes(k)&&!savedOrder.includes(k))];
+    /* Coluna nova (fora da preferência salva) entra visível e na
+       posição canônica, não escondida no fim da tabela. */
+    const order=[...fixed,...savedOrder.filter(k=>!fixed.includes(k))];
+    canonical.forEach((key,index)=>{
+      if(fixed.includes(key)||order.includes(key))return;
+      let at=order.length;
+      for(let i=index-1;i>=0;i--){const pos=order.indexOf(canonical[i]);if(pos>=0){at=pos+1;break}}
+      order.splice(at,0,key);
+    });
     let visible=new Set(Array.isArray(saved.visible)?saved.visible.map(migrate).filter(Boolean):canonical);
+    canonical.forEach(key=>{if(!savedOrder.includes(key))visible.add(key)});
     if(!visible.size)visible=new Set(canonical); /* nunca tabela invisível */
     fixed.forEach(k=>visible.add(k));
     const cfg={key,canonical,fixed,order:[...new Set(order)],visible};configs.set(table,cfg);return cfg;

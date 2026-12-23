@@ -343,8 +343,8 @@ class GraficosEColunasTests(unittest.TestCase):
         # página dedicada printer.html, linkada por nome e chevron.
         theme = (ROOT / "web/app_theme.css").read_text("utf-8")
         page = (ROOT / "web/printer_dashboard.html").read_text("utf-8")
-        self.assertIn('th[data-column-key="consumiveis"]{width:340px}', theme)
-        self.assertIn('th[data-column-key="acoes"]{width:196px}', theme)
+        self.assertIn('th[data-column-key="consumiveis"]{width:285px}', theme)
+        self.assertIn('th[data-column-key="acoes"]{width:180px}', theme)
         self.assertNotIn(".printer-expansion-row", theme)
         self.assertIn("@keyframes printers-fill-grow", theme)
         # Fill só na abertura: animação restrita à classe temporária.

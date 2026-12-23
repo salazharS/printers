@@ -1591,16 +1591,19 @@ body.printer-dashboard .printers-table th{overflow:hidden;text-overflow:ellipsis
 
 /* Impressoras: larguras por coluna (não iguais), consumíveis largos para a
    esquerda, expansão inline ocupando a tabela toda e fill discreto. */
-body.printer-dashboard .printers-table{min-width:1360px}
-body.printer-dashboard .printers-table th[data-column-key="nome-da-impressora"]{width:200px}
-body.printer-dashboard .printers-table th[data-column-key="patrimonio"]{width:120px}
-body.printer-dashboard .printers-table th[data-column-key="numero-de-serie"]{width:165px}
-body.printer-dashboard .printers-table th[data-column-key="modelo"]{width:175px}
-body.printer-dashboard .printers-table th[data-column-key="localizacao"]{width:150px}
-body.printer-dashboard .printers-table th[data-column-key="status"]{width:135px}
+body.printer-dashboard .printers-table{min-width:1620px}
+body.printer-dashboard .printers-table th[data-column-key="nome-da-impressora"]{width:170px}
+body.printer-dashboard .printers-table th[data-column-key="patrimonio"]{width:110px}
+body.printer-dashboard .printers-table th[data-column-key="numero-de-serie"]{width:175px}
+body.printer-dashboard .printers-table th[data-column-key="fabricante"]{width:125px}
+body.printer-dashboard .printers-table th[data-column-key="modelo"]{width:170px}
+body.printer-dashboard .printers-table th[data-column-key="localizacao"]{width:135px}
+body.printer-dashboard .printers-table th[data-column-key="status"]{width:130px}
 body.printer-dashboard .printers-table th[data-column-key="pool-de-suprimentos"]{width:140px}
-body.printer-dashboard .printers-table th[data-column-key="consumiveis"]{width:340px}
-body.printer-dashboard .printers-table th[data-column-key="acoes"]{width:196px}
+body.printer-dashboard .printers-table th[data-column-key="consumiveis"]{width:285px}
+body.printer-dashboard .printers-table th[data-column-key="acoes"]{width:180px}
+body.printer-dashboard .printers-table td.printer-serial-cell,body.printer-dashboard .printers-table td.printer-manufacturer-cell,body.printer-dashboard .printers-table td.printer-model-cell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.printer-dashboard .printers-table td.printer-name-cell{overflow:visible;text-overflow:clip}
 body.printer-dashboard .printers-table th[hidden],body.printer-dashboard .printers-table td[hidden]{display:none}
 body.printer-dashboard .printers-table td.consumables-cell{max-width:none;overflow:visible;min-width:0}
 .consumable-meter{min-width:0}
@@ -1609,8 +1612,8 @@ body.printer-dashboard .printers-table td.consumables-cell{max-width:none;overfl
 body.printer-dashboard .animate-bars-once .consumable-fill{transform-origin:left center;animation:printers-fill-grow .7s ease-out}
 @keyframes printers-fill-grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 /* Expansão discreta do detalhe: altura + opacidade suaves. */
-body.printer-dashboard .printers-table{table-layout:auto}
-body.printer-dashboard .printers-table td{overflow:visible;text-overflow:clip}
+/* Layout fixo mantido: com table-layout:auto as larguras por coluna
+   eram ignoradas e serial/modelo se sobrepunham. */
 .status-badge{white-space:nowrap}
 .expansion-consumables{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
 .expansion-consumable-head strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1773,8 +1776,11 @@ body.printer-dashboard .printers-table td{overflow:visible;text-overflow:clip}
 
 /* Página dedicada da impressora (minimalista, protótipo aprovado):
    só grade/posicionamento; aparência dos componentes padronizados. */
-.printer-detail .pd-status-row{margin-top:.35rem}
-.printer-detail .page-heading .settings-detail-toolbar{margin:.9rem 0 0!important}
+.printer-detail .pd-title-row{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
+.printer-detail .pd-subtitle{margin:.3rem 0 0}
+.printer-detail .pd-toolbar{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;width:100%;margin-top:.9rem}
+.printer-detail .page-heading .settings-detail-toolbar{margin:0!important}
+.printer-detail .pd-toolbar .button-row{margin-left:auto}
 .printer-detail .page-heading .button-row{align-items:stretch;gap:.5rem}
 .printer-detail .page-heading .button-row .btn-primary{min-height:44px}
 .printer-detail .page-heading .button-row .btn-icon{width:44px;height:auto;min-height:44px;align-self:stretch;display:inline-flex;align-items:center;justify-content:center}
@@ -1837,6 +1843,7 @@ body.printer-dashboard .printer-name-link:hover{text-decoration:underline}
 }
 @media(max-width:600px){
   .printer-detail .breadcrumb{flex-wrap:wrap}
+  .printer-detail .pd-toolbar{gap:.6rem}
   .printer-detail .page-heading .button-row{flex-wrap:nowrap;width:100%}
   .printer-detail .page-heading .button-row .btn-primary{flex:1;padding:.55rem .7rem}
   .printer-detail .page-heading .button-row .btn-icon{width:40px;min-height:40px;flex:none}
