@@ -1090,7 +1090,7 @@ def get_printer_detail(serial, root=None, today=None):
             {"productionByPrinter": [{
                 "printer": printer["name"], "serial": canonical_serial,
                 "pages": 1}]},
-            month_limit=6, serial=canonical_serial)
+            month_limit=7, serial=canonical_serial)
     except Exception:
         logging.exception("Falha na série mensal da impressora")
         monthly = {"months": [], "valuesBySerial": {}, "partial": True}

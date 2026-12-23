@@ -53,7 +53,7 @@
 
             <article class="home-card" aria-labelledby="productionTitle">
               <header class="home-card-head">
-                <div class="home-card-title"><h2 id="productionTitle">Folhas impressas</h2><p id="productionSubtitle">Últimos 6 meses</p></div>
+                <div class="home-card-title"><h2 id="productionTitle">Folhas impressas</h2><p id="productionSubtitle">Últimos 7 meses</p></div>
                 <div class="home-card-tools"><div class="home-card-stat"><strong id="productionTotal">—</strong><span>páginas no período</span></div></div>
               </header>
               <div id="productionBody"><div class="home-empty" role="status">Carregando…</div></div>
@@ -209,7 +209,7 @@
         $('productionTotal').textContent = rows.length ? count(production.totalPages) : '—';
         $('productionSubtitle').textContent = rows.length
           ? `Últimos ${rows.length} ${rows.length === 1 ? 'mês' : 'meses'}`
-          : 'Últimos 6 meses';
+          : 'Últimos 7 meses';
         if (!rows.length) {
           host.append(el('div', 'home-empty', 'Ainda não há dois contadores válidos para calcular páginas por mês.'));
           return;

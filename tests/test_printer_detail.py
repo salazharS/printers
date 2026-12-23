@@ -214,6 +214,27 @@ class DetailServiceTests(unittest.TestCase):
         self.assertEqual(["Date", "Error"],
                          payload["errorHistory"]["columns"])
 
+    def test_production_window_is_seven_months(self):
+        # Histórico sintético de 9 meses (abr–dez): a janela da
+        # página dedicada é de 7 meses, corta os mais antigos e o
+        # total soma só as barras exibidas.
+        readings = (self.root / "data" / "history" / "printers" / "S1"
+                    / "readings" / "black.json")
+        observations = [
+            {"collectedAt": f"2026-{month:02d}-15T10:00:00",
+             "pageCounter": 1000 * (month - 3)}
+            for month in range(4, 13)]
+        write_json(readings, {
+            "consumable": {"key": "black", "name": "Black"},
+            "observations": observations})
+        production = self.detail()["production"]
+        self.assertEqual(
+            [f"2026-{month:02d}" for month in range(6, 13)],
+            [item["month"] for item in production["months"]])
+        self.assertEqual([1000] * 7,
+                         [item["pages"] for item in production["months"]])
+        self.assertEqual(7000, production["totalPages"])
+
     def test_consumables_canonical_without_duplication(self):
         payload = self.detail()
         by_type = {}
@@ -441,6 +462,8 @@ class DetailFrontendContractTests(unittest.TestCase):
         self.assertNotIn("max-width:1180px", self.css)
         self.assertIn('<main class="main-content home-dashboard">\n'
                       '      <nav class="breadcrumb"', self.page)
+        self.assertIn("Últimos 7 meses", self.page)
+        self.assertNotIn("Últimos 6 meses", self.page)
         self.assertIn("prefers-reduced-motion", self.css)
         exchange_js = (WEB / "exchange_add.js").read_text(encoding="utf-8")
         self.assertIn("params.get('serial')", exchange_js)
