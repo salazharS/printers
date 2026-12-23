@@ -613,6 +613,21 @@ class EcoFlorestaTests(unittest.TestCase):
         self.assertIn(".home-eco-forest svg{position:relative;z-index:1;display:block;width:100%;height:clamp(66px,11vw,96px)}", theme)
         self.assertIn("homeSummary?.ecoForest", home)
         self.assertIn("homeEcoFogIn 16s ease-out both", theme)
+        # Pinheiro escuro com contraste proprio (Felipe, 2026-12-23):
+        # token unico --eco-pine-dark nas duas cenas, mais profundo que
+        # o solo da frente (antes banner usava o mesmo --eco-pine do
+        # solo e a base sumia); pinheiro claro inalterado.
+        self.assertIn("--eco-pine-dark:color-mix(in srgb,"
+                      "var(--theme-success,#16845b) calc(60% - "
+                      "var(--eco-night,0)*14%),#041a12)", theme)
+        self.assertIn(".home-eco-forest .pine{fill:var(--eco-pine-dark)}",
+                      theme)
+        self.assertIn("var(--eco-degrade)*55%),var(--eco-pine-dark))", html)
+        self.assertIn(".eco-scene .hill-front{fill:color-mix(in srgb,"
+                      "var(--eco-sand) calc(var(--eco-degrade)*95%),"
+                      "var(--eco-pine))}", html)
+        self.assertIn(".home-eco-forest .pine-soft{fill:color-mix(in srgb,"
+                      "var(--h-success) 55%,var(--h-surface))}", theme)
         # Responsivo: viewBox dinamico nas duas cenas (ResizeObserver),
         # arvores redistribuidas sem deformar em qualquer largura.
         self.assertIn("layoutEcoScene", html)

@@ -1719,6 +1719,11 @@ body.printer-dashboard .animate-bars-once .consumable-fill{transform-origin:left
     .home-eco-tile strong{overflow:hidden;color:color-mix(in srgb,var(--h-success) 75%,var(--h-text));font-size:1.38rem;font-weight:760;letter-spacing:-.03em;line-height:1.1;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
 
 
+    /* Pinheiro escuro da floresta ECO (banner e home, fonte unica):
+       tom mais profundo que o solo da frente — antes os dois usavam o
+       mesmo verde e a base do pinheiro sumia no solo (Felipe,
+       2026-12-23). Pinheiro claro e resto da cena inalterados. */
+    :root{--eco-pine-dark:color-mix(in srgb,var(--theme-success,#16845b) calc(60% - var(--eco-night,0)*14%),#041a12)}
     /* Mini-floresta ECO na home (Felipe, 2026-12-22): mesma identidade
        da pagina ECO, so apresentacao; numeros vem do backend. */
     /* Fog do ceu em camada propria surgindo bem lentamente (16s);
@@ -1728,7 +1733,7 @@ body.printer-dashboard .animate-bars-once .consumable-fill{transform-origin:left
     .home-eco-forest svg{position:relative;z-index:1;display:block;width:100%;height:clamp(66px,11vw,96px)}
     .home-eco-forest .hill-back{fill:color-mix(in srgb,var(--h-success) 26%,var(--h-surface))}
     .home-eco-forest .hill-front{fill:color-mix(in srgb,var(--h-success) 52%,var(--h-surface))}
-    .home-eco-forest .pine{fill:color-mix(in srgb,var(--h-success) 72%,#06231a)}
+    .home-eco-forest .pine{fill:var(--eco-pine-dark)}
     .home-eco-forest .pine-soft{fill:color-mix(in srgb,var(--h-success) 55%,var(--h-surface))}
     .home-eco-forest .eco-tree .stump{display:none}
     .home-eco-forest .eco-tree.is-cut .canopy{display:none}
