@@ -1761,16 +1761,13 @@ body.printer-dashboard .printers-table td{overflow:visible;text-overflow:clip}
 
 /* Página dedicada da impressora (minimalista, protótipo aprovado):
    só grade/posicionamento; aparência dos componentes padronizados. */
-.printer-detail .pd-min{max-width:1180px;margin:0 auto}
-.printer-detail .pd-min .breadcrumb{margin:0 0 .9rem}
-.printer-detail .pd-min .page-heading{margin-bottom:1.25rem;align-items:center}
 .printer-detail .pd-title-row{display:flex;align-items:center;gap:.9rem;flex-wrap:wrap}
 .printer-detail .pd-ip{display:inline-block;margin-top:.3rem;color:var(--h-muted);font-size:.92rem;font-variant-numeric:tabular-nums;text-decoration:none}
 .printer-detail .pd-ip:hover{color:var(--h-accent);text-decoration:underline}
-.printer-detail .pd-min .settings-detail-toolbar{margin:.9rem 0 0!important}
-.printer-detail .pd-min .button-row{align-items:stretch;gap:.5rem}
-.printer-detail .pd-min .button-row .btn-primary{min-height:44px}
-.printer-detail .pd-min .button-row .btn-icon{width:44px;height:auto;min-height:44px;align-self:stretch;display:inline-flex;align-items:center;justify-content:center}
+.printer-detail .page-heading .settings-detail-toolbar{margin:.9rem 0 0!important}
+.printer-detail .page-heading .button-row{align-items:stretch;gap:.5rem}
+.printer-detail .page-heading .button-row .btn-primary{min-height:44px}
+.printer-detail .page-heading .button-row .btn-icon{width:44px;height:auto;min-height:44px;align-self:stretch;display:inline-flex;align-items:center;justify-content:center}
 .printer-detail .pd-columns{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:1rem;align-items:stretch}
 .printer-detail .pd-stack{display:flex;flex-direction:column;gap:1rem;min-width:0}
 .printer-detail .pd-stack>.home-card:last-child{flex:1;display:flex;flex-direction:column}
@@ -1815,7 +1812,6 @@ body.printer-dashboard .printers-table td{overflow:visible;text-overflow:clip}
 .printer-detail .pd-history td:first-child{width:2.6rem;color:var(--h-muted)}
 .printer-detail .pd-history td:last-child{text-align:right;color:var(--h-muted)}
 .printer-detail .app-modal .exchange-date-option input{width:17px;min-height:17px;height:17px;flex:0 0 auto;margin:0;accent-color:var(--theme-accent,#1767a8)}
-.printer-detail :is(.breadcrumb a,.btn.btn-back,.home-link){color:color-mix(in srgb,var(--theme-accent,#1767a8) 40%,var(--theme-text,#24364b))}
 .printer-detail .pd-error{max-width:720px}
 body.printer-dashboard .printer-name a.printer-name-link{color:var(--theme-text,#24364b)!important;text-decoration:none}
 body.printer-dashboard .printer-name-link:hover{text-decoration:underline}
@@ -1831,9 +1827,9 @@ body.printer-dashboard .printer-name-link:hover{text-decoration:underline}
 }
 @media(max-width:600px){
   .printer-detail .breadcrumb{flex-wrap:wrap}
-  .printer-detail .pd-min .button-row{flex-wrap:nowrap;width:100%}
-  .printer-detail .pd-min .button-row .btn-primary{flex:1;padding:.55rem .7rem}
-  .printer-detail .pd-min .button-row .btn-icon{width:40px;min-height:40px;flex:none}
+  .printer-detail .page-heading .button-row{flex-wrap:nowrap;width:100%}
+  .printer-detail .page-heading .button-row .btn-primary{flex:1;padding:.55rem .7rem}
+  .printer-detail .page-heading .button-row .btn-icon{width:40px;min-height:40px;flex:none}
   .printer-detail .detail-meter{min-width:56px;gap:.4rem}
   .printer-detail .detail-meter-value{min-width:2.2rem}
   .printer-detail .expansion-table{font-size:.85rem}

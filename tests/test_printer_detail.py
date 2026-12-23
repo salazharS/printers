@@ -415,7 +415,7 @@ class DetailFrontendContractTests(unittest.TestCase):
         self.assertIn("> Voltar</a>", self.page)
         self.assertNotIn("Voltar para Impressoras", self.page)
         # Botões brancos na mesma altura do azul; barras animadas.
-        self.assertIn(".pd-min .button-row .btn-icon{width:44px",
+        self.assertIn(".page-heading .button-row .btn-icon{width:44px",
                       self.css)
         self.assertIn("min-height:44px", self.css)
         self.assertIn("animation:printers-fill-grow", self.css)
@@ -433,6 +433,14 @@ class DetailFrontendContractTests(unittest.TestCase):
         self.assertIn(".pd-bars{display:flex;align-items:stretch",
                       self.css)
         self.assertNotIn("gap:1.4rem;height:132px", self.css)
+        # Largura/cabeçalho no padrão das outras páginas: sem
+        # contenção própria, breadcrumb/page-heading filhos diretos
+        # do main-content (seletores compartilhados valem).
+        self.assertNotIn("pd-min", self.page)
+        self.assertNotIn("pd-min", self.css)
+        self.assertNotIn("max-width:1180px", self.css)
+        self.assertIn('<main class="main-content home-dashboard">\n'
+                      '      <nav class="breadcrumb"', self.page)
         self.assertIn("prefers-reduced-motion", self.css)
         exchange_js = (WEB / "exchange_add.js").read_text(encoding="utf-8")
         self.assertIn("params.get('serial')", exchange_js)
