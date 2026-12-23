@@ -182,7 +182,6 @@
   $('#closeExchangeFilters').onclick=closeFilters;
   filtersModal.addEventListener('click',event=>{if(event.target===filtersModal||event.target.matches('[data-app-modal-close]'))closeFilters();});
   $('#closeExchangeDetail').onclick=closeExchangeDetail;
-  $('#closeExchangeDetailFooter').onclick=closeExchangeDetail;
   detailModal.addEventListener('click',event=>{if(event.target===detailModal||event.target.matches('[data-app-modal-close]'))closeExchangeDetail();});
   $('#applyExchangeFilters').onclick=()=>{exchangePage=1;renderFilteredEvents();closeFilters();};
   $('#clearExchangeFilters').onclick=()=>{['exchangeFrom','exchangeTo','exchangePrinter','exchangeSupply','exchangeOrigin','exchangeSearch'].forEach(id=>{const field=$('#'+id);if(field)field.value='';});$('#exchangeUnknownOnly').checked=false;exchangePage=1;renderFilteredEvents();closeFilters();};

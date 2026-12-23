@@ -1241,6 +1241,29 @@ body.app-modal-open,body.eco-modal-open{overflow:hidden}
 .report-detail-value{color:var(--theme-text,#24364b);text-align:right;white-space:nowrap;font-size:.96rem}
 .report-detail-empty{padding:1.5rem;text-align:center;color:var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,var(--theme-muted,#5b6b7c)))))));background:color-mix(in srgb,var(--theme-muted,#5b6b7c) 6%,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,#ffffff))))))));border-radius:8px}
 @media(max-width:600px){.report-detail-row{grid-template-columns:26px 34px minmax(0,1fr);padding:.7rem;gap:.55rem}.report-detail-icon{width:34px;height:34px}.report-detail-value{grid-column:3;text-align:left;white-space:normal}}
+/* Conteúdo interno dos modais (.app-modal): mesmo card de linha em home,
+   relatórios, consumíveis/toner e trocas, inspirado no modal de status de
+   Impressoras (card preenchido, borda, nome/meta à esquerda, valor/badge à
+   direita). Classes legadas por página apontam para o mesmo padrão. */
+body .app-modal .app-modal-list,body .app-modal .report-detail-list,body .app-modal .toner-modal-list{display:grid;gap:.65rem}
+body .app-modal .app-modal-row,body .app-modal .report-detail-row,body .app-modal .toner-modal-row,body .app-modal .toner-modal-group,body .app-modal .home-printer-card{border:1px solid var(--theme-border,#dfe7ef);border-radius:9px;background:color-mix(in srgb,var(--theme-muted,#5b6b7c) 6%,var(--theme-surface,#ffffff));box-shadow:none}
+body .app-modal .report-detail-row,body .app-modal .home-printer-card{padding:.8rem .9rem}
+body .app-modal .report-detail-row:hover{transform:none;box-shadow:none;border-color:var(--theme-border,#dfe7ef)}
+body .app-modal .report-detail-icon,body .app-modal .home-printer-card-icon,body .app-modal .app-modal-row-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:9px;font-size:1rem}
+body .app-modal .report-detail-name,body .app-modal .toner-modal-name,body .app-modal .home-printer-card-info strong{color:var(--theme-text,#24364b);font-weight:650}
+body .app-modal .report-detail-meta,body .app-modal .toner-modal-meta,body .app-modal .home-printer-card-info span{color:var(--theme-muted,#5b6b7c);font-size:.86rem}
+body .app-modal .report-detail-value,body .app-modal .toner-modal-date,body .app-modal .home-printer-ip{color:var(--theme-text,#24364b);font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+body .app-modal .app-modal-empty,body .app-modal .report-detail-empty,body .app-modal .toner-modal-empty{padding:1.5rem;border:1px solid var(--theme-border,#dfe7ef);border-radius:9px;background:color-mix(in srgb,var(--theme-muted,#5b6b7c) 6%,var(--theme-surface,#ffffff));color:var(--theme-muted,#5b6b7c);text-align:center}
+body .app-modal.app-modal .toner-modal-row{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:.75rem 1rem;padding:.85rem 1rem}
+body .app-modal.app-modal .toner-modal-group>button{display:grid;grid-template-columns:40px minmax(0,1fr) auto auto;align-items:center;gap:.75rem 1rem;padding:.85rem 1rem}
+body .app-modal .toner-modal-chevron{color:var(--theme-muted,#5b6b7c);font-size:.8rem;transition:transform .15s ease}
+body .app-modal .toner-modal-group>button[aria-expanded="true"] .toner-modal-chevron{transform:rotate(180deg)}
+body .app-modal .toner-modal-status{display:inline-block;margin-top:.3rem;padding:.18rem .55rem;border-radius:999px;background:color-mix(in srgb,var(--theme-muted,#5b6b7c) 14%,var(--theme-surface,#ffffff));color:var(--theme-muted,#5b6b7c);font-size:.74rem;font-weight:650}
+body .app-modal .toner-modal-units{display:flex;flex-wrap:wrap;gap:.45rem;padding:0 .9rem .85rem 3.9rem}
+body .app-modal .toner-modal-units>div{padding:.3rem .6rem;border:1px solid var(--theme-border,#dfe7ef);border-radius:7px;background:var(--theme-surface,#ffffff);color:var(--theme-text,#24364b);font-size:.82rem}
+body .app-modal .filter-group :is(input,select){background:color-mix(in srgb,var(--theme-muted,#5b6b7c) 8%,var(--theme-surface,#ffffff))}
+@media(max-width:600px){body .app-modal.app-modal .toner-modal-row{grid-template-columns:34px minmax(0,1fr)}body .app-modal.app-modal .toner-modal-group>button{grid-template-columns:34px minmax(0,1fr) auto}body .app-modal .toner-modal-date{grid-column:2;text-align:left}body .app-modal .toner-modal-units{padding-left:.9rem}body .app-modal .home-printer-card{grid-template-columns:34px minmax(0,1fr)}body .app-modal .home-printer-ip{grid-column:2;text-align:left}}
+@media(prefers-reduced-motion:reduce){body .app-modal .toner-modal-chevron{transition:none}}
 
 /* Alinhamento comum dos cabeçalhos e resumos das páginas principais. */
 .main-content>.breadcrumb{margin:1rem 0 2rem}

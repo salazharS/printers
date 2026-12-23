@@ -637,11 +637,33 @@ class ModaisPadronizadosTests(unittest.TestCase):
         self.assertIn("aria-expanded", html)
         self.assertIn('id="tonerModalDescription"', html)
 
+    def test_conteudo_interno_harmonizado(self):
+        # Mesmo card de linha/estado vazio nas 4 páginas (não só a casca).
+        theme = (ROOT / "web/app_theme.css").read_text("utf-8")
+        for marker in ("Conteúdo interno dos modais",
+                       "body .app-modal .toner-modal-group",
+                       "body .app-modal .home-printer-card",
+                       "body .app-modal .toner-modal-status",
+                       "body .app-modal .toner-modal-chevron",
+                       "body .app-modal .app-modal-empty"):
+            self.assertIn(marker, theme)
+        # Home: modal fica fora de .home-dashboard; variáveis --h-* não
+        # existem lá e apagavam borda/fundo do card de impressora.
+        home = (ROOT / "web/home.html").read_text("utf-8")
+        self.assertNotIn("border:1px solid var(--h-border);border-radius:9px;"
+                         "background:var(--h-surface)", home)
+        # Toner: ícone por tipo, chevron do grupo e título sem contagem,
+        # como os demais modais de resumo.
+        toner = (ROOT / "web/toner_dashboard.html").read_text("utf-8")
+        self.assertIn("app-modal-row-icon", toner)
+        self.assertIn("toner-modal-chevron", toner)
+        self.assertIn("$('tonerModalTitle').textContent=titles[type];", toner)
+
     def test_trocas_tem_detalhe_acessivel_da_troca(self):
         html = (ROOT / "web/trocas_dashboard.html").read_text("utf-8")
         self.assertIn('id="exchangeDetailModal"', html)
         self.assertIn('id="exchangeDetailList"', html)
-        self.assertIn('id="closeExchangeDetailFooter"', html)
+        self.assertNotIn("closeExchangeDetailFooter", html)  # sem rodapé exclusivo
         js = (ROOT / "web/exchanges_dashboard.js").read_text("utf-8")
         self.assertIn("openExchangeDetail", js)
         self.assertIn("exchange-detail", js)
