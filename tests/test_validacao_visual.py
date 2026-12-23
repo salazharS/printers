@@ -175,6 +175,24 @@ class AjustesVisuaisTests(unittest.TestCase):
                 continue  # fragmento, não é página
             self.assertIn('rel="icon"', page.read_text(encoding="utf-8", errors="ignore"), page.name)
         self.assertTrue((ROOT / "web" / "favicon.svg").exists())
+        # Logo do Felipe: desenho único em web/logo.svg, máscara
+        # currentColor no cabeçalho de todas as páginas e favicon
+        # com o mesmo desenho; ação da tabela continua FA solid.
+        self.assertTrue((ROOT / "web" / "logo.svg").exists())
+        css = self.web("app_theme.css")
+        self.assertIn(".logo-mark{", css)
+        self.assertIn("mask:url(logo.svg)", css)
+        self.assertIn("background:currentColor", css)
+        for page in (ROOT / "web").glob("*.html"):
+            text = page.read_text(encoding="utf-8", errors="ignore")
+            if 'class="logo"' in text or 'class="auth-logo"' in text:
+                self.assertIn('class="logo-mark"', text, page.name)
+        self.assertIn('fill="#fff"',
+                      (ROOT / "web" / "favicon.svg").read_text(
+                          encoding="utf-8"))
+        self.assertIn('fill="currentColor"',
+                      (ROOT / "web" / "logo.svg").read_text(
+                          encoding="utf-8"))
 
     def test_h1_igual_menu_e_pool_explicado_e_spa_impressoras(self):
         self.assertIn("<h1>Início</h1>", self.web("home.html"))

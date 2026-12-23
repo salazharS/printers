@@ -36,7 +36,7 @@ DATA_DIRECTORY_ALLOWLIST = ("history/", "inventory/consumables/")
 # Únicos arquivos de web/ servidos sem sessão: a tela de login e o CSS que
 # ela carrega. setup.html continua restrito ao próprio servidor. Qualquer
 # outro asset exige sessão, seja qual for a extensão.
-PUBLIC_ASSETS = frozenset({"login.html", "app_theme.css", "icons.css", "escape.js", "favicon.svg"})
+PUBLIC_ASSETS = frozenset({"login.html", "app_theme.css", "icons.css", "escape.js", "favicon.svg", "logo.svg"})
 
 
 def _safe_path_segments(requested):

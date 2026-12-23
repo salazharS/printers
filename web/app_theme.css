@@ -54,6 +54,11 @@ a{color:var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-acc
 .header{background:var(--theme-brand,var(--theme-brand,var(--theme-brand,var(--theme-brand,var(--theme-brand,var(--theme-brand,var(--theme-brand,#0053a5)))))));color:#fff;padding:1rem 2rem;box-shadow:0 2px 10px rgba(0,0,0,.1);width:100%;z-index:1000;position:fixed;top:0;left:0}
 .header-content{display:flex;justify-content:space-between;align-items:center;max-width:1400px;margin:0 auto;gap:1rem}
 .logo{display:flex;align-items:center;gap:.5rem;font-size:1.5rem;font-weight:700;color:#fff;text-decoration:none;white-space:nowrap}
+/* Logo do Printers: desenho do Felipe (web/logo.svg) como mascara,
+   cor = currentColor do cabecalho (legivel claro/escuro). */
+.logo-mark{display:inline-block;flex:0 0 auto;width:2.1rem;height:2.1rem;background:currentColor;-webkit-mask:url(logo.svg) center/contain no-repeat;mask:url(logo.svg) center/contain no-repeat}
+.auth-logo{display:inline-flex;align-items:center;gap:.5rem}
+.auth-logo .logo-mark{width:1.9rem;height:1.9rem}
 .header-actions{display:flex;gap:1rem;align-items:center;min-width:0}
 .header-nav{display:flex;gap:.75rem;align-items:center;white-space:nowrap}
 .header-nav a{color:#fff;text-decoration:none;padding:.45rem .65rem;border-radius:5px}
