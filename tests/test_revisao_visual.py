@@ -488,14 +488,17 @@ class EcoFlorestaTests(unittest.TestCase):
         self.assertNotIn("ecoSpotlightNote", html)
         self.assertNotIn("Todo o período;", html)
         self.assertIn("min-width:min(340px,100%)", html)
-        # Floresta-grafico (Felipe, 2026-12-22): sem fileira de
-        # arvorezinhas; quantidade pela frota com transicao suave
-        # (base 20 ate 9 impressoras, +1 por adicional, teto 40),
-        # cada arvore = 5 eq., deserto com todas cortadas,
-        # reagindo ao periodo filtrado.
+        # Floresta-grafico (Felipe, 2026-12-22/23): sem fileira de
+        # arvorezinhas e sem legenda/explicacao da escala; regra como
+        # dado da politica (ecoForest no backend): 20 arvores ate 10
+        # impressoras, +1 acima de 10, teto 40 com 30; cada toco =
+        # 10 eq., deserto com todas cortadas, periodo filtrado.
         self.assertNotIn("ecoHeroGrove", html)
-        self.assertIn("ecoForestTreeCount=fleet=>Math.min(40,20+Math.max(0,fleet-9))", html)
-        self.assertIn("ECO_EQ_PER_TREE=5", html)
+        self.assertIn("ecoForestRule", html)
+        self.assertIn("policy.ecoForest", html)
+        self.assertNotIn("ECO_EQ_PER_TREE", html)
+        self.assertNotIn("cada árvore representa", html)
+        self.assertNotIn("20 árvores até 9 impressoras", html)
         self.assertIn("ecoStump", html)
         self.assertIn("is-desert", html)
         self.assertIn("--eco-degrade", html)
@@ -554,7 +557,8 @@ class EcoFlorestaTests(unittest.TestCase):
         self.assertIn("border-radius:13px;background:var(--h-surface)}", home)
         self.assertNotIn("margin:0 -1.5rem", home)
         self.assertNotIn("margin-inline:-1rem", home)
-        self.assertIn(".home-eco-forest svg{position:relative;z-index:1;display:block;width:100%;height:clamp(58px,10vw,88px)}", home)
+        self.assertIn(".home-eco-forest svg{position:relative;z-index:1;display:block;width:100%;height:clamp(66px,11vw,96px)}", home)
+        self.assertIn("homeSummary?.ecoForest", home)
         self.assertIn("homeEcoFogIn 16s ease-out both", home)
         # Responsivo: viewBox dinamico nas duas cenas (ResizeObserver),
         # arvores redistribuidas sem deformar em qualquer largura.
@@ -563,6 +567,24 @@ class EcoFlorestaTests(unittest.TestCase):
         self.assertIn("layoutHomeEco", home)
         self.assertIn("ResizeObserver", home)
         self.assertNotIn(".home-eco-forest svg{display:block;width:100%;height:64px}", home)
+
+
+    def test_eco_forest_regra_backend(self):
+        # 20 ate 10 impressoras, +1 acima de 10, teto 40 com 30;
+        # toco a cada 10 eq. (Felipe, 2026-12-23).
+        from printers44.policy import default_policy, policy_payload
+        policy = default_policy()
+        self.assertEqual(policy.eco_forest, {"baseTrees": 20, "basePrinters": 10,
+                                             "maxTrees": 40, "eqPerTree": 10})
+        self.assertEqual(policy_payload(policy)["ecoForest"], policy.eco_forest)
+        for fleet, trees in ((0, 20), (10, 20), (11, 21), (20, 30),
+                             (30, 40), (31, 40), (80, 40)):
+            self.assertEqual(policy.eco_forest_state(fleet, 0)["treeCount"], trees)
+        for eq, cut in ((0, 0), (9.9, 0), (10, 1), (30.57, 3), (199, 19),
+                        (200, 20), (9999, 20)):
+            state = policy.eco_forest_state(8, eq)
+            self.assertEqual(state["cut"], cut)
+            self.assertAlmostEqual(state["degrade"], cut / 20)
 
 
 class ModaisPadronizadosTests(unittest.TestCase):

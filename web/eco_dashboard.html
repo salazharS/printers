@@ -11,19 +11,18 @@
        tokens do tema — no escuro vira floresta à noite via --eco-night
        (theme_stylesheet). Sem imagem externa/CDN. */
     :root{--eco-night:0}.eco-page{--eco-pine:color-mix(in srgb,var(--theme-success,#16845b) 68%,#06231a);--eco-pine-soft:color-mix(in srgb,var(--theme-success,#16845b) 38%,var(--theme-surface,#fff));--eco-sky:color-mix(in srgb,var(--theme-success,#16845b) 12%,var(--theme-background,#eef3f7));--eco-sand:color-mix(in srgb,#d9a441 calc(100% - var(--eco-night)*55%),#2a3040);--eco-dry:#8a6b35}
-    /* Floresta-grafico (Felipe, 2026-12-22): arvores no fundo (20 ate 9 impressoras,
-       +1 por impressora adicional, teto 40), cada uma = 5 eq.; a cada
-       5 eq. uma vira toco e o cenario degrada ate o deserto.
-       --eco-degrade (0..1) e posto pelo JS conforme o periodo filtrado. */
+    /* Floresta-grafico (Felipe, 2026-12-22/23): regra como dado da
+       politica (ecoForest, backend); sem legenda na tela, a leitura
+       e so visual. --eco-degrade (0..1) conforme o periodo filtrado. */
     @property --eco-degrade{syntax:'<number>';inherits:true;initial-value:0}
-    .eco-hero{--eco-degrade:0;transition:--eco-degrade 16s ease;position:relative;overflow:hidden;margin-bottom:1rem;padding:2rem 2.2rem 7.5rem;border:1px solid var(--theme-border,#dfe7ef);border-radius:16px;background:var(--theme-surface,#fff)}
+    .eco-hero{--eco-degrade:0;transition:--eco-degrade 16s ease;position:relative;overflow:hidden;margin-bottom:1rem;padding:2rem 2.2rem 8.5rem;border:1px solid var(--theme-border,#dfe7ef);border-radius:16px;background:var(--theme-surface,#fff)}
     /* Fog do ceu: a camada de cor (verde -> deserto conforme
        --eco-degrade) surge bem lentamente — fade longo da camada e
        transicao de 16s do --eco-degrade quando o JS o define apos os
        dados, sem salto. Lua/sol/estrelas sao estaticos, sempre
        visiveis; a coloracao segue mudando em 240s. */
     .eco-hero::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,color-mix(in srgb,var(--eco-sand) calc(var(--eco-degrade)*45%),var(--eco-sky)),color-mix(in srgb,var(--eco-sand) calc(var(--eco-degrade)*70%),color-mix(in srgb,var(--theme-success,#16845b) 20%,var(--theme-surface,#fff))));background-size:100% 220%;animation:eco-fog-in 16s ease-out both,eco-sky-stage 240s ease-in-out infinite alternate}
-    .eco-scene{position:absolute;z-index:1;inset:auto 0 0;width:100%;height:clamp(150px,20vw,220px);pointer-events:none}
+    .eco-scene{position:absolute;z-index:1;inset:auto 0 0;width:100%;height:clamp(170px,22vw,240px);pointer-events:none}
     /* Ceu separado das colinas: sol/lua/estrelas ancorados no canto
        superior direito, sempre visiveis em qualquer largura/zoom;
        so as colinas usam slice ancorado embaixo (corte vira ceu). */
@@ -135,15 +134,15 @@
           <path id="ecoCactus" d="M-4 40 V-24 a4 4 0 0 1 8 0 V40 Z M-16 8 V-8 a4 4 0 0 1 8 0 V2 h4 v8 h-12 Z M16 14 V-2 a4 4 0 0 0-8 0 V8 H4 v8 h12 Z"/>
         </defs>
         <g id="ecoHills">
-          <path class="hill-back" d="M0 152 Q 340 96 720 138 T 1600 126 V220 H0 Z"/>
-          <path class="hill-mid" d="M0 178 Q 420 128 850 166 T 1600 158 V220 H0 Z"/>
-          <path class="hill-front" d="M0 202 Q 500 164 1010 192 T 1600 186 V220 H0 Z"/>
+          <path class="hill-back" d="M0 128 Q 340 76 720 114 T 1600 104 V220 H0 Z"/>
+          <path class="hill-mid" d="M0 152 Q 420 106 850 140 T 1600 132 V220 H0 Z"/>
+          <path class="hill-front" d="M0 178 Q 500 142 1010 168 T 1600 162 V220 H0 Z"/>
         </g>
         <g class="eco-desert" aria-hidden="true">
-          <use class="cactus" href="#ecoCactus" data-frac="0.15" data-y="186" data-scale="0.9" transform="translate(240 186) scale(.9)"/>
-          <use class="cactus" href="#ecoCactus" data-frac="0.74" data-y="192" data-scale="1.1" transform="translate(1180 192) scale(1.1)"/>
-          <use class="cactus" href="#ecoCactus" data-frac="0.93" data-y="184" data-scale="0.8" transform="translate(1490 184) scale(.8)"/>
-          <path class="cracks" id="ecoCracks" d="M420 208 l26-6 18 8 M700 212 l30-8 16 6 M980 206 l24-6 20 8"/>
+          <use class="cactus" href="#ecoCactus" data-frac="0.15" data-y="168" data-scale="0.9" transform="translate(240 168) scale(.9)"/>
+          <use class="cactus" href="#ecoCactus" data-frac="0.74" data-y="172" data-scale="1.1" transform="translate(1180 172) scale(1.1)"/>
+          <use class="cactus" href="#ecoCactus" data-frac="0.93" data-y="166" data-scale="0.8" transform="translate(1490 166) scale(.8)"/>
+          <path class="cracks" id="ecoCracks" d="M420 196 l26-6 18 8 M700 202 l30-8 16 6 M980 194 l24-6 20 8"/>
         </g>
         <g id="ecoForestTrees"></g>
       </svg>
@@ -182,7 +181,7 @@
           <li>Cada página conta como uma folha A4 simples; frente e verso, tamanho, cobertura e origem do papel não são conhecidos.</li>
           <li>“Todo o período” usa a leitura mais recente de cada impressora; períodos delimitados somam a variação entre leituras no intervalo.</li>
           <li>Água: 7,5 L por folha (produção do papel). CO₂e: 4,64 g por folha. Custo: fator ECO da política. Sem toner ou energia.</li>
-          <li>Árvores: massa do papel × 17 árvores por tonelada curta. Equivalência estimada, não contagem de árvores abatidas. Na floresta do topo, cada árvore representa 5 equivalentes do período filtrado; são 20 árvores até 9 impressoras, mais uma por impressora adicional, até 40. Com todas cortadas, o cenário vira deserto.</li>
+          <li>Árvores: massa do papel × 17 árvores por tonelada curta. Equivalência estimada, não contagem de árvores abatidas.</li>
           <li>Referências: estudo de ciclo de vida do papel (ScienceDirect), Universidade de Twente e EPA — endereços no README.</li>
         </ul>
       </details>
@@ -204,13 +203,10 @@
       let factors={water:0,co2:0,paper:0,trees:0},comparisons=null,ecoTotals=null;
       let period='all',applied={period:'all',from:'',to:'',printer:''},printers=[],observations=[],latestCounters=new Map(),spotlightMetrics=[],spotlightIndex=0;
       const spotlightIcon=$('ecoSpotlightIcon'),spotlightValue=$('ecoSpotlightValue');
-      /* Floresta-grafico: cada arvore = 5 eq. Quantidade pela frota,
-         transicao suave (Felipe, 2026-12-22): base 20 arvores ate 9
-         impressoras, +1 por impressora adicional, teto 40
-         (10 impressoras=21, 19=30, 29+=40). Deserto com todas
-         cortadas: 100/150/200 eq. conforme a quantidade. */
-      const ECO_EQ_PER_TREE=5;
-      const ecoForestTreeCount=fleet=>Math.min(40,20+Math.max(0,fleet-9));
+      /* Floresta-grafico: regra como dado da politica (ecoForest,
+         derivada no backend); a pagina so renderiza. Sem legenda. */
+      let ecoForestRule={baseTrees:20,basePrinters:10,maxTrees:40,eqPerTree:10};
+      const ecoForestTreeCount=fleet=>Math.min(ecoForestRule.maxTrees,ecoForestRule.baseTrees+Math.max(0,fleet-ecoForestRule.basePrinters));
       let ecoForestBuiltFor=0;
       /* Cena responsiva: a largura do viewBox acompanha o aspect do
          hero (altura da cena com min/max no CSS), entao as arvores
@@ -249,7 +245,7 @@
         for(let index=0;index<treeCount;index++){
           const x=treeCount>1?50+((ecoViewWidth-100)/(treeCount-1))*index:ecoViewWidth/2;
           const wave=Math.sin(index*2.39)*22+Math.cos(index*1.13)*10;
-          const y=178+wave*.55;
+          const y=158+wave*.55;
           const scale=.72+((index*37)%10)/22;
           const tree=document.createElementNS(ns,'g');
           tree.setAttribute('class',`eco-tree ${index%3===1?'pine-soft':'pine'}`);
@@ -267,7 +263,7 @@
         const treeCount=ecoForestTreeCount(printers.length);
         buildForest(treeCount);
         const eq=hasData?Math.max(0,treeEq):0;
-        const cut=Math.min(treeCount,Math.floor(eq/ECO_EQ_PER_TREE));
+        const cut=Math.min(treeCount,Math.floor(eq/ecoForestRule.eqPerTree));
         const hero=document.querySelector('.eco-hero');
         hero.style.setProperty('--eco-degrade',String(cut/treeCount));
         hero.classList.toggle('is-desert',cut>=treeCount);
@@ -275,7 +271,7 @@
         const order=[...Array(treeCount).keys()].sort((a,b)=>((a*17)%treeCount)-((b*17)%treeCount)||a-b);
         const cutSet=new Set(order.slice(0,cut));
         document.querySelectorAll('#ecoForestTrees .eco-tree').forEach((tree,index)=>tree.classList.toggle('is-cut',cutSet.has(index)));
-        $('ecoForest').setAttribute('aria-label',hasData?`Floresta com ${treeCount-cut} de ${treeCount} árvores de pé; cada árvore cortada representa ${ECO_EQ_PER_TREE} árvores equivalentes do período filtrado.`:'Floresta do impacto ambiental, sem dados no período.');
+        $('ecoForest').setAttribute('aria-label',hasData?`Floresta com ${treeCount-cut} de ${treeCount} árvores de pé.`:'Floresta do impacto ambiental, sem dados no período.');
         return cut;
       }
       function showSpotlightMetric(index,animate=false){
@@ -294,7 +290,7 @@
       async function json(path){const response=await (window.PrintersShell?.fetch||fetch)(`${path}${path.includes('?')?'&':'?'}t=${Date.now()}`,{cache:'no-store'});if(!response.ok)throw new Error(`HTTP ${response.status}`);return response.json()}
       async function load(){
         try{
-          try{const policy=await json('api/policy');if(policy.regional){regionalLocale=policy.regional.locale||regionalLocale;regionalCurrency=policy.regional.currency||regionalCurrency}const eco=policy.ecoFactors||{};factors={water:eco.waterLitersPerPage||0,co2:eco.co2KgPerPage||0,paper:eco.paperCostPerPage||0,trees:eco.treesPerPage||0};comparisons=policy.ecoComparisons||null}catch(policyError){console.error(policyError);factors=null;$('ecoNotice').textContent='Fatores ambientais indisponíveis; os indicadores estimados não são exibidos como zero.';$('ecoNotice').classList.add('show')}
+          try{const policy=await json('api/policy');if(policy.regional){regionalLocale=policy.regional.locale||regionalLocale;regionalCurrency=policy.regional.currency||regionalCurrency}const eco=policy.ecoFactors||{};factors={water:eco.waterLitersPerPage||0,co2:eco.co2KgPerPage||0,paper:eco.paperCostPerPage||0,trees:eco.treesPerPage||0};comparisons=policy.ecoComparisons||null;if(policy.ecoForest)ecoForestRule={...ecoForestRule,...policy.ecoForest}}catch(policyError){console.error(policyError);factors=null;$('ecoNotice').textContent='Fatores ambientais indisponíveis; os indicadores estimados não são exibidos como zero.';$('ecoNotice').classList.add('show')}
           const index=await json('data/history/index.json');
           const records=await Promise.all((index.printers||[]).map(async meta=>{
             const snapshotFile=meta.snapshotFile||(meta.replacementsFile||'').replace('replacements.json','latest.json');

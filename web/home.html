@@ -111,7 +111,7 @@
        lua/sol no SVG sao estaticos, sempre visiveis. */
     .home-eco-forest{position:relative;overflow:hidden;margin:0 0 .65rem;border:1px solid color-mix(in srgb,var(--h-success) 22%,var(--h-border));border-radius:13px;background:var(--h-surface)}
     .home-eco-forest::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,color-mix(in srgb,var(--h-success) 12%,var(--h-surface)),color-mix(in srgb,var(--h-success) 24%,var(--h-surface)));background-size:100% 220%;animation:homeEcoFogIn 16s ease-out both,homeEcoSky 240s ease-in-out infinite alternate}
-    .home-eco-forest svg{position:relative;z-index:1;display:block;width:100%;height:clamp(58px,10vw,88px)}
+    .home-eco-forest svg{position:relative;z-index:1;display:block;width:100%;height:clamp(66px,11vw,96px)}
     .home-eco-forest .hill-back{fill:color-mix(in srgb,var(--h-success) 26%,var(--h-surface))}
     .home-eco-forest .hill-front{fill:color-mix(in srgb,var(--h-success) 52%,var(--h-surface))}
     .home-eco-forest .pine{fill:color-mix(in srgb,var(--h-success) 72%,#06231a)}
@@ -213,7 +213,7 @@
           <div class="home-card-title"><h2 id="ecoHeading">Impacto ambiental</h2><p>Todo o período</p></div>
           <div class="home-card-tools"><button class="home-link" type="button" id="ecoLink">ECO <i class="fas fa-chevron-right" aria-hidden="true"></i></button></div>
         </header>
-        <div class="home-eco-forest" aria-hidden="true"><svg id="homeEcoForest" viewBox="0 0 800 92" preserveAspectRatio="xMidYMax meet" focusable="false"><defs><path id="homeEcoPine" d="M0-46 L13-18 L6-18 L17 4 L7 4 L19 28 L3 28 L3 40 L-3 40 L-3 28 L-19 28 L-7 4 L-17 4 L-6-18 L-13-18 Z"/><g id="homeEcoStump"><path d="M-9 40 L-6 18 L6 18 L9 40 Z"/><ellipse cx="0" cy="18" rx="6" ry="2.4" fill="#c9a06b"/></g></defs><circle class="sun" id="homeEcoSun" cx="736" cy="24" r="15"/><path class="moon" id="homeEcoMoon" d="M728 8a18 18 0 1 0 11 31 14 14 0 1 1-11-31Z"/><g id="homeEcoHills"><path class="hill-back" d="M0 62 Q 200 38 420 56 T 800 52 V92 H0 Z"/><path class="hill-front" d="M0 78 Q 260 58 520 74 T 800 72 V92 H0 Z"/></g><g id="homeEcoTrees"></g></svg></div>
+        <div class="home-eco-forest" aria-hidden="true"><svg id="homeEcoForest" viewBox="0 0 800 92" preserveAspectRatio="xMidYMax meet" focusable="false"><defs><path id="homeEcoPine" d="M0-46 L13-18 L6-18 L17 4 L7 4 L19 28 L3 28 L3 40 L-3 40 L-3 28 L-19 28 L-7 4 L-17 4 L-6-18 L-13-18 Z"/><g id="homeEcoStump"><path d="M-9 40 L-6 18 L6 18 L9 40 Z"/><ellipse cx="0" cy="18" rx="6" ry="2.4" fill="#c9a06b"/></g></defs><circle class="sun" id="homeEcoSun" cx="736" cy="24" r="15"/><path class="moon" id="homeEcoMoon" d="M728 8a18 18 0 1 0 11 31 14 14 0 1 1-11-31Z"/><g id="homeEcoHills"><path class="hill-back" d="M0 50 Q 200 28 420 44 T 800 40 V92 H0 Z"/><path class="hill-front" d="M0 66 Q 260 46 520 60 T 800 58 V92 H0 Z"/></g><g id="homeEcoTrees"></g></svg></div>
         <div class="home-eco-grid" id="homeEcoCopy"></div>
       </article>
 
@@ -383,14 +383,14 @@
     function renderEco(lifetime){
       const host=$('homeEcoCopy'),value=Number(lifetime),valid=known(lifetime);host.replaceChildren();
       const eco=homeSummary?.ecoFactors||{},regional=homeSummary?.regional||{},locale=regional.locale||document.documentElement.lang||'pt-BR',metrics=[{label:'Árvores',icon:'fa-tree',value:`${new Intl.NumberFormat(locale,{maximumFractionDigits:2}).format(value*(eco.treesPerPage||0))} eq.`},{label:'Papel',icon:'fa-coins',value:new Intl.NumberFormat(locale,{style:'currency',currency:regional.currency||'BRL'}).format(value*(eco.paperCostPerPage||0))},{label:'Água',icon:'fa-droplet',value:`${fmt.format(value*(eco.waterLitersPerPage||0))} L`},{label:'CO₂e',icon:'fa-cloud',value:`${pct.format(value*(eco.co2KgPerPage||0))} kg`}];
-      /* Mini-floresta: mesma regra da pagina ECO (base 20 ate 9
-         impressoras, +1 por adicional, teto 40; cada arvore = 5 eq.). */
-      const treeCount=Math.min(40,20+Math.max(0,(homeSummary?.printerCount||0)-9)),cut=valid?Math.min(treeCount,Math.floor(value*(eco.treesPerPage||0)/5)):0,treesHost=$('homeEcoTrees'),ns=$('homeEcoForest').namespaceURI;
+      /* Mini-floresta: mesma regra da pagina ECO, derivada no
+         backend (ecoForest no resumo); aqui so renderiza. */
+      const forest=homeSummary?.ecoForest||{},treeCount=forest.treeCount||20,cut=valid?Math.min(treeCount,forest.cut||0):0,treesHost=$('homeEcoTrees'),ns=$('homeEcoForest').namespaceURI;
       treesHost.replaceChildren();
       const delays=[...Array(treeCount).keys()];for(let i=delays.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[delays[i],delays[j]]=[delays[j],delays[i]]}
       const cutOrder=[...Array(treeCount).keys()].sort((a,b)=>((a*17)%treeCount)-((b*17)%treeCount)||a-b),cutSet=new Set(cutOrder.slice(0,cut));
       treesHost.classList.add('is-entering');setTimeout(()=>treesHost.classList.remove('is-entering'),2400);
-      for(let index=0;index<treeCount;index++){const x=treeCount>1?26+((homeEcoViewWidth-52)/(treeCount-1))*index:homeEcoViewWidth/2,y=66+Math.sin(index*2.39)*7,scale=.5+((index*37)%10)/34,tree=svgNode('g',{class:`eco-tree ${index%3===1?'pine-soft':'pine'}${cutSet.has(index)?' is-cut':''}`,transform:`translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${scale.toFixed(2)})`});tree.dataset.y=y.toFixed(1);tree.dataset.scale=scale.toFixed(2);tree.style.setProperty('--eco-tree-delay',`${(0.2+delays[index]*0.04).toFixed(2)}s`);tree.append(svgNode('use',{href:'#homeEcoPine',class:'canopy'}),svgNode('use',{href:'#homeEcoStump',class:'stump'}));treesHost.append(tree)}
+      for(let index=0;index<treeCount;index++){const x=treeCount>1?26+((homeEcoViewWidth-52)/(treeCount-1))*index:homeEcoViewWidth/2,y=56+Math.sin(index*2.39)*6,scale=.5+((index*37)%10)/34,tree=svgNode('g',{class:`eco-tree ${index%3===1?'pine-soft':'pine'}${cutSet.has(index)?' is-cut':''}`,transform:`translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${scale.toFixed(2)})`});tree.dataset.y=y.toFixed(1);tree.dataset.scale=scale.toFixed(2);tree.style.setProperty('--eco-tree-delay',`${(0.2+delays[index]*0.04).toFixed(2)}s`);tree.append(svgNode('use',{href:'#homeEcoPine',class:'canopy'}),svgNode('use',{href:'#homeEcoStump',class:'stump'}));treesHost.append(tree)}
       metrics.forEach(metric=>{const tile=el('div','home-eco-tile'),head=el('div','home-eco-tile-head');head.append(icon(metric.icon),el('span','',metric.label));tile.append(head,el('strong','',valid?metric.value:'—'));host.append(tile)});
     }
 

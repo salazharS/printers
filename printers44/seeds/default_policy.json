@@ -40,6 +40,12 @@
       "annualPerCapitaCo2Kg": 2000,
       "notebookPrice": 3000,
       "monthlyYieldRate": 0.008
+    },
+    "ecoForest": {
+      "baseTrees": 20,
+      "basePrinters": 10,
+      "maxTrees": 40,
+      "eqPerTree": 10
     }
   }
 }

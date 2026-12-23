@@ -75,4 +75,5 @@ def policy_payload(policy: Policy) -> dict:
         "regional": policy.regional,
         "ecoFactors": policy.eco_factors,
         "ecoComparisons": policy.eco_comparisons,
+        "ecoForest": policy.eco_forest,
     }

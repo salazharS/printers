@@ -496,6 +496,31 @@ class Policy:
                 for key, default in defaults.items()}
 
     @property
+    def eco_forest(self) -> dict:
+        """Regra da floresta-grafico ECO (dado da politica).
+
+        20 arvores ate 10 impressoras, +1 por impressora acima de 10,
+        teto 40 (30 impressoras); cada toco = 10 arvores equivalentes.
+        Defaults para instalacao antiga sem a chave.
+        """
+        defaults = {"baseTrees": 20, "basePrinters": 10,
+                    "maxTrees": 40, "eqPerTree": 10}
+        raw = self.values.get("ecoForest") or {}
+        return {key: int(raw.get(key) or default)
+                for key, default in defaults.items()}
+
+    def eco_forest_state(self, printer_count, tree_eq) -> dict:
+        """Floresta derivada uma vez: quantidade, tocos e degradacao."""
+        rule = self.eco_forest
+        fleet = max(0, int(printer_count or 0))
+        tree_count = min(rule["maxTrees"],
+                         rule["baseTrees"] + max(0, fleet - rule["basePrinters"]))
+        eq = max(0.0, float(tree_eq or 0))
+        cut = min(tree_count, int(eq // rule["eqPerTree"]))
+        return {**rule, "treeCount": tree_count, "cut": cut,
+                "degrade": cut / tree_count if tree_count else 0}
+
+    @property
     def eco_factors(self) -> dict:
         raw = self.values.get("ecoFactors") or {}
         return {key: float(raw.get(key) or 0) for key in

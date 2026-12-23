@@ -528,6 +528,10 @@ def build_summary(root=None, today=None):
         "policy": policy_payload(policy),
         "regional": policy.regional,
         "ecoFactors": policy.eco_factors,
+        "ecoForest": policy.eco_forest_state(
+            len(printers),
+            (lifetime_total or 0) * policy.eco_factors["treesPerPage"]
+            if lifetime_known else 0),
         "ecoComparisons": policy.eco_comparisons,
         "recentRecords": _recent_records(all_records),
         "recentReplacements": _recent_replacements(all_records),
