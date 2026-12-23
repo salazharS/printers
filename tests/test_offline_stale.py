@@ -124,6 +124,24 @@ class ClassifyTests(unittest.TestCase):
         self.assertEqual(info["errorKind"], "offline")
         self.assertEqual(info["reachability"]["method"], "ping")
 
+    def test_probe_detail_goes_to_collection_log(self):
+        # A tela não justifica mais; o detalhe da sonda tem que ficar
+        # registrado no log de coleta (coleta-erros.txt).
+        with mock.patch.object(printer_collector, "probe_reachability",
+                               return_value={"reachable": True,
+                                             "method": "ping",
+                                             "latencyMs": 3.2}), \
+             mock.patch.object(printer_collector,
+                               "_log_collection_error") as log:
+            printer_collector._classify_reachability(
+                self._info("timeout"),
+                {"name": "Sintética", "ip": "192.0.2.10"})
+        log.assert_called_once()
+        stage, detail = log.call_args.args[1], log.call_args.args[2]
+        self.assertEqual(stage, "alcançabilidade")
+        self.assertIn("method=ping", detail)
+        self.assertIn("interface web não respondeu", detail)
+
     def test_http_failure_is_not_probed(self):
         with mock.patch.object(printer_collector, "probe_reachability") as probe:
             info = printer_collector._classify_reachability(
@@ -319,9 +337,15 @@ class RenderingTests(unittest.TestCase):
         self.assertIn("Dados desatualizados desde", dashboard)
         self.assertIn("offlinePrinters", dashboard)
         self.assertIn("displayConsumables", dashboard)
-        self.assertIn("Responde ao ping, mas a interface web não respondeu",
+        # Modal offline/com problemas enxuto: só o stale na tela; o
+        # diagnóstico da sonda/coleta fica no log, sem justificativa
+        # técnica no modal, no tooltip do badge nem no toast.
+        self.assertNotIn("Responde ao ping", dashboard)
+        self.assertNotIn("reachabilityDiagnostic", dashboard)
+        self.assertNotIn("Sem resposta na rede (TCP e ping)", dashboard)
+        self.assertIn("['offline', 'error'].includes(getStatusColor(printer))",
                       dashboard)
-        self.assertIn("reachabilityDiagnostic", dashboard)
+        self.assertIn("return 'Dados desatualizados';", dashboard)
         # Sem expansão: detalhe é a página dedicada minimalista, com
         # stale acinzentado e sem banner de offline (status ao lado do
         # nome basta; última coleta válida fica no Resumo).
@@ -342,8 +366,8 @@ class RenderingTests(unittest.TestCase):
         self.assertNotIn("root.appendChild", alert_fn)
         # Toasts curtos, sem frase de diagnostico.
         self.assertIn("`${printer.name} não responde na rede`", dashboard)
-        self.assertIn("${printer.name}: ${printer.errorMessage || 'coleta falhou'}",
-                      dashboard)
+        self.assertIn("`${printer.name}: coleta falhou`", dashboard)
+        self.assertNotIn("${printer.errorMessage", dashboard)
         theme = (ROOT / "web" / "app_theme.css").read_text(encoding="utf-8")
         self.assertIn("--status-offline-bg", theme)
         self.assertIn("--stale-meter", theme)

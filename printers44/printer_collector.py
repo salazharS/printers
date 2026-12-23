@@ -345,11 +345,19 @@ def _classify_reachability(printer_info, printer):
     OFFLINE para o painel — mesmo respondendo ping (desligada,
     dormindo ou web morta). ERRO é só quando o HTTP responde mas a
     coleta falha (status HTTP, TLS, login, perfil, seletor, parse).
-    A sonda TCP/ping continua registrada como diagnóstico."""
+    A sonda TCP/ping continua registrada como diagnóstico — no log
+    de coleta, não na tela (modal mostra só o stale)."""
     if printer_info.get("errorKind") not in ("connection", "timeout"):
         return printer_info
     printer_info["reachability"] = probe_reachability(
         printer_info.get("baseUrl"), printer.get("ip"))
+    probe = printer_info["reachability"] or {}
+    _log_collection_error(
+        printer, "alcançabilidade",
+        "interface web não respondeu; sonda method={method} "
+        "reachable={reachable} latencyMs={latency}".format(
+            method=probe.get("method"), reachable=probe.get("reachable"),
+            latency=probe.get("latencyMs")))
     printer_info["status"] = "offline"
     printer_info["errorKind"] = "offline"
     printer_info["errorMessage"] = (
