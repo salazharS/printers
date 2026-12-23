@@ -12,6 +12,7 @@ import unittest
 from datetime import date
 from pathlib import Path
 
+from printers44.app_services import enrich_snapshot
 from printers44.consumables_collector import extract_consumables
 from printers44.home_summary import build_summary
 from printers44.register_toner import monitored_consumables
@@ -111,6 +112,46 @@ class HomeSummaryDedupeTests(unittest.TestCase):
             self.assertEqual(1, len(summary["tonerLevels"]))
             self.assertEqual(19.0, summary["tonerLevels"][0]["level"])
             self.assertEqual(1, summary["attentionTotalCount"])
+
+
+class CilindroDuplicadoTests(unittest.TestCase):
+    """Cilindro home × manutenção (Felipe, 2026-12-23): um item só,
+    com o valor da página de manutenção, mesmo com nomes variantes."""
+
+    def test_display_um_cilindro_so_valor_da_manutencao(self):
+        snapshot = sample(
+            [{"name": "Drum", "level": 70.0},
+             {"name": "Black", "level": 90.0}],
+            [("Drum Unit*", 66.0), ("Toner", 90.0),
+             ("Fuser Unit", 63.0), ("Laser Unit", 63.0),
+             ("Paper Feeding Kit MF", 100.0),
+             ("Paper Feeding Kit 1", 69.0)])
+        snapshot["status"] = "online"
+        display = enrich_snapshot(snapshot)["displayConsumables"]
+        nomes = [item["name"] for item in display]
+        self.assertEqual(
+            ["Drum Unit", "Black", "Fuser Unit", "Laser Unit",
+             "Paper Feeding Kit MF", "Paper Feeding Kit 1"], nomes)
+        self.assertEqual(66.0, display[0]["percentage"])
+
+    def test_display_variante_pt_do_cilindro(self):
+        snapshot = sample(
+            [{"name": "Unidade de tambor/Cilindro", "level": 70.0},
+             {"name": "Toner", "level": 90.0, "source": "maintenance"}],
+            [("Drum Unit", 66.0), ("Toner", 90.0)])
+        snapshot["status"] = "online"
+        display = enrich_snapshot(snapshot)["displayConsumables"]
+        self.assertEqual(["Drum Unit", "Toner"],
+                         [item["name"] for item in display])
+        self.assertEqual(66.0, display[0]["percentage"])
+
+    def test_extract_cilindro_da_manutencao_manda(self):
+        readings = extract_consumables(sample(
+            [{"name": "Drum", "level": 70.0},
+             {"name": "Black", "level": 90.0}],
+            [("Drum Unit*", 66.0), ("Toner", 90.0)]))
+        by_name = {r["name"]: r["level"] for r in readings}
+        self.assertEqual({"Drum Unit": 66.0, "Black": 90.0}, by_name)
 
 
 if __name__ == "__main__":

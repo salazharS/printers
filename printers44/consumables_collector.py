@@ -51,7 +51,13 @@ def extract_consumables(printer_sample):
             # Toner já veio da fonte declarada; manutenção não repete.
             # Sem toner na fonte declarada, a manutenção ainda completa
             # (compatibilidade com amostras legadas sem consumablesSource).
-            readings.setdefault(consumable_identity(entry), entry)
+            # Cilindro é o contrário: o exibido é o da manutenção, não o
+            # da home (Felipe, 2026-12-23) — substitui na mesma posição.
+            identity = consumable_identity(entry)
+            if identity[0] == "drum" and identity in readings:
+                readings[identity] = entry
+            else:
+                readings.setdefault(identity, entry)
 
     result = []
     for identity, item in readings.items():

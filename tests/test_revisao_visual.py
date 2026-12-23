@@ -548,9 +548,12 @@ class EcoFlorestaTests(unittest.TestCase):
                        "@keyframes homeEcoSky", "home-eco-forest"):
             self.assertIn(marker, home)
         self.assertIn("homeEcoSky 240s ease-in-out infinite alternate", home)
-        # Mini-floresta full-bleed: ocupa toda a largura do card,
-        # sem letterbox lateral (altura proporcional ao viewBox).
-        self.assertIn("margin:0 -1.5rem .65rem", home)
+        # Mini-floresta como bloco interno do card: margens alinhadas
+        # aos mini-cards abaixo e bordas arredondadas (Felipe, 2026-12-23).
+        self.assertIn("margin:0 0 .65rem", home)
+        self.assertIn("border-radius:13px;background:var(--h-surface)}", home)
+        self.assertNotIn("margin:0 -1.5rem", home)
+        self.assertNotIn("margin-inline:-1rem", home)
         self.assertIn(".home-eco-forest svg{position:relative;z-index:1;display:block;width:100%;height:clamp(58px,10vw,88px)}", home)
         self.assertIn("homeEcoFogIn 16s ease-out both", home)
         # Responsivo: viewBox dinamico nas duas cenas (ResizeObserver),

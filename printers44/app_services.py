@@ -348,11 +348,20 @@ def internal_error_payload():
 
 
 def _supply_levels(snapshot):
-    """Níveis (nome, percentual) do retrato: toners + manutenção."""
-    levels = []
+    """Níveis (nome, percentual) do retrato: toners + manutenção.
+
+    Um nível por consumível (identidade canônica). Exceção de fonte:
+    o cilindro exibido é o da página de manutenção, não o da home
+    (Felipe, 2026-12-23) — se a seção de manutenção traz o cilindro,
+    o valor dela substitui o da lista de toners, na mesma posição.
+    """
+    levels = []  # (nome, valor, fonte, tipo declarado)
     for toner in snapshot.get("toners") or []:
         if isinstance(toner, dict) and toner.get("level") is not None:
-            levels.append((str(toner.get("name") or "Toner"), toner.get("level")))
+            levels.append((str(toner.get("name") or "Toner"),
+                           toner.get("level"),
+                           str(toner.get("source") or ""),
+                           toner.get("type")))
     sections = ((snapshot.get("maintenance") or {}).get("sections") or [])
     for section in sections:
         if not isinstance(section, dict) or section.get("kind") != "consumables":
@@ -365,22 +374,29 @@ def _supply_levels(snapshot):
                 match = re.search(r"(-?\d+(?:[.,]\d+)?)\s*%", str(item.get("value") or ""))
                 percentage = match.group(1).replace(",", ".") if match else None
             if percentage is not None:
-                levels.append((str(item.get("label") or "Consumível"), percentage))
+                label = str(item.get("label") or "Consumível").strip().rstrip("* ")
+                levels.append((label or "Consumível", percentage,
+                               "maintenance", item.get("type")))
     cleaned = []
-    seen = set()
+    positions = {}
     from .consumable_catalog import consumable_identity
-    for name, value in levels:
+    for name, value, source, declared_type in levels:
         try:
             number = float(value)
         except (TypeError, ValueError):
             continue
-        # Toners da fonte declarada vêm primeiro e mandam; a manutenção
-        # não repete o mesmo suprimento com outro nome ("Toner").
-        identity = consumable_identity({"key": name, "name": name})
-        if identity in seen:
+        identity = consumable_identity(
+            {"key": name, "name": name, "type": declared_type,
+             "source": source})
+        entry = (name, max(0.0, min(100.0, number)))
+        if identity in positions:
+            # Cilindro da manutenção manda sobre o da home; os demais
+            # suprimentos mantêm a fonte declarada (toners primeiro).
+            if identity[0] == "drum" and source == "maintenance":
+                cleaned[positions[identity]] = entry
             continue
-        seen.add(identity)
-        cleaned.append((name, max(0.0, min(100.0, number))))
+        positions[identity] = len(cleaned)
+        cleaned.append(entry)
     return cleaned
 
 

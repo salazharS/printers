@@ -109,7 +109,7 @@
        da pagina ECO, so apresentacao; numeros vem do backend. */
     /* Fog do ceu em camada propria surgindo bem lentamente (16s);
        lua/sol no SVG sao estaticos, sempre visiveis. */
-    .home-eco-forest{position:relative;overflow:hidden;margin:0 -1.5rem .65rem;border-block:1px solid color-mix(in srgb,var(--h-success) 22%,var(--h-border));background:var(--h-surface)}
+    .home-eco-forest{position:relative;overflow:hidden;margin:0 0 .65rem;border:1px solid color-mix(in srgb,var(--h-success) 22%,var(--h-border));border-radius:13px;background:var(--h-surface)}
     .home-eco-forest::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,color-mix(in srgb,var(--h-success) 12%,var(--h-surface)),color-mix(in srgb,var(--h-success) 24%,var(--h-surface)));background-size:100% 220%;animation:homeEcoFogIn 16s ease-out both,homeEcoSky 240s ease-in-out infinite alternate}
     .home-eco-forest svg{position:relative;z-index:1;display:block;width:100%;height:clamp(58px,10vw,88px)}
     .home-eco-forest .hill-back{fill:color-mix(in srgb,var(--h-success) 26%,var(--h-surface))}
@@ -157,7 +157,7 @@
     @media(max-width:1240px){.home-span-8{grid-column:span 7}.home-span-4{grid-column:span 5}}
     @media(max-width:1050px){.home-dashboard>.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.home-span-4,.home-span-5,.home-span-7,.home-span-8{grid-column:span 6}.home-toner-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}}
     @media(max-width:820px){.home-span-4,.home-span-5,.home-span-7,.home-span-8,.home-span-12{grid-column:span 12}}
-    @media(max-width:600px){.home-grid{gap:.75rem}.home-card{padding:1rem}.home-eco-forest{margin-inline:-1rem}.home-card-head{flex-wrap:wrap}.home-card-tools{margin-left:auto}.home-chart-mode{flex:1;padding-inline:.35rem;font-size:.68rem}.home-chart{min-height:340px}.home-production-svg{min-height:330px}.home-autonomy-card{min-height:360px}.home-autonomy-display{min-height:230px}.home-toner-grid{grid-template-columns:repeat(auto-fill,minmax(124px,1fr))}.home-eco-tile strong{font-size:1.15rem}.home-summary-modal .report-detail-list{max-height:72vh}.home-summary-modal .report-detail-row{grid-template-columns:34px minmax(0,1fr) auto;padding:.7rem;gap:.55rem}.home-summary-modal .report-detail-value{grid-column:auto;text-align:right;white-space:nowrap}}
+    @media(max-width:600px){.home-grid{gap:.75rem}.home-card{padding:1rem}.home-card-head{flex-wrap:wrap}.home-card-tools{margin-left:auto}.home-chart-mode{flex:1;padding-inline:.35rem;font-size:.68rem}.home-chart{min-height:340px}.home-production-svg{min-height:330px}.home-autonomy-card{min-height:360px}.home-autonomy-display{min-height:230px}.home-toner-grid{grid-template-columns:repeat(auto-fill,minmax(124px,1fr))}.home-eco-tile strong{font-size:1.15rem}.home-summary-modal .report-detail-list{max-height:72vh}.home-summary-modal .report-detail-row{grid-template-columns:34px minmax(0,1fr) auto;padding:.7rem;gap:.55rem}.home-summary-modal .report-detail-value{grid-column:auto;text-align:right;white-space:nowrap}}
     @media(prefers-reduced-motion:reduce){.home-dashboard .home-metric,.home-toner,.home-production-mark,.home-production-bar,.home-production-line,.home-production-point,.home-autonomy-arc,.home-link,.home-chart-mode,.home-summary-modal .report-detail-row{transition:none!important;animation:none!important}}
   </style>
 </head>

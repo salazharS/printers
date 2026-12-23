@@ -558,17 +558,24 @@ def _collect_one(printer, index, config, profiles, profile_errors, policy,
         # manutenção só completa o que falta — "Black" (home) e "Toner"
         # (manutenção) são o mesmo suprimento, não dois.
         from .consumable_catalog import consumable_identity
-        seen_supplies = {consumable_identity(item) for item in supplies}
+        seen_supplies = {consumable_identity(item): index
+                         for index, item in enumerate(supplies)}
         for section in (printer_info.get("maintenance") or {}).get("sections", []):
             if section.get("kind") != "consumables":
                 continue
             for item in section.get("items", []):
                 label = str(item.get("label") or "Consumível").strip().rstrip("* ")
                 identity = consumable_identity({"key": label, "name": label})
-                if item.get("percentage") is not None and identity not in seen_supplies:
-                    seen_supplies.add(identity)
+                if item.get("percentage") is None:
+                    continue
+                if identity not in seen_supplies:
+                    seen_supplies[identity] = len(supplies)
                     supplies.append({"name": label,
                                      "percentage": item.get("percentage")})
+                elif identity[0] == "drum":
+                    # Cilindro exibido é o da manutenção, não o da home.
+                    supplies[seen_supplies[identity]] = {
+                        "name": label, "percentage": item.get("percentage")}
         from .operational_state import operational_state
         state = operational_state(
             {"status": "online", "monitorStatus": monitor_status},

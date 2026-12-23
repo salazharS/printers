@@ -8,6 +8,9 @@ nenhum outro lugar reconhece consumível pelo nome.
 
 from __future__ import annotations
 
+import re
+import unicodedata
+
 from .domain_types import CONSUMABLE_TYPES, infer_consumable_type_color
 
 
@@ -35,15 +38,17 @@ def consumable_type_color(consumable, catalog=None):
         color = None
     if declared in CONSUMABLE_TYPES:
         return declared, color
-    if str(consumable.get("source") or "").casefold() == "toner":
-        # Origem declarada pela coleta (seção de suprimentos do perfil).
-        _, inferred_color = infer_consumable_type_color(
-            consumable.get("key"), consumable.get("name"))
-        return "toner", color or inferred_color
     # Fallback legado/migração: dado sem type ainda é reconhecido pelo nome
     # uma única vez aqui; ao gravar catálogo, o type passa a ser o fato.
     inferred_type, inferred_color = infer_consumable_type_color(
         consumable.get("key"), consumable.get("name"))
+    if str(consumable.get("source") or "").casefold() == "toner":
+        # Origem declarada pela coleta (seção de suprimentos do perfil),
+        # mas nome específico manda: cilindro na lista de toners continua
+        # cilindro, não vira toner preto e colide com o toner de verdade.
+        if inferred_type in ("drum", "fusor", "kit"):
+            return inferred_type, color or inferred_color
+        return "toner", color or inferred_color
     return inferred_type, color or inferred_color
 
 
@@ -68,8 +73,21 @@ def consumable_identity(consumable, catalog=None):
     type_, color = consumable_type_color(consumable, catalog)
     if type_ == "toner":
         return ("toner", str(color or "black").casefold())
+    # Cilindro/fusor são únicos por impressora (por cor, quando houver):
+    # "Drum", "Drum Unit*", "Unidade de tambor/Cilindro" são o mesmo
+    # suprimento vindo de home × manutenção — o nome não entra na
+    # identidade, senão a variante duplica na tela (Felipe, 2026-12-23).
+    if type_ in ("drum", "fusor"):
+        return (type_, str(color or "").casefold())
     key = str(consumable.get("key") or consumable.get("name") or "")
-    return (type_, " ".join(key.casefold().split()))
+    normalized = unicodedata.normalize("NFKD", key).encode(
+        "ascii", "ignore").decode("ascii").casefold()
+    words = re.findall(r"[a-z0-9]+", normalized)
+    if "laser" in words:
+        return (type_, "laser")
+    # Kit MP × MF é o mesmo kit (a tela já traduz os dois igual).
+    words = ["mf" if word == "mp" else word for word in words]
+    return (type_, " ".join(words))
 
 
 def with_catalog_fields(item, catalog=None):

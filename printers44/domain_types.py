@@ -188,12 +188,16 @@ def infer_consumable_type_color(key: Any, name: Any = "") -> tuple:
     """
     words = _normalized_words(key) + _normalized_words(name)
     color = next((_COLOR_WORDS[w] for w in words if w in _COLOR_WORDS), None)
-    if "toner" in words or color is not None:
-        return "toner", color
+    # Tipo específico manda sobre a cor: "Black Drum" é cilindro preto,
+    # não toner — a ordem antiga classificava pela cor primeiro.
     if any(w in words for w in ("drum", "tambor", "cilindro", "photoconductor", "fotocondutor")):
         return "drum", color
     if any(w in words for w in ("fusor", "fuser", "fusao")):
         return "fusor", color
+    if "laser" in words:
+        return "outro", color
+    if "toner" in words or color is not None:
+        return "toner", color
     if any(w in words for w in ("kit", "manutencao", "maintenance")):
         return "kit", color
     return "outro", color
