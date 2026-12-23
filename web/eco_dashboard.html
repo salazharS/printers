@@ -82,10 +82,9 @@
     button.eco-metric:hover{transform:translateY(-2px);box-shadow:0 6px 18px rgba(0,0,0,.10)}
     button.eco-metric:focus-visible{outline:3px solid var(--theme-accent,#1767a8);outline-offset:2px}
     .eco-compare-value{font-size:clamp(1.6rem,4vw,2.4rem);font-weight:800;letter-spacing:-.02em;color:var(--theme-text,#24364b);font-variant-numeric:tabular-nums}
-    .eco-compare-list{display:grid;gap:.65rem;margin:1rem 0;padding:0;list-style:none}
+    .eco-compare-list{display:grid;gap:.65rem;margin:1rem 0 0;padding:0;list-style:none}
     .eco-compare-list li{display:flex;gap:.8rem;align-items:flex-start;padding:.85rem 1rem;border:1px solid var(--theme-border,#dfe7ef);border-radius:9px;background:color-mix(in srgb,var(--theme-success,#16845b) 7%,var(--theme-surface,#fff));color:var(--theme-text,#24364b);line-height:1.45}
     .eco-compare-list i{margin-top:.15rem;color:var(--eco-pine);font-size:1.1rem}
-    .eco-compare-note{color:var(--theme-muted,#5b6b7c);font-size:.85rem;line-height:1.5}
     .eco-metric{min-width:0}.eco-metric strong{display:block;margin-top:.55rem;color:var(--theme-text,#24364b);font-size:clamp(1.15rem,2.6vw,2.1rem);font-weight:780;letter-spacing:-.03em;line-height:1.05;font-variant-numeric:tabular-nums;white-space:nowrap}
     .eco-metric span{display:block;margin-top:.3rem;color:var(--theme-muted,#5b6b7c);font-size:.8rem;font-weight:650}
     .eco-table-card{overflow:hidden;margin-bottom:1rem;border:1px solid var(--theme-border,#dfe7ef);border-radius:14px;background:var(--theme-surface,#fff)}
@@ -192,7 +191,7 @@
       <div class="app-modal-backdrop" data-close-eco-compare></div>
       <section class="app-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="ecoCompareTitle" aria-describedby="ecoCompareScope" tabindex="-1">
         <header class="app-modal-header"><span class="app-modal-icon"><i id="ecoCompareIcon" class="fas fa-tree" aria-hidden="true"></i></span><div class="app-modal-heading"><h2 id="ecoCompareTitle">Comparativo</h2><p id="ecoCompareScope"></p></div><button class="app-modal-close" id="closeEcoCompare" type="button" aria-label="Fechar comparativo">&times;</button></header>
-        <div class="app-modal-body"><div class="eco-compare-value" id="ecoCompareValue">—</div><ul class="eco-compare-list" id="ecoCompareList"></ul><p class="eco-compare-note" id="ecoCompareNote"></p></div>
+        <div class="app-modal-body"><div class="eco-compare-value" id="ecoCompareValue">—</div><ul class="eco-compare-list" id="ecoCompareList"></ul></div>
       </section>
     </div>
   </main>
@@ -374,34 +373,80 @@
       $('ecoClear').addEventListener('click',()=>{period='all';applied={period:'all',from:'',to:'',printer:''};$('ecoPrinter').value='';$('ecoFrom').value='';$('ecoTo').value='';$('ecoDateRange').hidden=true;$('ecoPeriodOptions').querySelectorAll('button').forEach(button=>{const active=button.dataset.period==='all';button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active))});$('ecoNotice').classList.remove('show');render();updateEcoFilterStatus()});
 
       /* Comparativos de conscientizacao: fatores vem da politica
-         (ecoComparisons, dado do backend); aqui so renderiza. */
+         (ecoComparisons, dado do backend). Texto direto e ludico,
+         valores arredondados (fracoes simples quando cabem), sem
+         rodapé explicativo nem linha repetida de paginas. */
       const fmt=(v,d=1)=>new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:d}).format(v);
+      /* "quase" quando o arredondado passa do real, "mais de" quando
+         fica abaixo: arredonda sem inventar numero. */
+      const approxWord=(actual,rounded)=>!rounded?'':actual<rounded*.985?'quase ':actual>rounded*1.015?'mais de ':'';
+      const FRACTIONS=[[.25,'1/4'],[.5,'1/2'],[.75,'3/4']];
+      function countText(value,singular,plural,article='um'){
+        if(!(value>0))return `menos de 1/4 de ${article} ${singular}`;
+        if(value<.19)return `menos de 1/4 de ${article} ${singular}`;
+        if(value<1.13){
+          const near=FRACTIONS.find(([f])=>Math.abs(value-f)<=.07);
+          if(near)return `${near[1]} de ${article} ${singular}`;
+          return `${approxWord(value,1)}1 ${singular}`;
+        }
+        const rounded=value<10?Math.round(value*2)/2:Math.round(value);
+        return `${approxWord(value,rounded)}${fmt(rounded,1)} ${plural}`;
+      }
+      /* Inteiro "comprável": 6,5 notebooks vira "mais de 6 notebooks". */
+      function wholeText(value,singular,plural){
+        if(value<1)return countText(value,singular,plural);
+        const whole=Math.floor(value);
+        return `${value-whole>.15?'mais de ':''}${fmt(whole,0)} ${whole===1?singular:plural}`;
+      }
+      /* Numero grande redondo: 6.067 -> "6 mil", 4,9 mi -> "quase 5 milhões". */
+      function bigText(value){
+        if(value>=1e6){const scaled=value/1e6,rounded=scaled<20?Math.round(scaled):Math.round(scaled/5)*5;
+          return `${approxWord(scaled,rounded)}${fmt(rounded,0)} ${rounded===1?'milhão':'milhões'}`;}
+        if(value>=1000){const scaled=value/1000,rounded=scaled<20?Math.round(scaled):Math.round(scaled/5)*5;
+          return `${approxWord(scaled,rounded)}${fmt(rounded,0)} mil`;}
+        return fmt(Math.round(value),0);
+      }
+      /* Dinheiro redondo: 1.968 -> "quase R$ 2 mil". */
+      function moneyText(value){
+        if(value>=1000){const scaled=value/1000,rounded=scaled<10?Math.round(scaled*2)/2:Math.round(scaled);
+          return `${approxWord(scaled,rounded)}R$ ${fmt(rounded,1)} mil`;}
+        const step=value<20?1:value<100?5:50;
+        const rounded=Math.max(step,Math.round(value/step)*step);
+        return `${approxWord(value,rounded)}R$ ${fmt(rounded,0)}`;
+      }
+      /* Area em coisa que todo mundo conhece, na maior unidade que
+         ainda faz sentido: sala, apartamento, quadra, campo. */
+      function areaText(area,fieldM2){
+        const units=[[fieldM2,'campo de futebol','campos de futebol','um'],
+                     [261,'quadra de tênis','quadras de tênis','uma'],
+                     [90,'apartamento','apartamentos','um'],
+                     [25,'sala grande','salas grandes','uma']];
+        const [size,singular,plural,article]=units.find(([u])=>area/u>=.19)||units[units.length-1];
+        return `Plantadas lado a lado, ocupariam ${countText(area/size,singular,plural,article)}.`;
+      }
       function ecoComparisons(key){
         const c=comparisons||{},t=ecoTotals;
         if(!t)return null;
         if(key==='trees'){const area=t.trees*(c.treeAreaM2||9);
           return {icon:'fa-tree',title:'Árvores equivalentes',value:`${fmt(t.trees,2)} eq.`,
-            items:[['fa-tree',`≈ ${fmt(area,0)} m² de área plantada, se cada árvore ocupasse ${fmt(c.treeAreaM2||9,0)} m² (espaçamento de 3×3 m).`],
-                   ['fa-seedling',`Isso equivale a ≈ ${fmt(area/(c.footballFieldM2||7140),2)} campo(s) de futebol (${fmt(c.footballFieldM2||7140,0)} m² cada).`],
-                   ['fa-file-lines',`Vem de ${fmt(t.pages,0)} páginas impressas no período selecionado.`]],
-            note:'Equivalência estimada pela massa do papel — não é uma contagem de árvores abatidas.'};}
+            items:[['fa-tree',t.trees<1.5?`Equivale a ${countText(t.trees,'árvore adulta','árvores adultas','uma')}.`:`Equivale a umas ${fmt(Math.round(t.trees),0)} árvores adultas.`],
+                   ['fa-seedling',areaText(area,c.footballFieldM2||7140)]]};}
         if(key==='water')return {icon:'fa-droplet',title:'Água associada',value:`${compact(t.water)} L`,
-          items:[['fa-droplet',`≈ ${fmt(t.water/(c.olympicPoolLiters||2500000),2)} piscina(s) olímpica(s) (${compact(c.olympicPoolLiters||2500000)} L cada).`],
-                 ['fa-droplet',`≈ ${fmt(t.water/(c.showerLiters||65),0)} banhos de ${fmt(c.showerLiters||65,0)} L.`],
-                 ['fa-box',`≈ ${compact(t.water/(c.bottleLiters||0.5))} garrafas de ${fmt((c.bottleLiters||0.5)*1000,0)} ml.`]],
-          note:'Água estimada da produção do papel (7,5 L por folha), não da impressora.'};
-        if(key==='co2'){const perCapita=t.co2Kg/(c.annualPerCapitaCo2Kg||2000)*100;
+          items:[['fa-droplet',`É ${countText(t.water/(c.olympicPoolLiters||2500000),'piscina olímpica','piscinas olímpicas','uma')}.`],
+                 ['fa-droplet',(()=>{const showers=t.water/(c.showerLiters||65);return showers>=100000?`Equivale a ${bigText(showers)} de banhos.`:`Equivale a ${fmt(Math.round(showers),0)} banhos.`;})()],
+                 ['fa-box',(()=>{const bottles=t.water/(c.bottleLiters||0.5);return bottles>=1000?`São ${bigText(bottles)} de garrafinhas de água.`:`São ${fmt(Math.round(bottles),0)} garrafinhas de água.`;})()]]};
+        if(key==='co2'){const people=t.co2Kg/(c.annualPerCapitaCo2Kg||2000);
+          const perPerson=people<.68
+            ?`É ${countText(people,'pessoa','pessoas','uma').replace(' de uma pessoa','')} do CO₂ de uma pessoa em um ano inteiro.`
+            :people<1.13?`É ${people<.97?'quase ':''}o CO₂ de uma pessoa em um ano inteiro.`
+            :`É o CO₂ de ${countText(people,'pessoa','pessoas','uma')} em um ano inteiro.`;
           return {icon:'fa-cloud',title:'CO₂e do papel',value:co2(t.pages),
-            items:[['fa-chart-line',`≈ ${fmt(t.co2Kg/(c.carCo2KgPerKm||0.25),0)} km rodados de carro, a ${fmt(c.carCo2KgPerKm||0.25,2)} kg de CO₂ por km.`],
-                   ['fa-users-gear',`≈ ${fmt(perCapita,1)}% de uma referência de ${fmt(c.annualPerCapitaCo2Kg||2000,0)} kg de CO₂e por pessoa em um ano.`],
-                   ['fa-file-lines',`Vem de ${fmt(t.pages,0)} páginas, a 4,64 g de CO₂e por folha.`]],
-            note:'Comparativos ilustrativos com os fatores mostrados; não é uma fração do aquecimento global.'};}
+            items:[['fa-chart-line',`Equivale a dirigir ${bigText(t.co2Kg/(c.carCo2KgPerKm||0.25))} km de carro.`],
+                   ['fa-users-gear',perPerson]]};}
         const yield12=t.cost*(Math.pow(1+(c.monthlyYieldRate||0.008),12)-1);
         return {icon:'fa-coins',title:'Custo do papel',value:currency(t.cost),
-          items:[['fa-desktop',`≈ ${fmt(t.cost/(c.notebookPrice||3000),2)} notebook(s) de ${currency(c.notebookPrice||3000)}.`],
-                 ['fa-coins',`Investido a ${fmt((c.monthlyYieldRate||0.008)*100,1)}% ao mês (ilustração), renderia ≈ ${currency(yield12)} em 12 meses.`],
-                 ['fa-file-lines',`É o papel de ${fmt(t.pages,0)} páginas no período selecionado.`]],
-          note:'Só o custo estimado do papel, sem toner, energia ou manutenção. Rendimento é ilustração, não promessa.'};
+          items:[['fa-desktop',`Daria pra comprar ${wholeText(t.cost/(c.notebookPrice||3000),'notebook','notebooks')}.`],
+                 ['fa-coins',`Investido, renderia ${moneyText(yield12)} em um ano.`]]};
       }
       let ecoCompareReturnFocus=null;
       function openEcoCompare(key,trigger){
@@ -413,7 +458,6 @@
         $('ecoCompareValue').textContent=data.value;
         const list=$('ecoCompareList');list.replaceChildren();
         data.items.forEach(([icon,text])=>{const li=document.createElement('li');const i=document.createElement('i');i.className=`fas ${icon}`;i.setAttribute('aria-hidden','true');const span=document.createElement('span');span.textContent=text;li.append(i,span);list.append(li)});
-        $('ecoCompareNote').textContent=data.note;
         const modal=$('ecoCompareModal');modal.hidden=false;modal.setAttribute('aria-hidden','false');
         document.body.classList.add('eco-modal-open');modal.querySelector('[role="dialog"]').focus();
       }

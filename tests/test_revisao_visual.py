@@ -526,6 +526,22 @@ class EcoFlorestaTests(unittest.TestCase):
                        "ecoComparisons", "footballFieldM2",
                        "olympicPoolLiters", "carCo2KgPerKm"):
             self.assertIn(marker, html)
+        # Texto dos comparativos direto e ludico, valores arredondados
+        # com fracoes simples; sem rodape explicativo, sem a linha
+        # repetida de paginas e sem o fator tecnico no texto.
+        for marker in ("countText", "bigText", "moneyText", "areaText",
+                       "campo de futebol", "quadra de tênis",
+                       "piscina olímpica", "banhos", "garrafinhas de água",
+                       "km de carro", "notebooks", "em um ano"):
+            self.assertIn(marker, html)
+        for banned in ("ecoCompareNote", "eco-compare-note",
+                       "Vem de ${", "páginas impressas no período",
+                       "espaçamento de 3×3", "kg de CO₂ por km",
+                       "referência de", "Equivalência estimada pela massa do papel — não é uma contagem",
+                       "Água estimada da produção",
+                       "Comparativos ilustrativos",
+                       "Só o custo estimado"):
+            self.assertNotIn(banned, html)
         # Card ECO da home com mini-floresta na mesma identidade.
         home = (ROOT / "web" / "home.html").read_text(encoding="utf-8")
         for marker in ("homeEcoForest", "homeEcoTrees", "@keyframes homeEcoGrow",
