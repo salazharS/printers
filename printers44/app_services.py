@@ -934,6 +934,25 @@ def _reachability_diagnostic(snapshot, display):
     return " · ".join(parts)
 
 
+def _section_display_title(section, items):
+    """Título de exibição da seção bruta, derivado dos itens.
+
+    Alguns equipamentos repetem o mesmo heading para grupos distintos
+    (ex.: "Replace Count" para substituições e para os dois grupos de
+    encravamento); o título que a tela mostra sai do conteúdo, numa
+    fonte só, sem regra por impressora. Sem grupo reconhecido, vale o
+    título que o equipamento entregou (a tela traduz).
+    """
+    if section.get("kind") == "counters":
+        return "Contadores de páginas"
+    labels = " · ".join(str(item.get("label") or "") for item in items)
+    if re.search(r"jam|encravament", labels, re.IGNORECASE):
+        if re.search(r"\badf\b", labels, re.IGNORECASE):
+            return "Encravamentos no ADF"
+        return "Encravamentos de papel"
+    return section.get("title") or "Manutenção"
+
+
 def get_printer_detail(serial, root=None, today=None):
     """Detalhe completo de uma impressora para ``printer.html``.
 
@@ -1185,10 +1204,12 @@ def get_printer_detail(serial, root=None, today=None):
                     if value is not None and page_counter else None)
             counter_sections.append({
                 "title": section.get("title") or "Contadores de páginas",
+                "displayTitle": _section_display_title(section, items),
                 "kind": kind, "items": items})
         else:
             maintenance_sections.append({
                 "title": section.get("title") or "Manutenção",
+                "displayTitle": _section_display_title(section, items),
                 "kind": kind, "items": items})
 
     errors = [item for item in

@@ -322,14 +322,16 @@ class RenderingTests(unittest.TestCase):
         self.assertIn("Responde ao ping, mas a interface web não respondeu",
                       dashboard)
         self.assertIn("reachabilityDiagnostic", dashboard)
-        # Sem expansão: detalhe é a página dedicada, com stale acinzentado
-        # e nota de desatualizado uma vez no aviso/subtítulo.
+        # Sem expansão: detalhe é a página dedicada minimalista, com
+        # stale acinzentado e sem banner de offline (status ao lado do
+        # nome basta; última coleta válida fica no Resumo).
         self.assertNotIn("buildPrinterExpansion", dashboard)
         self.assertIn("printer.html?serial=", dashboard)
-        self.assertIn("Dados da impressora", detail)
+        self.assertIn("Dados brutos", detail)
         self.assertIn("Última coleta válida", detail)
         self.assertIn("consumables-stale", detail)
-        self.assertIn("dados desatualizados desde", detail)
+        self.assertNotIn("Impressora offline", detail)
+        self.assertNotIn("dados desatualizados desde", detail)
         # Cards KPI abrem o modal (inclusive Com Problemas/Offline) e
         # getPrinterAlertMessages nao referencia root inexistente.
         self.assertIn("data-status-filter=\"error\"", dashboard)

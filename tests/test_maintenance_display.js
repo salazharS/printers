@@ -64,3 +64,14 @@ test('abrir página da impressora só aceita http/https com host', () => {
     global.location = previousLocation;
   }
 });
+
+test('nome do consumível e tradução de transferência', () => {
+  assert.equal(display.consumableName({name: 'Black', type: 'toner', color: 'black'}, 1), 'Toner');
+  assert.equal(display.consumableName({name: 'Black', type: 'toner', color: 'black'}, 4), 'Toner preto');
+  assert.equal(display.consumableName({name: 'Cyan', type: 'toner', color: 'cyan'}, 4), 'Toner ciano');
+  assert.equal(display.consumableName({name: 'Toner', type: 'toner', color: 'black'}, 1), 'Toner');
+  assert.equal(display.consumableName({name: 'Drum Unit', type: 'drum'}), 'Unidade de tambor/Cilindro');
+  assert.equal(display.translateMaintenanceText('Transfer Belt Unit'), 'Correia de transferência');
+  assert.equal(display.translateMaintenanceText('Transfer Unit'), 'Unidade de transferência');
+  assert.equal(display.consumableColor({type: 'kit', name: 'Paper Feeding Kit MP'}), '#008f87');
+});

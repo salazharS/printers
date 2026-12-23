@@ -83,6 +83,18 @@ class DetailFixture:
                     {"label": "Model Name", "value": "MFC-Exemplo"},
                     {"label": "Serial no.", "value": "S1"},
                 ]},
+                # Equipamento repete "Replace Count" para três grupos.
+                {"title": "Replace Count", "kind": "other", "items": [
+                    {"label": "Toner", "value": "14"},
+                    {"label": "Drum Unit", "value": "3"},
+                ]},
+                {"title": "Replace Count", "kind": "other", "items": [
+                    {"label": "Total Paper Jams", "value": "7"},
+                    {"label": "Jam Tray 1", "value": "1"},
+                ]},
+                {"title": "Replace Count", "kind": "other", "items": [
+                    {"label": "Total Paper Jams (ADF)***", "value": "5"},
+                ]},
             ], "errorHistory": [
                 {"Date": "2026-12-19", "Error": "Paper Jam"},
             ]},
@@ -183,7 +195,21 @@ class DetailServiceTests(unittest.TestCase):
         self.assertEqual(80.0, counters[1]["sharePercent"])
         titles = [section["title"]
                   for section in payload["maintenanceSections"]]
-        self.assertEqual(["Node Information"], titles)
+        self.assertEqual(["Node Information", "Replace Count",
+                          "Replace Count", "Replace Count"], titles)
+        # Título de exibição derivado dos itens: encravamentos ganham
+        # nome próprio, sem repetir "Contagem de substituições".
+        display_titles = [section["displayTitle"]
+                          for section in payload["maintenanceSections"]]
+        self.assertEqual(["Node Information", "Replace Count",
+                          "Encravamentos de papel",
+                          "Encravamentos no ADF"], display_titles)
+        # Consumíveis do topo = vida útil completa, sem duplicar a
+        # seção de manutenção nos dados brutos.
+        self.assertEqual(
+            {"toner", "drum", "fusor"},
+            {item["type"] for item in payload["consumables"]})
+        self.assertNotIn("Remaining Life", titles)
         self.assertEqual(1, payload["errorHistory"]["total"])
         self.assertEqual(["Date", "Error"],
                          payload["errorHistory"]["columns"])
@@ -223,6 +249,9 @@ class DetailServiceTests(unittest.TestCase):
                          payload["status"]["staleSince"])
         self.assertIn("Sem resposta na rede", payload["status"]["diagnostic"])
         self.assertTrue(all(item["stale"] and item["tone"] == "muted"
+                            for item in payload["consumables"]))
+        # Sem análise, nenhum toner traz previsão (linha some na tela).
+        self.assertTrue(all(not item.get("forecast")
                             for item in payload["consumables"]))
         fresh = self.detail("S3")
         self.assertFalse(fresh["status"]["snapshotPresent"])
@@ -349,26 +378,54 @@ class DetailFrontendContractTests(unittest.TestCase):
         cls.auth = (WEB / "auth_ui.js").read_text(encoding="utf-8")
 
     def test_page_uses_standard_components(self):
-        for marker in ("home-card", "stat-card", "expansion-consumable",
-                       "detail-meter", "home-eco-forest", "home-eco-tile",
-                       "home-timeline", "report-detail-row",
-                       "expansion-table", "status-badge", "btn-icon",
-                       "breadcrumb", "Made by Felps",
+        # Página minimalista aprovada em protótipo: componentes
+        # padronizados com parcimônia, sem despejo de dashboard.
+        for marker in ("home-card", "detail-meter", "expansion-table",
+                       "status-badge", "btn-icon", "btn-back",
+                       "settings-detail-toolbar", "breadcrumb",
+                       "Made by Felps", "Consumíveis", "Resumo",
+                       "Folhas impressas", "Últimas trocas",
+                       "Dados brutos", "Histórico de dados",
+                       "Previsão de troca do toner",
                        "exchange_add.html?serial=${encodeURIComponent",
                        "/api/printer?serial=", "maintenance_display.js",
                        "panel_management.js", 'id="openExchange"',
-                       "Registrar troca"):
+                       "Registrar troca", "pd-columns", "pd-raw-grid",
+                       "displayTitle"):
             self.assertIn(marker, self.page, marker)
-        # Registrar troca é link para a página existente, sem modal novo.
-        self.assertNotIn("exchangeModal", self.page)
+        # Fora: KPIs, ECO, notice de offline, alerta/previsão em
+        # páginas, subtítulo/cabeçalho do Consumíveis, erros no título.
+        for gone in ("stat-card", "home-eco-forest", "home-eco-tile",
+                     "home-timeline", "report-detail-row",
+                     "expansion-consumable", "statusNotice",
+                     "Impacto ambiental", "Histórico de erros",
+                     "Vida útil restante", "páginas restantes",
+                     "Crítico · trocar agora", "Alerta · troca em breve",
+                     "Impressora offline", "kpiCounter",
+                     "productionMode", "exchangeModal"):
+            self.assertNotIn(gone, self.page, gone)
+        # Voltar abaixo do IP, à esquerda, no padrão das páginas de
+        # formulário; embaixo do nome só o IP.
+        self.assertLess(self.page.index('id="printerIp"'),
+                        self.page.index('class="settings-detail-toolbar"'))
+        self.assertLess(self.page.index('class="settings-detail-toolbar"'),
+                        self.page.index('id="printerActions"'))
+        self.assertIn("> Voltar</a>", self.page)
+        self.assertNotIn("Voltar para Impressoras", self.page)
+        # Botões brancos na mesma altura do azul; barras animadas.
+        self.assertIn(".pd-min .button-row .btn-icon{width:44px",
+                      self.css)
+        self.assertIn("min-height:44px", self.css)
+        self.assertIn("animation:printers-fill-grow", self.css)
+        self.assertIn("@keyframes pd-bar-grow", self.css)
+        self.assertIn("prefers-reduced-motion", self.css)
         exchange_js = (WEB / "exchange_add.js").read_text(encoding="utf-8")
         self.assertIn("params.get('serial')", exchange_js)
         self.assertIn("preselectedSerial", exchange_js)
         self.assertIn("params.get('eventId')", exchange_js)
         self.assertIn('body class="printer-detail"', self.page)
         self.assertIn("main-content home-dashboard", self.page)
-        self.assertNotIn("http://", self.page.replace(
-            "'http:' + '//www.w3.org/2000/svg'", ""))
+        self.assertNotIn("http://", self.page)
 
     def test_edit_is_page_not_modal(self):
         # Editar (tabela e detalhe) é link para printer_add.html?serial=...;

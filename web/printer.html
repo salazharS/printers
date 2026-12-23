@@ -12,7 +12,7 @@
 <body class="printer-detail">
   <header class="header"><div class="header-content"><a class="logo" href="home.html"><i class="fas fa-print" aria-hidden="true"></i> Printers</a><div class="header-actions"><nav class="header-nav" aria-label="Navegação principal"><a href="home.html">Início</a><a href="printer_dashboard.html" aria-current="page">Impressoras</a><a href="consumables_dashboard.html">Relatórios</a><a href="toner_dashboard.html">Consumíveis</a><a href="trocas_dashboard.html">Trocas</a><a href="eco_dashboard.html">ECO</a><a href="settings.html">Configurações</a></nav></div></div></header>
   <main class="main-content home-dashboard">
-    <div class="pd-toolbar">
+    <div class="pd-min">
       <nav class="breadcrumb" aria-label="Você está em">
         <a href="home.html"><i class="fas fa-home" aria-hidden="true"></i> Início</a>
         <i class="fas fa-chevron-right" aria-hidden="true"></i>
@@ -20,19 +20,17 @@
         <i class="fas fa-chevron-right" aria-hidden="true"></i>
         <span id="breadcrumbName">Impressora</span>
       </nav>
-      <a class="btn btn-back" href="printer_dashboard.html"><i class="fas fa-arrow-left" aria-hidden="true"></i> Voltar para Impressoras</a>
-    </div>
 
-    <div class="notice pd-error" id="detailError" role="alert"></div>
-
-    <div id="detailContent">
       <header class="page-heading report-page-heading">
         <div>
           <div class="pd-title-row">
             <h1 id="printerName">Carregando…</h1>
             <span class="status-badge" id="statusBadge" hidden></span>
           </div>
-          <p id="printerSubtitle">Carregando dados da impressora…</p>
+          <a class="pd-ip" id="printerIp" href="#" title="Abrir página da impressora" hidden></a>
+          <div class="settings-detail-toolbar">
+            <a class="btn btn-back" href="printer_dashboard.html"><i class="fas fa-arrow-left" aria-hidden="true"></i> Voltar</a>
+          </div>
         </div>
         <div class="button-row" id="printerActions">
           <a class="btn btn-primary" id="openExchange" href="exchange_add.html"><i class="fas fa-right-left" aria-hidden="true"></i> Registrar troca</a>
@@ -42,85 +40,52 @@
         </div>
       </header>
 
-      <div class="notice" id="statusNotice" role="status"></div>
+      <div class="notice pd-error" id="detailError" role="alert"></div>
 
-      <section class="stats-grid report-stats home-stats" aria-label="Indicadores da impressora">
-        <article class="stat-card"><div class="stat-header"><div class="stat-title">Contador de páginas</div><div class="stat-icon report-stat-icon report-icon-green"><i class="fas fa-print" aria-hidden="true"></i></div></div><div class="stat-value" id="kpiCounter">—</div><small class="home-metric-note">desde a instalação do equipamento</small></article>
-        <article class="stat-card"><div class="stat-header"><div class="stat-title">Páginas no mês</div><div class="stat-icon report-stat-icon report-icon-blue"><i class="fas fa-file-lines" aria-hidden="true"></i></div></div><div class="stat-value" id="kpiMonth">—</div><small class="home-metric-note" id="kpiMonthNote">mês atual</small></article>
-        <article class="stat-card"><div class="stat-header"><div class="stat-title">Pool de suprimentos</div><div class="stat-icon report-stat-icon report-icon-purple"><i class="fas fa-boxes-stacked" aria-hidden="true"></i></div></div><div class="stat-value" id="kpiPool">—</div><small class="home-metric-note" id="kpiPoolNote">estoque de suprimentos</small></article>
-        <article class="stat-card"><div class="stat-header"><div class="stat-title">Patrimônio</div><div class="stat-icon report-stat-icon report-icon-blue"><i class="fas fa-certificate" aria-hidden="true"></i></div></div><div class="stat-value" id="kpiAsset">—</div><small class="home-metric-note" id="kpiAssetNote">cadastro interno</small></article>
-      </section>
+      <div id="detailContent" hidden>
+        <div class="pd-columns">
+          <div class="pd-stack">
+            <article class="home-card pd-life" aria-labelledby="consumablesTitle">
+              <header class="home-card-head">
+                <div class="home-card-title"><h2 id="consumablesTitle">Consumíveis</h2></div>
+              </header>
+              <div id="consumablesBody"><div class="home-empty" role="status">Carregando…</div></div>
+            </article>
 
-      <div class="home-grid" id="detailGrid" aria-label="Detalhes da impressora">
-        <article class="home-card home-span-12" aria-labelledby="consumablesTitle">
-          <header class="home-card-head">
-            <div class="home-card-title"><h2 id="consumablesTitle">Consumíveis e vida útil</h2><p id="consumablesSubtitle">Carregando…</p></div>
-            <div class="home-card-tools"><span class="home-badge" id="consumablesCount">—</span></div>
-          </header>
-          <div class="expansion-consumables" id="consumablesGrid"><div class="home-empty" role="status">Carregando…</div></div>
-        </article>
-
-        <article class="home-card home-span-12" aria-labelledby="productionTitle">
-          <header class="home-card-head">
-            <div class="home-card-title"><h2 id="productionTitle">Folhas impressas</h2><p id="productionSubtitle">Páginas por mês</p></div>
-            <div class="home-card-tools"><div class="home-card-stat"><strong id="productionTotal">—</strong><span>páginas no período</span></div></div>
-          </header>
-          <div class="home-chart-modes" id="productionModes" role="group" aria-label="Controles do gráfico de folhas impressas">
-            <div class="home-chart-tablist" role="tablist" aria-label="Gráficos de folhas impressas">
-              <button class="home-chart-mode" id="productionModeRanking" type="button" role="tab" aria-selected="false" tabindex="-1" data-production-mode="ranking"><i class="fas fa-chart-bar" aria-hidden="true"></i> Ranking</button>
-              <button class="home-chart-mode" id="productionModeMonthly" type="button" role="tab" aria-selected="true" tabindex="0" data-production-mode="monthly"><i class="fas fa-chart-line" aria-hidden="true"></i> Por mês</button>
-            </div>
-            <button class="home-rotation-toggle" id="productionRotationToggle" type="button" aria-label="Pausar rotação automática" aria-pressed="true" title="Pausar rotação automática"><i class="fas fa-pause" aria-hidden="true"></i></button>
+            <article class="home-card" aria-labelledby="productionTitle">
+              <header class="home-card-head">
+                <div class="home-card-title"><h2 id="productionTitle">Folhas impressas</h2><p id="productionSubtitle">Últimos 6 meses</p></div>
+                <div class="home-card-tools"><div class="home-card-stat"><strong id="productionTotal">—</strong><span>páginas no período</span></div></div>
+              </header>
+              <div id="productionBody"><div class="home-empty" role="status">Carregando…</div></div>
+            </article>
           </div>
-          <div class="home-chart" id="productionChart" role="tabpanel" aria-labelledby="productionModeMonthly" tabindex="0"><div class="home-empty" role="status">Carregando…</div></div>
-          <p class="home-chart-foot" id="productionFoot" hidden></p>
-        </article>
 
-        <article class="home-card home-span-5" aria-labelledby="ecoTitle">
-          <header class="home-card-head">
-            <div class="home-card-title"><h2 id="ecoTitle">Impacto ambiental</h2><p>Todo o período</p></div>
-            <div class="home-card-tools"><a class="home-link" href="eco_dashboard.html">ECO <i class="fas fa-chevron-right" aria-hidden="true"></i></a></div>
-          </header>
-          <div class="home-eco-forest" aria-hidden="true"><svg id="homeEcoForest" viewBox="0 0 800 92" preserveAspectRatio="xMidYMax meet" focusable="false"><defs><path id="homeEcoPine" d="M0-46 L13-18 L6-18 L17 4 L7 4 L19 28 L3 28 L3 40 L-3 40 L-3 28 L-19 28 L-7 4 L-17 4 L-6-18 L-13-18 Z"/><g id="homeEcoStump"><path d="M-9 40 L-6 18 L6 18 L9 40 Z"/><ellipse cx="0" cy="18" rx="6" ry="2.4" fill="#c9a06b"/></g></defs><circle class="sun" id="homeEcoSun" cx="736" cy="24" r="15"/><path class="moon" id="homeEcoMoon" d="M728 8a18 18 0 1 0 11 31 14 14 0 1 1-11-31Z"/><g id="homeEcoHills"><path class="hill-back" d="M0 50 Q 200 28 420 44 T 800 40 V92 H0 Z"/><path class="hill-front" d="M0 66 Q 260 46 520 60 T 800 58 V92 H0 Z"/></g><g id="homeEcoTrees"></g></svg></div>
-          <div class="home-eco-grid" id="ecoGrid"></div>
-        </article>
+          <div class="pd-stack">
+            <article class="home-card" aria-labelledby="summaryTitle">
+              <header class="home-card-head">
+                <div class="home-card-title"><h2 id="summaryTitle">Resumo</h2></div>
+              </header>
+              <dl class="pd-defs" id="summaryList"></dl>
+            </article>
 
-        <article class="home-card home-span-7" aria-labelledby="exchangesTitle">
-          <header class="home-card-head">
-            <div class="home-card-title"><h2 id="exchangesTitle">Últimas trocas</h2><p>Manuais e automáticas</p></div>
-            <div class="home-card-tools"><a class="home-link" href="trocas_dashboard.html">Trocas <i class="fas fa-chevron-right" aria-hidden="true"></i></a></div>
-          </header>
-          <ul class="home-timeline" id="replacementsList"><li class="home-empty">Carregando…</li></ul>
-        </article>
+            <article class="home-card" aria-labelledby="exchangesTitle">
+              <header class="home-card-head">
+                <div class="home-card-title"><h2 id="exchangesTitle">Últimas trocas</h2></div>
+                <div class="home-card-tools"><a class="home-link" href="trocas_dashboard.html">Trocas <i class="fas fa-chevron-right" aria-hidden="true"></i></a></div>
+              </header>
+              <ul class="pd-swaps" id="replacementsList"><li class="home-empty">Carregando…</li></ul>
+            </article>
+          </div>
+        </div>
 
-        <article class="home-card home-span-7" aria-labelledby="dataTitle">
-          <header class="home-card-head">
-            <div class="home-card-title"><h2 id="dataTitle">Dados da impressora</h2><p>Cadastro e última coleta</p></div>
-          </header>
-          <div class="report-detail-list pd-detail-list" id="printerDataList" role="list"></div>
-        </article>
-
-        <article class="home-card home-span-5" id="countersCard" aria-labelledby="countersTitle">
-          <header class="home-card-head">
-            <div class="home-card-title"><h2 id="countersTitle">Contadores de páginas</h2><p>Leitura da página de manutenção</p></div>
-          </header>
-          <div id="countersBody"><div class="home-empty" role="status">Carregando…</div></div>
-        </article>
-
-        <article class="home-card home-span-6" id="maintenanceCard" aria-labelledby="maintenanceTitle">
-          <header class="home-card-head">
-            <div class="home-card-title"><h2 id="maintenanceTitle">Manutenção</h2><p>Vida útil restante</p></div>
-          </header>
-          <div id="maintenanceBody"><div class="home-empty" role="status">Carregando…</div></div>
-        </article>
-
-        <article class="home-card home-span-6" id="errorsCard" aria-labelledby="errorsTitle">
-          <header class="home-card-head">
-            <div class="home-card-title"><h2 id="errorsTitle">Histórico de erros</h2><p>Últimos registros do equipamento</p></div>
-            <div class="home-card-tools"><span class="home-badge" id="errorsCount">—</span></div>
-          </header>
-          <div id="errorsBody"><div class="home-empty" role="status">Carregando…</div></div>
-        </article>
+        <div id="rawSection" hidden>
+          <div class="pd-raw-head">
+            <h2>Dados brutos</h2>
+            <p>Leitura da página de manutenção do equipamento</p>
+          </div>
+          <div id="rawData"></div>
+        </div>
       </div>
     </div>
   </main>
@@ -135,10 +100,8 @@
       const fmt = new Intl.NumberFormat('pt-BR', {maximumFractionDigits: 0});
       const pctFmt = new Intl.NumberFormat('pt-BR', {maximumFractionDigits: 1});
       const monthFmt = new Intl.DateTimeFormat('pt-BR', {month: 'short'});
-      const monthLongFmt = new Intl.DateTimeFormat('pt-BR', {month: 'long', year: 'numeric'});
       const dateTimeFmt = new Intl.DateTimeFormat('pt-BR', {day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'});
       const dateFmt = new Intl.DateTimeFormat('pt-BR', {day: '2-digit', month: '2-digit', year: 'numeric'});
-      const shortDateFmt = new Intl.DateTimeFormat('pt-BR', {day: '2-digit', month: 'short'});
       const serial = new URLSearchParams(location.search).get('serial') || '';
       let detail = null;
 
@@ -147,11 +110,6 @@
         if (cls) node.className = cls;
         if (text !== undefined) node.textContent = text;
         return node;
-      };
-      const icon = cls => {
-        const glyph = el('i', `fas ${cls}`);
-        glyph.setAttribute('aria-hidden', 'true');
-        return glyph;
       };
       const known = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value));
       const count = value => known(value) ? fmt.format(Number(value)) : '—';
@@ -162,21 +120,12 @@
       };
       const formatDateTime = value => {
         const date = parseDate(value);
-        return date ? dateTimeFmt.format(date) : (value ? String(value) : '—');
+        return date ? dateTimeFmt.format(date).replace(', ', ' ') : (value ? String(value) : '—');
       };
-      const svgNamespace = 'http:' + '//www.w3.org/2000/svg';
-      const svgNode = (name, attrs = {}, text) => {
-        const node = document.createElementNS(svgNamespace, name);
-        Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, String(value)));
-        if (text !== undefined) node.textContent = text;
-        return node;
-      };
-      const api = async (path, payload) => {
+      const api = async path => {
         let response;
         try {
-          response = await (window.PrintersShell?.fetch || fetch)(path, payload
-            ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)}
-            : {cache: 'no-store'});
+          response = await (window.PrintersShell?.fetch || fetch)(path, {cache: 'no-store'});
         } catch { throw Error('Não foi possível conectar ao serviço Printers.'); }
         let result = {};
         try { result = await response.json(); } catch { result = {}; }
@@ -192,9 +141,9 @@
         document.title = 'Impressora · Printers';
       }
 
-      /* ---------- Cabeçalho, KPIs e aviso de estado ---------- */
+      /* ---------- Cabeçalho: nome, status, só o IP, Voltar abaixo ---------- */
       function renderHeader() {
-        const printer = detail.printer, status = detail.status, kpis = detail.kpis;
+        const printer = detail.printer, status = detail.status;
         document.title = `${printer.name} · Printers`;
         $('breadcrumbName').textContent = printer.name;
         $('printerName').textContent = printer.name;
@@ -202,11 +151,9 @@
         badge.hidden = false;
         badge.className = `status-badge status-${status.displayStatus}`;
         badge.textContent = display.statusText(status.displayStatus);
-        const parts = [printer.model, printer.ip].filter(Boolean);
-        parts.push(status.lastSuccessAt
-          ? `Última coleta válida ${formatDateTime(status.lastSuccessAt)}`
-          : status.lastUpdate ? `Última coleta ${formatDateTime(status.lastUpdate)}` : 'Sem coleta registrada');
-        $('printerSubtitle').textContent = parts.join(' · ');
+        const ip = $('printerIp');
+        ip.textContent = printer.ip || '';
+        ip.hidden = !printer.ip;
         const remove = document.querySelector('.printer-remove');
         remove.disabled = false;
         remove.dataset.serial = printer.serial;
@@ -214,389 +161,120 @@
         $('editPrinter').href = `printer_add.html?serial=${encodeURIComponent(printer.serial)}`;
         $('openExchange').href = `exchange_add.html?serial=${encodeURIComponent(printer.serial)}`;
         $('openPrinterPage').disabled = false;
-
-        $('kpiCounter').textContent = count(kpis.pageCounter);
-        $('kpiMonth').textContent = count(kpis.pagesThisMonth);
-        $('kpiMonthNote').textContent = known(kpis.pagesPerWorkday)
-          ? `ritmo de ~${count(Math.round(kpis.pagesPerWorkday))} páginas por dia útil`
-          : 'sem ritmo calculável no mês';
-        const pool = kpis.pool || {};
-        $('kpiPool').textContent = pool.name || 'Sem pool';
-        $('kpiPoolNote').textContent = pool.name
-          ? `estoque compartilhado com ${count(pool.memberCount)} ${pool.memberCount === 1 ? 'impressora' : 'impressoras'}`
-          : 'suprimentos exclusivos desta impressora';
-        $('kpiAsset').textContent = kpis.assetTag || '—';
-        $('kpiAssetNote').textContent = kpis.location || 'cadastro interno';
-
-        const notice = $('statusNotice');
-        const messages = [];
-        if (!status.snapshotPresent) {
-          messages.push('Ainda não há coleta registrada para esta impressora.');
-        } else if (status.displayStatus === 'offline') {
-          messages.push(`Impressora offline. ${status.diagnostic || ''}`.trim());
-        } else if (status.displayStatus === 'error') {
-          messages.push(`Coleta com erro. ${status.diagnostic || ''}`.trim());
-        }
-        (status.alertMessages || []).forEach(message => messages.push(message));
-        if (status.maintenanceError) messages.push(`Manutenção: ${status.maintenanceError}`);
-        if (status.stale) {
-          messages.push(status.staleSince
-            ? `Os valores abaixo são os últimos conhecidos — dados desatualizados desde ${formatDateTime(status.staleSince)}.`
-            : 'Os valores abaixo são os últimos conhecidos e estão desatualizados.');
-        }
-        const unique = [...new Set(messages.filter(Boolean))];
-        notice.replaceChildren();
-        if (unique.length) {
-          notice.append(el('strong', '', unique[0]));
-          if (unique.length > 1) notice.append(document.createTextNode(` · ${unique.slice(1).join(' · ')}`));
-          notice.classList.add('show');
-        } else {
-          notice.classList.remove('show');
-        }
       }
 
-      /* ---------- Consumíveis ---------- */
-      function forecastNote(item) {
-        const forecast = item.forecast;
-        if (!forecast) return null;
-        const parts = [];
-        if (known(forecast.remainingPages)) parts.push(`~${count(Math.round(forecast.remainingPages))} páginas restantes`);
-        const date = parseDate(forecast.estimatedReplacementDate);
-        if (date) parts.push(`troca prevista em ${dateFmt.format(date)}`);
-        else if (known(forecast.estimatedWorkdaysRemaining)) parts.push(`~${count(forecast.estimatedWorkdaysRemaining)} dias úteis restantes`);
-        if (known(forecast.stockAvailable)) parts.push(forecast.stockAvailable > 0 ? `${count(forecast.stockAvailable)} em estoque` : 'sem estoque');
-        return parts.length ? parts.join(' · ') : null;
-      }
+      /* ---------- Consumíveis: vida útil completa, sem duplicar ---------- */
       function renderConsumables() {
-        const grid = $('consumablesGrid');
+        const host = $('consumablesBody');
         const items = detail.consumables || [];
-        const stale = Boolean(detail.status.stale);
-        grid.classList.toggle('consumables-stale', stale);
-        $('consumablesCount').textContent = count(items.length);
-        $('consumablesCount').setAttribute('aria-label', `${items.length} consumíveis monitorados`);
-        $('consumablesSubtitle').textContent = stale
-          ? (detail.status.staleSince
-              ? `Dados desatualizados desde ${formatDateTime(detail.status.staleSince)}`
-              : 'Dados desatualizados')
-          : 'Atualizado na última coleta';
-        grid.replaceChildren();
+        host.classList.toggle('consumables-stale', Boolean(detail.status.stale));
+        host.replaceChildren();
         if (!items.length) {
-          grid.append(el('div', 'home-empty', detail.status.snapshotPresent
+          host.append(el('div', 'home-empty', detail.status.snapshotPresent
             ? 'Sem consumíveis monitorados nesta impressora.'
             : 'Aguardando a primeira coleta para mostrar os consumíveis.'));
           return;
         }
-        items.forEach(item => {
-          const name = translate(item.name || 'Consumível');
+        const wrap = el('div', 'expansion-table-wrap');
+        const table = el('table', 'expansion-table');
+        const tbody = el('tbody', '');
+        const tonerCount = items.filter(item => item.type === 'toner').length;
+        items.forEach((item, index) => {
           const percentage = Math.max(0, Math.min(100, Number(item.percentage) || 0));
-          const color = display.consumableColor(item);
-          const card = el('article', 'expansion-consumable');
-          const head = el('div', 'expansion-consumable-head');
-          const title = el('strong', 'consumable-meter-name');
-          const dot = el('span', 'consumable-dot');
-          dot.style.background = color;
-          title.append(dot, document.createTextNode(name));
-          head.append(title, el('span', '', `${pctFmt.format(percentage)}%`));
-          const track = el('div', 'detail-meter-track');
-          const fill = el('div', 'detail-meter-fill');
+          const row = el('tr', '');
+          row.append(el('td', '', display.consumableName(item, tonerCount)));
+          const cell = el('td', '');
+          const meter = el('span', 'detail-meter');
+          const track = el('span', 'detail-meter-track');
+          const fill = el('span', 'detail-meter-fill');
+          fill.style.display = 'block';
           fill.style.width = `${percentage}%`;
-          fill.style.background = color;
+          fill.style.background = display.consumableColor(item);
+          fill.style.setProperty('--pd-delay', `${index * 50}ms`);
           track.append(fill);
-          card.append(head, track);
-          const note = forecastNote(item);
-          if (note) card.append(el('small', '', note));
-          if (item.source === 'maintenance' && (item.type === 'drum' || /cilindro|tambor|drum/i.test(name))) {
-            card.append(el('small', '', 'Valor da página de manutenção'));
-          }
-          if (!stale && (item.tone === 'alert' || item.tone === 'danger')) {
-            const badgeWrap = el('small', '');
-            const badge = el('span', `status-badge status-${item.tone === 'danger' ? 'error' : 'alerta'}`,
-              item.tone === 'danger' ? 'Crítico · trocar agora' : 'Alerta · troca em breve');
-            badgeWrap.append(badge);
-            card.append(badgeWrap);
-          }
-          grid.append(card);
+          meter.append(track, el('span', 'detail-meter-value', `${pctFmt.format(percentage)}%`));
+          cell.append(meter);
+          row.append(cell);
+          tbody.append(row);
         });
+        table.append(tbody);
+        wrap.append(table);
+        host.append(wrap);
       }
 
-      /* ---------- Folhas impressas (Ranking × Por mês) ---------- */
-      let productionMode = 'monthly';
-      let productionRotation = false;
-      const reducedMotionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-      const monthLabel = month => {
-        const date = new Date(`${month}-01T12:00:00`);
-        return Number.isNaN(date.getTime()) ? month : monthFmt.format(date).replace('.', '');
-      };
-      function niceScale(maxValue) {
-        const max = Math.max(1, maxValue), rawStep = max / 4;
-        const power = 10 ** Math.floor(Math.log10(rawStep)), fraction = rawStep / power;
-        const nice = fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10;
-        const step = nice * power, axisMax = Math.ceil(max / step) * step;
-        return {axisMax, step, tickCount: Math.max(1, Math.round(axisMax / step)),
-                format: new Intl.NumberFormat('pt-BR', {maximumFractionDigits: step < 1 ? 2 : step % 1 ? 1 : 0})};
-      }
-      function productionRows() {
-        return (detail.production?.months || []).filter(item => known(item.pages));
-      }
-      function renderMonthlyChart(host, rows) {
-        const width = Math.max(360, host.clientWidth || 900), height = 430;
-        const margin = {top: 34, right: 150, bottom: 54, left: 68};
-        const plotWidth = Math.max(105, width - margin.left - margin.right);
-        const plotHeight = height - margin.top - margin.bottom;
-        const scale = niceScale(Math.max(0, ...rows.map(item => Number(item.pages))));
-        const color = '#2f78d0';
-        const svg = svgNode('svg', {class: 'home-production-svg', viewBox: `0 0 ${width} ${height}`, role: 'img',
-          'aria-label': `Páginas impressas por mês: ${rows.map(item => `${monthLabel(item.month)} ${fmt.format(item.pages)}`).join('; ')}`});
-        svg.append(svgNode('title', {}, 'Páginas impressas por mês'));
-        const xAt = index => rows.length === 1 ? margin.left + plotWidth / 2
-          : margin.left + plotWidth * index / (rows.length - 1);
-        const yAt = value => margin.top + plotHeight - plotHeight * value / scale.axisMax;
-        for (let tick = 0; tick <= scale.tickCount; tick++) {
-          const value = scale.step * tick, y = yAt(value);
-          svg.append(svgNode('line', {x1: margin.left, y1: y, x2: width - margin.right, y2: y, class: 'home-production-grid'}),
-                     svgNode('text', {x: margin.left - 9, y: y + 4, 'text-anchor': 'end', class: 'home-production-axis'}, scale.format.format(value)));
-        }
-        rows.forEach((item, index) => svg.append(svgNode('text',
-          {x: xAt(index), y: height - margin.bottom + 24, 'text-anchor': 'middle', class: 'home-production-axis'},
-          monthLabel(item.month))));
-        const group = svgNode('g', {class: 'home-production-mark', tabindex: '0',
-          'aria-label': `${detail.printer.name}; ${rows.map(item => `${monthLabel(item.month)}: ${fmt.format(item.pages)} páginas`).join('; ')}`});
-        if (rows.length > 1) {
-          const pathData = rows.map((item, index) =>
-            `${index ? 'L' : 'M'}${xAt(index).toFixed(2)},${yAt(Number(item.pages)).toFixed(2)}`).join(' ');
-          const length = rows.slice(1).reduce((sum, item, index) =>
-            sum + Math.hypot(xAt(index + 1) - xAt(index), yAt(Number(item.pages)) - yAt(Number(rows[index].pages))), 0);
-          const path = svgNode('path', {d: pathData, stroke: color, class: 'home-production-line'});
-          path.style.setProperty('--line-length', String(Math.max(1, length)));
-          group.append(path);
-        }
-        rows.forEach((item, index) => {
-          const marker = svgNode('circle', {cx: xAt(index), cy: yAt(Number(item.pages)), r: 5, fill: color,
-            class: 'home-production-point', style: `--mark-index:${index}`});
-          marker.append(svgNode('title', {}, `${monthLabel(item.month)}: ${fmt.format(item.pages)} páginas`));
-          group.append(marker);
-        });
-        svg.append(group);
-        const last = rows[rows.length - 1];
-        const labelY = yAt(Number(last.pages)), labelX = width - margin.right + 14;
-        const label = svgNode('g', {class: 'home-production-direct-label'});
-        label.append(svgNode('circle', {cx: labelX - 5, cy: labelY - 4, r: 3.2, fill: color}),
-                     svgNode('text', {x: labelX + 3, y: labelY, 'text-anchor': 'start', class: 'home-production-name'},
-                       detail.printer.shortName || detail.printer.name));
-        svg.append(label);
-        host.append(svg);
-      }
-      function renderRankingChart(host, rows) {
-        const ranked = [...rows].sort((a, b) => Number(b.pages) - Number(a.pages));
-        const width = Math.max(360, host.clientWidth || 900);
-        const plotTop = 42, plotBottom = 24;
-        const rowHeight = Math.min(72, Math.max(38, (430 - plotTop - plotBottom) / Math.max(1, ranked.length)));
-        const height = Math.max(430, plotTop + plotBottom + ranked.length * rowHeight);
-        const margin = {top: plotTop, right: 82, bottom: plotBottom, left: 76};
-        const plotWidth = Math.max(90, width - margin.left - margin.right);
-        const scale = niceScale(Math.max(0, ...ranked.map(item => Number(item.pages))));
-        const color = '#2f78d0';
-        const svg = svgNode('svg', {class: 'home-production-svg', viewBox: `0 0 ${width} ${height}`, role: 'img',
-          'aria-label': `Ranking de meses por páginas: ${ranked.map(item => `${monthLabel(item.month)} ${fmt.format(item.pages)}`).join('; ')}`});
-        svg.append(svgNode('title', {}, 'Ranking de meses por páginas impressas'));
-        for (let tick = 0; tick <= scale.tickCount; tick++) {
-          const value = scale.step * tick, x = margin.left + plotWidth * value / scale.axisMax;
-          svg.append(svgNode('line', {x1: x, y1: margin.top - 14, x2: x, y2: height - margin.bottom, class: 'home-production-grid'}),
-                     svgNode('text', {x, y: margin.top - 21, 'text-anchor': 'middle', class: 'home-production-axis'}, scale.format.format(value)));
-        }
-        ranked.forEach((item, index) => {
-          const value = Number(item.pages), y = margin.top + index * rowHeight;
-          const barHeight = Math.round(rowHeight * .68), rowY = y + (rowHeight - barHeight) / 2;
-          const barWidth = plotWidth * value / scale.axisMax;
-          const group = svgNode('g', {class: 'home-production-mark', style: `--mark-index:${index}`, tabindex: '0',
-            'aria-label': `${index + 1}. ${monthLabel(item.month)}: ${fmt.format(value)} páginas`});
-          group.append(svgNode('title', {}, `${monthLabel(item.month)}: ${fmt.format(value)} páginas`),
-                       svgNode('text', {x: margin.left - 12, y: rowY + barHeight / 2 + 5, 'text-anchor': 'end', class: 'home-production-name'}, monthLabel(item.month)));
-          if (barWidth > 0) group.append(svgNode('rect', {x: margin.left, y: rowY, width: barWidth, height: barHeight, rx: 8, fill: color, class: 'home-production-bar'}));
-          const valueX = Math.min(width - 8, margin.left + barWidth + 9);
-          group.append(svgNode('text', {x: valueX, y: rowY + barHeight / 2 + 5,
-            'text-anchor': valueX >= width - 34 ? 'end' : 'start', class: 'home-production-value'}, fmt.format(value)));
-          svg.append(group);
-        });
-        host.append(svg);
-      }
-      function updateProductionControls() {
-        const buttons = [...document.querySelectorAll('[data-production-mode]')];
-        const current = buttons.find(button => button.dataset.productionMode === productionMode);
-        buttons.forEach(button => {
-          const active = button === current;
-          button.setAttribute('aria-selected', String(active));
-          button.tabIndex = active ? 0 : -1;
-        });
-        $('productionChart').setAttribute('aria-labelledby', current?.id || 'productionModeMonthly');
-      }
+      /* ---------- Folhas impressas: barras mensais compactas ---------- */
       function renderProduction() {
-        const host = $('productionChart');
+        const host = $('productionBody');
         const production = detail.production || {};
-        const rows = productionRows();
+        const rows = (production.months || []).filter(item => known(item.pages));
         host.replaceChildren();
-        updateProductionControls();
         $('productionTotal').textContent = rows.length ? count(production.totalPages) : '—';
         $('productionSubtitle').textContent = rows.length
-          ? `Últimos ${rows.length} ${rows.length === 1 ? 'mês' : 'meses'} · páginas por mês`
-          : 'Páginas por mês';
-        const foot = $('productionFoot');
-        foot.replaceChildren();
-        foot.hidden = true;
+          ? `Últimos ${rows.length} ${rows.length === 1 ? 'mês' : 'meses'}`
+          : 'Últimos 6 meses';
         if (!rows.length) {
           host.append(el('div', 'home-empty', 'Ainda não há dois contadores válidos para calcular páginas por mês.'));
           return;
         }
-        if (productionMode === 'ranking') renderRankingChart(host, rows);
-        else renderMonthlyChart(host, rows);
-        const notes = [];
-        const current = (production.months || []).find(item => item.month === production.currentMonth);
-        if (current && known(current.pages)) {
-          const label = monthLongFmt.format(new Date(`${production.currentMonth}-01T12:00:00`));
-          notes.push([`${label.charAt(0).toUpperCase()}${label.slice(1)} parcial`,
-                      known(production.pagesPerWorkday)
-                        ? `ritmo de ~${count(Math.round(production.pagesPerWorkday))} páginas por dia útil`
-                        : 'mês ainda em andamento']);
-        }
-        if (production.partial) notes.push(['Histórico parcial', 'alguns arquivos de leitura indisponíveis']);
-        if (notes.length) {
-          foot.hidden = false;
-          notes.forEach(([strong, text], index) => {
-            if (index) foot.append(el('span', '', '·'));
-            foot.append(el('strong', '', strong), el('span', '', text));
-          });
-        }
-      }
-      function setProductionMode(mode) {
-        if (!['ranking', 'monthly'].includes(mode) || mode === productionMode) return;
-        productionMode = mode;
-        if (detail) renderProduction();
-      }
-      function setProductionRotation(enabled) {
-        const button = $('productionRotationToggle');
-        const reduced = Boolean(reducedMotionQuery?.matches);
-        productionRotation = Boolean(enabled) && !reduced;
-        button.disabled = reduced;
-        button.setAttribute('aria-pressed', String(productionRotation));
-        const label = reduced
-          ? 'Rotação automática desativada pela preferência de movimento reduzido'
-          : productionRotation ? 'Pausar rotação automática' : 'Retomar rotação automática';
-        button.setAttribute('aria-label', label);
-        button.title = label;
-        button.replaceChildren(icon(productionRotation ? 'fa-pause' : 'fa-play'));
-      }
-      function initProductionControls() {
-        const buttons = [...document.querySelectorAll('[data-production-mode]')];
-        const modes = $('productionModes');
-        setProductionRotation(!reducedMotionQuery?.matches);
-        buttons.forEach(button => button.addEventListener('click', () => {
-          setProductionRotation(false);
-          setProductionMode(button.dataset.productionMode);
-        }));
-        modes.addEventListener('keydown', event => {
-          if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(event.key)) return;
-          event.preventDefault();
-          const current = Math.max(0, buttons.findIndex(button => button.dataset.productionMode === productionMode));
-          const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1
-            : (current + (event.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length;
-          buttons[next].focus();
-          setProductionRotation(false);
-          setProductionMode(buttons[next].dataset.productionMode);
+        const monthLabel = month => {
+          const date = new Date(`${month}-01T12:00:00`);
+          return Number.isNaN(date.getTime()) ? month : monthFmt.format(date).replace('.', '');
+        };
+        const max = Math.max(1, ...rows.map(item => Number(item.pages)));
+        const bars = el('div', 'pd-bars');
+        bars.setAttribute('role', 'img');
+        bars.setAttribute('aria-label', `Páginas por mês: ${rows.map(item => `${monthLabel(item.month)} ${fmt.format(item.pages)}`).join('; ')}`);
+        rows.forEach((item, index) => {
+          const bar = el('div', `pd-bar${item.month === production.currentMonth ? ' current' : ''}`);
+          const column = el('i', '');
+          column.style.height = `${Math.max(item.pages > 0 ? 4 : 0, Math.round(84 * Number(item.pages) / max))}px`;
+          column.style.setProperty('--pd-delay', `${index * 60}ms`);
+          bar.append(el('b', '', fmt.format(item.pages)), column, el('span', '', monthLabel(item.month)));
+          bars.append(bar);
         });
-        $('productionRotationToggle').addEventListener('click', () => setProductionRotation(!productionRotation));
-        if (reducedMotionQuery?.addEventListener) {
-          reducedMotionQuery.addEventListener('change', event =>
-            setProductionRotation(!event.matches && productionRotation));
-        }
-        window.PrintersShell?.every(12000, () => {
-          const host = $('productionChart');
-          if (!productionRotation || document.hidden || !detail || host.matches(':hover')
-              || modes.contains(document.activeElement) || host.contains(document.activeElement)) return;
-          setProductionMode(productionMode === 'ranking' ? 'monthly' : 'ranking');
-        });
+        host.append(bars);
       }
 
-      /* ---------- Impacto ambiental ---------- */
-      let ecoViewWidth = 800;
-      function layoutEco() {
-        const forest = document.querySelector('.home-eco-forest'), svg = $('homeEcoForest');
-        if (!forest || !svg || !forest.clientWidth || !svg.clientHeight) return;
-        const width = Math.max(460, Math.min(1600, Math.round(92 * forest.clientWidth / svg.clientHeight)));
-        if (width === ecoViewWidth && svg.getAttribute('viewBox') === `0 0 ${width} 92`) return;
-        ecoViewWidth = width;
-        svg.setAttribute('viewBox', `0 0 ${width} 92`);
-        $('homeEcoHills').setAttribute('transform', `scale(${(width / 800).toFixed(4)} 1)`);
-        $('homeEcoSun').setAttribute('cx', String(width - 64));
-        $('homeEcoMoon').setAttribute('transform', `translate(${width - 800} 0)`);
-        const trees = document.querySelectorAll('#homeEcoTrees .eco-tree');
-        trees.forEach((tree, index) => {
-          const x = trees.length > 1 ? 26 + ((width - 52) / (trees.length - 1)) * index : width / 2;
-          tree.setAttribute('transform', `translate(${x.toFixed(1)} ${tree.dataset.y}) scale(${tree.dataset.scale})`);
-        });
+      /* ---------- Resumo enxuto + previsão de troca do toner ---------- */
+      function tonerForecastDate() {
+        /* Colorida: vale a previsão mais próxima entre os toners. */
+        const dates = (detail.consumables || [])
+          .filter(item => item.type === 'toner')
+          .map(item => parseDate(item.forecast?.estimatedReplacementDate))
+          .filter(Boolean)
+          .sort((a, b) => a - b);
+        return dates[0] || null;
       }
-      function renderEco() {
-        const eco = detail.eco || {};
-        const regional = eco.regional || {};
-        const locale = regional.locale || document.documentElement.lang || 'pt-BR';
-        const valid = known(eco.pages);
-        const water = known(eco.waterLiters)
-          ? (eco.waterLiters >= 1000
-              ? `${fmt.format(Math.round(eco.waterLiters / 1000))} mil L`
-              : `${fmt.format(Math.round(eco.waterLiters))} L`)
-          : '—';
-        const metrics = [
-          {label: 'Árvores', icon: 'fa-tree',
-           value: known(eco.treesEq) ? `${new Intl.NumberFormat(locale, {minimumFractionDigits: 1, maximumFractionDigits: 1}).format(eco.treesEq)} eq.` : '—'},
-          {label: 'Papel', icon: 'fa-coins',
-           value: known(eco.paperCost) ? new Intl.NumberFormat(locale, {style: 'currency', currency: regional.currency || 'BRL', maximumFractionDigits: 0}).format(eco.paperCost) : '—'},
-          {label: 'Água', icon: 'fa-droplet', value: water},
-          {label: 'CO₂e', icon: 'fa-cloud',
-           value: known(eco.co2Kg) ? `${fmt.format(Math.round(eco.co2Kg))} kg` : '—'},
+      function renderSummary() {
+        const printer = detail.printer, status = detail.status, kpis = detail.kpis;
+        const rows = [
+          ['Contador', count(kpis.pageCounter), 'páginas desde a instalação'],
+          ['Este mês', count(kpis.pagesThisMonth),
+           known(kpis.pagesPerWorkday)
+             ? `~${count(Math.round(kpis.pagesPerWorkday))} páginas por dia útil` : null],
         ];
-        const host = $('ecoGrid');
-        host.replaceChildren();
-        metrics.forEach(metric => {
-          const tile = el('div', 'home-eco-tile');
-          const head = el('div', 'home-eco-tile-head');
-          head.append(icon(metric.icon), el('span', '', metric.label));
-          tile.append(head, el('strong', '', valid ? metric.value : '—'));
-          host.append(tile);
+        if (printer.location) rows.push(['Localização', printer.location]);
+        if (kpis.pool?.name) rows.push(['Pool', kpis.pool.name]);
+        if (printer.assetTag) rows.push(['Patrimônio', printer.assetTag]);
+        rows.push(['Número de série', printer.serial]);
+        rows.push(['Última coleta válida', formatDateTime(status.lastSuccessAt)]);
+        const forecast = tonerForecastDate();
+        if (forecast) rows.push(['Previsão de troca do toner', dateFmt.format(forecast)]);
+        const list = $('summaryList');
+        list.replaceChildren();
+        rows.forEach(([label, value, note]) => {
+          const row = el('div', '');
+          const dd = el('dd', '', value);
+          if (note) dd.append(el('small', '', note));
+          row.append(el('dt', '', label), dd);
+          list.append(row);
         });
-        const forest = eco.forest || {};
-        const treeCount = forest.treeCount || 20;
-        const cut = valid ? Math.min(treeCount, forest.cut || 0) : 0;
-        const treesHost = $('homeEcoTrees');
-        treesHost.replaceChildren();
-        const delays = [...Array(treeCount).keys()];
-        for (let i = delays.length - 1; i > 0; i--) {
-          const j = Math.floor(Math.random() * (i + 1));
-          [delays[i], delays[j]] = [delays[j], delays[i]];
-        }
-        const cutOrder = [...Array(treeCount).keys()]
-          .sort((a, b) => ((a * 17) % treeCount) - ((b * 17) % treeCount) || a - b);
-        const cutSet = new Set(cutOrder.slice(0, cut));
-        treesHost.classList.add('is-entering');
-        setTimeout(() => treesHost.classList.remove('is-entering'), 2400);
-        for (let index = 0; index < treeCount; index++) {
-          const x = treeCount > 1 ? 26 + ((ecoViewWidth - 52) / (treeCount - 1)) * index : ecoViewWidth / 2;
-          const y = 56 + Math.sin(index * 2.39) * 6;
-          const scale = .5 + ((index * 37) % 10) / 34;
-          const tree = svgNode('g', {class: `eco-tree ${index % 3 === 1 ? 'pine-soft' : 'pine'}${cutSet.has(index) ? ' is-cut' : ''}`,
-            transform: `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${scale.toFixed(2)})`});
-          tree.dataset.y = y.toFixed(1);
-          tree.dataset.scale = scale.toFixed(2);
-          tree.style.setProperty('--eco-tree-delay', `${(0.2 + delays[index] * 0.04).toFixed(2)}s`);
-          tree.append(svgNode('use', {href: '#homeEcoPine', class: 'canopy'}),
-                      svgNode('use', {href: '#homeEcoStump', class: 'stump'}));
-          treesHost.append(tree);
-        }
-        layoutEco();
       }
 
       /* ---------- Últimas trocas ---------- */
       function renderReplacements() {
         const list = $('replacementsList');
-        const items = (detail.replacements || []).slice(0, 5);
+        const items = (detail.replacements || []).slice(0, 3);
         list.replaceChildren();
         if (!items.length) {
           list.append(el('li', 'home-empty', 'Nenhuma troca registrada.'));
@@ -606,17 +284,14 @@
           const date = parseDate(item.date);
           const registered = parseDate(item.registeredAt);
           const row = el('li', '');
-          if (item.dateStatus === 'unknown') row.dataset.tone = 'alert';
-          const copy = el('div', 'home-timeline-copy');
-          const when = item.dateStatus === 'unknown'
-            ? `data não informada${registered ? ` · registrada ${dateFmt.format(registered)}` : ''}`
-            : date ? dateFmt.format(date) : 'data não informada';
+          const copy = el('span', '');
+          const kind = item.manualEntry ? 'Manual' : 'Automática';
           copy.append(el('strong', '', translate(item.consumable || 'Consumível')),
-                      el('span', '', `${detail.printer.name} · ${item.manualEntry ? 'Manual' : 'Automática'} · ${when}`));
+                      el('small', '', item.dateStatus === 'unknown' ? `${kind} · data não informada` : kind));
           row.append(copy);
           const stampDate = item.dateStatus === 'unknown' ? registered : date;
           if (stampDate) {
-            const stamp = el('time', '', shortDateFmt.format(stampDate).replace('.', ''));
+            const stamp = el('time', '', dateFmt.format(stampDate));
             stamp.dateTime = stampDate.toISOString();
             row.append(stamp);
           }
@@ -624,79 +299,29 @@
         });
       }
 
-      /* ---------- Dados da impressora ---------- */
-      function detailRow(iconName, tone, name, meta, value) {
-        const row = el('article', 'report-detail-row');
-        row.setAttribute('role', 'listitem');
-        const mark = el('span', `report-detail-icon report-icon-${tone}`);
-        mark.append(icon(iconName));
-        const info = el('div', 'report-detail-info');
-        info.append(el('strong', 'report-detail-name', name), el('span', 'report-detail-meta', meta));
-        row.append(mark, info, el('strong', 'report-detail-value', value));
-        return row;
+      /* ---------- Dados brutos organizados ---------- */
+      function rawValue(item) {
+        if (known(item.numericValue)) return fmt.format(item.numericValue);
+        const raw = item.value === null || item.value === undefined || item.value === ''
+          ? '—' : translate(String(item.value));
+        return raw.replace(/^(\d{4,})(?=\s|$)/, digits => fmt.format(Number(digits)));
       }
-      function renderPrinterData() {
-        const printer = detail.printer, status = detail.status;
-        const list = $('printerDataList');
-        list.replaceChildren();
-        const rows = [
-          ['fa-print', 'blue', 'Modelo', 'Equipamento',
-           [printer.manufacturer, printer.model].filter(Boolean).join(' ') || '—'],
-          ['fa-server', 'purple', 'Fabricante', 'Marca', printer.manufacturer || '—'],
-          ['fa-list', 'blue', 'Número de série', 'Identificação', printer.serial],
-          ['fa-certificate', 'blue', 'Patrimônio', 'Cadastro interno', printer.assetTag || '—'],
-          ['fa-network-wired', 'purple', 'Endereço IP', 'Rede local', printer.ip || '—'],
-          ['fa-home', 'green', 'Localização', 'Setor', printer.location || '—'],
-          ['fa-boxes-stacked', 'purple', 'Pool de suprimentos', 'Estoque compartilhado',
-           detail.kpis.pool?.name || 'Sem pool'],
-          ['fa-check-circle', status.displayStatus === 'offline' ? 'gray' : 'green',
-           'Status do equipamento', 'Reportado pela impressora',
-           status.snapshotPresent ? (status.monitorStatus || display.statusText(status.displayStatus)) : 'Sem coleta'],
-          ['fa-calendar-check', 'blue', 'Última coleta', 'Tentativa mais recente',
-           formatDateTime(status.lastUpdate)],
-          ['fa-sync-alt', 'green', 'Última coleta válida', 'Dados confirmados',
-           formatDateTime(status.lastSuccessAt)],
-        ];
-        if (printer.macAddress) rows.push(['fa-network-wired', 'purple', 'Endereço MAC', 'Rede local', printer.macAddress]);
-        if (printer.nodeName) rows.push(['fa-server', 'purple', 'Nome do nó', 'Rede local', printer.nodeName]);
-        rows.forEach(row => list.append(detailRow(...row)));
-      }
-
-      /* ---------- Contadores, manutenção e erros ---------- */
-      function meter(percentage, color) {
-        const wrap = el('div', 'detail-meter');
-        const track = el('div', 'detail-meter-track');
-        const fill = el('div', 'detail-meter-fill');
-        fill.style.width = `${Math.max(0, Math.min(100, percentage))}%`;
-        fill.style.background = color;
-        track.append(fill);
-        wrap.append(track, el('span', 'detail-meter-value', `${pctFmt.format(percentage)}%`));
-        return wrap;
-      }
-      function sectionTable(section, mode) {
+      function rawTable(items, withShare) {
         const wrap = el('div', 'expansion-table-wrap');
         const table = el('table', 'expansion-table');
         const thead = el('thead', '');
         const headRow = el('tr', '');
-        ['Informação', 'Valor', mode === 'counters' ? 'Participação' : 'Percentual']
-          .forEach(text => headRow.append(el('th', '', text)));
+        headRow.append(el('th', '', 'Informação'), el('th', '', 'Valor'));
         thead.append(headRow);
         const tbody = el('tbody', '');
-        (section.items || []).forEach(item => {
+        items.forEach(item => {
           const row = el('tr', '');
-          const label = translate(item.label || 'Informação');
-          row.append(el('td', '', label));
-          const rawValue = item.value === null || item.value === undefined || item.value === ''
-            ? '—' : translate(String(item.value));
-          row.append(el('td', '', mode === 'counters' && known(item.numericValue)
-            ? fmt.format(item.numericValue) : rawValue));
-          const cell = el('td', '');
-          if (mode === 'counters' && known(item.sharePercent)) {
-            cell.append(meter(Math.round(item.sharePercent), '#2878b5'));
-          } else if (mode !== 'counters' && known(item.percentage)) {
-            cell.append(meter(Number(item.percentage), display.consumableColor({name: label})));
-          } else {
-            cell.textContent = '—';
+          row.append(el('td', '', translate(item.label || 'Informação')));
+          const cell = el('td', '', rawValue(item));
+          /* Participação discreta só onde ela informa (não no total). */
+          if (withShare && known(item.sharePercent)
+              && item.sharePercent >= 1 && item.sharePercent < 99.5) {
+            cell.append(el('span', 'pd-share', `${pctFmt.format(item.sharePercent)}%`));
           }
           row.append(cell);
           tbody.append(row);
@@ -705,86 +330,85 @@
         wrap.append(table);
         return wrap;
       }
-      function renderSections() {
-        const stale = Boolean(detail.status.stale);
+      function rawCard(title, subtitle, badge) {
+        const card = el('article', 'home-card pd-raw');
+        const head = el('header', 'home-card-head');
+        const titleWrap = el('div', 'home-card-title');
+        titleWrap.append(el('h2', '', title));
+        if (subtitle) titleWrap.append(el('p', '', subtitle));
+        head.append(titleWrap);
+        if (badge !== undefined) {
+          const tools = el('div', 'home-card-tools');
+          tools.append(el('span', 'home-badge', badge));
+          head.append(tools);
+        }
+        card.append(head);
+        return card;
+      }
+      function renderRaw() {
+        const host = $('rawData');
+        host.replaceChildren();
+        host.classList.toggle('consumables-stale', Boolean(detail.status.stale));
         const counters = detail.counterSections || [];
-        const maintenance = detail.maintenanceSections || [];
-        const countersBody = $('countersBody');
-        countersBody.replaceChildren();
-        countersBody.classList.toggle('consumables-stale', stale);
-        if (counters.length) {
-          counters.forEach(section => countersBody.append(sectionTable(section, 'counters')));
-        } else {
-          countersBody.append(el('div', 'home-empty', 'Sem contadores na última coleta.'));
-        }
-        const maintenanceBody = $('maintenanceBody');
-        maintenanceBody.replaceChildren();
-        maintenanceBody.classList.toggle('consumables-stale', stale);
-        const first = maintenance[0];
-        if (first) {
-          $('maintenanceTitle').textContent = 'Manutenção';
-          maintenanceBody.append(sectionTable(first, 'maintenance'));
-        } else {
-          maintenanceBody.append(el('div', 'home-empty', 'Sem dados de manutenção na última coleta.'));
-        }
-        /* Seções extras do equipamento ganham card próprio, sem perder dado. */
-        document.querySelectorAll('.pd-extra-section').forEach(node => node.remove());
-        const errorsCard = $('errorsCard');
-        maintenance.slice(1).forEach((section, index) => {
-          const card = el('article', 'home-card home-span-6 pd-extra-section');
-          const head = el('header', 'home-card-head');
-          const titleWrap = el('div', 'home-card-title');
-          const title = el('h2', '', translate(section.title || 'Manutenção'));
-          title.id = `maintenanceExtraTitle${index}`;
-          card.setAttribute('aria-labelledby', title.id);
-          titleWrap.append(title, el('p', '', 'Leitura da página de manutenção'));
-          head.append(titleWrap);
-          const body = el('div', stale ? 'consumables-stale' : '');
-          body.append(sectionTable(section, 'maintenance'));
-          card.append(head, body);
-          errorsCard.before(card);
+        const sections = detail.maintenanceSections || [];
+        const history = detail.errorHistory || {columns: [], rows: [], total: 0};
+        const hasHistory = Boolean(history.rows?.length);
+        $('rawSection').hidden = !(counters.length || sections.length || hasHistory);
+        if ($('rawSection').hidden) return;
+
+        counters.forEach(section => {
+          const card = rawCard(translate(section.displayTitle || section.title || 'Contadores de páginas'));
+          card.classList.add('pd-raw-wide');
+          const items = section.items || [];
+          const split = Math.ceil(items.length / 2);
+          const grid = el('div', 'pd-counters');
+          grid.append(rawTable(items.slice(0, split), true));
+          if (items.length > split) grid.append(rawTable(items.slice(split), true));
+          card.append(grid);
+          host.append(card);
         });
 
-        const errors = detail.errorHistory || {columns: [], rows: [], total: 0};
-        $('errorsCount').textContent = count(errors.total);
-        $('errorsCount').setAttribute('aria-label', `${errors.total} erros recentes`);
-        const errorsBody = $('errorsBody');
-        errorsBody.replaceChildren();
-        errorsBody.classList.toggle('consumables-stale', stale);
-        if (!errors.rows?.length) {
-          errorsBody.append(el('div', 'home-empty', 'Nenhum erro registrado pelo equipamento.'));
-          return;
-        }
-        const columns = (errors.columns || []).slice(0, 4);
-        const wrap = el('div', 'expansion-table-wrap');
-        const table = el('table', 'expansion-table');
-        const thead = el('thead', '');
-        const headRow = el('tr', '');
-        columns.forEach(column => headRow.append(el('th', '', translate(column))));
-        thead.append(headRow);
-        const tbody = el('tbody', '');
-        errors.rows.forEach(record => {
-          const row = el('tr', '');
-          columns.forEach(column => {
-            const value = record[column];
-            row.append(el('td', '', value === null || value === undefined || value === ''
-              ? '—' : translate(String(value))));
-          });
-          tbody.append(row);
+        const grid = el('div', 'pd-raw-grid');
+        sections.forEach(section => {
+          const card = rawCard(translate(section.displayTitle || section.title || 'Manutenção'));
+          card.append(rawTable(section.items || [], false));
+          grid.append(card);
         });
-        table.append(thead, tbody);
-        wrap.append(table);
-        errorsBody.append(wrap);
+        if (hasHistory) {
+          const card = rawCard('Histórico de dados', 'Últimos registros do equipamento', count(history.total));
+          const columns = (history.columns || []).slice(0, 4);
+          const wrap = el('div', 'expansion-table-wrap');
+          const table = el('table', 'expansion-table pd-history');
+          const thead = el('thead', '');
+          const headRow = el('tr', '');
+          columns.forEach(column => headRow.append(el('th', '',
+            translate(column) === 'Erro' ? 'Registro' : translate(column))));
+          thead.append(headRow);
+          const tbody = el('tbody', '');
+          history.rows.slice(0, 6).forEach(record => {
+            const row = el('tr', '');
+            columns.forEach(column => {
+              const value = record[column];
+              row.append(el('td', '', value === null || value === undefined || value === ''
+                ? '—' : translate(String(value))));
+            });
+            tbody.append(row);
+          });
+          table.append(thead, tbody);
+          wrap.append(table);
+          card.append(wrap);
+          grid.append(card);
+        }
+        if (grid.children.length) host.append(grid);
       }
 
       function render() {
         renderHeader();
         renderConsumables();
         renderProduction();
-        renderEco();
+        renderSummary();
         renderReplacements();
-        renderPrinterData();
-        renderSections();
+        renderRaw();
       }
 
       async function loadDetail() {
@@ -802,20 +426,17 @@
         }
       }
 
-      $('openPrinterPage').addEventListener('click', () => {
+      function openEquipmentPage() {
         if (!detail) return;
-        display.openPrinterPage(detail.printer.ip, detail.printer.baseUrl, message => {
-          const box = $('statusNotice');
-          box.replaceChildren(el('strong', '', message));
-          box.classList.add('show');
-        });
+        display.openPrinterPage(detail.printer.ip, detail.printer.baseUrl,
+          message => window.alert(message));
+      }
+      $('openPrinterPage').addEventListener('click', openEquipmentPage);
+      $('printerIp').addEventListener('click', event => {
+        event.preventDefault();
+        openEquipmentPage();
       });
 
-      initProductionControls();
-      layoutEco();
-      if (window.ResizeObserver) {
-        new ResizeObserver(() => layoutEco()).observe(document.querySelector('.home-eco-forest'));
-      }
       loadDetail();
     })();
   </script>

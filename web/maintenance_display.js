@@ -12,7 +12,8 @@
           'Model Name': 'Modelo', 'Serial no.': 'Número de série', 'Main Firmware Version': 'Firmware principal',
           'Sub1 Firmware Version': 'Firmware secundário', 'Memory Size': 'Memória', 'Page Counter': 'Contador de páginas',
           'Average Coverage****': 'Cobertura média', 'Drum Unit': 'Unidade de tambor/Cilindro', 'Fuser Unit': 'Unidade do fusor',
-          'Laser Unit': 'Unidade laser', 'Paper Feeding Kit MP': 'Kit de alimentação de papel MF',
+          'Laser Unit': 'Unidade laser', 'Transfer Belt Unit': 'Correia de transferência',
+          'Transfer Unit': 'Unidade de transferência', 'Belt Unit': 'Correia de transferência', 'Paper Feeding Kit MP': 'Kit de alimentação de papel MF',
           'Paper Feeding Kit MF': 'Kit de alimentação de papel MF', 'Paper Feeding Kit 1': 'Kit de alimentação de papel 1',
           'Toner': 'Toner', 'Total Paper Jams': 'Total de encravamentos de papel', 'Jam Tray 1': 'Encravamento na gaveta 1',
           'Jam Inside': 'Encravamento interno', 'Jam Rear': 'Encravamento traseiro', 'Jam 2-sided': 'Encravamento frente e verso',
@@ -71,7 +72,6 @@
     }
     if (type === 'drum') return '#2878b5';
     if (type === 'fusor') return '#e67e22';
-    if (type === 'kit') return '#4c9f70';
     const value = String(item?.name || item?.label || item || '').toLowerCase();
     if (/toner|cartucho/.test(value)) return 'var(--toner-meter,#202124)';
     if (/drum|tambor|cilindro/.test(value)) return '#2878b5';
@@ -79,7 +79,25 @@
     if (/laser|l[aá]ser/.test(value)) return '#8e44ad';
     if (/paper feeding.*(mp|mf)|alimenta.*(mp|mf)/.test(value)) return '#008f87';
     if (/paper feeding|alimenta/.test(value)) return '#4c9f70';
+    if (type === 'kit') return '#4c9f70';
     return '#58738b';
+  }
+
+  function consumableName(item, tonerCount) {
+    // Nome de exibição do consumível: toner da home vem só pela cor
+    // ("Black"); na lista de vida útil ele é "Toner" (preto ganha o
+    // sobrenome só quando há outros toners, ex. colorida).
+    const name = translateMaintenanceText(item?.name || item?.label || 'Consumível');
+    if (String(item?.type || '').toLowerCase() !== 'toner') return name;
+    const color = String(item?.color || '').toLowerCase();
+    const colorName = {black: 'preto', preto: 'preto', cyan: 'ciano', ciano: 'ciano',
+      magenta: 'magenta', yellow: 'amarelo', amarelo: 'amarelo'}[color];
+    if (/^toner\b/i.test(name)) {
+      return colorName && colorName !== 'preto' && !name.toLowerCase().includes(colorName)
+        ? `Toner ${colorName}` : name;
+    }
+    if (colorName === 'preto') return tonerCount > 1 ? 'Toner preto' : 'Toner';
+    return colorName ? `Toner ${colorName}` : name;
   }
 
   function statusText(status) {
@@ -132,7 +150,8 @@
   }
 
   const api = {normalizeRemainingLifeItems, translateMaintenanceText,
-    getItemPercentage, consumableColor, statusText, openPrinterPage};
+    getItemPercentage, consumableColor, consumableName, statusText,
+    openPrinterPage};
   if (typeof window !== 'undefined') window.PrintersMaintenanceDisplay = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })();
