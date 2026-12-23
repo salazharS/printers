@@ -26,3 +26,41 @@ test('mescla a linha antiga isolada de vida restante com o consumível anterior'
   assert.equal(result[0].label, 'Fuser Unit');
   assert.equal(result[0].percentage, 66);
 });
+
+const display = require('../web/maintenance_display.js');
+
+test('tradução, percentual, cor e status compartilhados', () => {
+  assert.equal(display.translateMaintenanceText('Drum Unit'),
+               'Unidade de tambor/Cilindro');
+  assert.equal(display.translateMaintenanceText('Page Counter'),
+               'Contador de páginas');
+  assert.equal(display.getItemPercentage({value: '66%'}), 66);
+  assert.equal(display.getItemPercentage({percentage: 120}), 100);
+  assert.equal(display.getItemPercentage({value: 'sem dado'}), null);
+  assert.equal(display.consumableColor({type: 'drum'}), '#2878b5');
+  assert.equal(display.consumableColor({type: 'toner', color: 'cyan'}),
+               '#1597c9');
+  assert.equal(display.consumableColor('Unidade do fusor'), '#e67e22');
+  assert.equal(display.statusText('online'), 'Conectada');
+  assert.equal(display.statusText('offline'), 'Offline');
+});
+
+test('abrir página da impressora só aceita http/https com host', () => {
+  const opened = [];
+  const previousWindow = global.window;
+  const previousLocation = global.location;
+  global.window = {open: url => opened.push(url)};
+  global.location = {href: 'http://localhost/printer.html'};
+  try {
+    let error = '';
+    assert.equal(display.openPrinterPage('', 'javascript:alert(1)',
+                                         message => { error = message; }),
+                 false);
+    assert.match(error, /http\/https/);
+    assert.equal(display.openPrinterPage('192.0.2.10', ''), true);
+    assert.deepEqual(opened, ['http://192.0.2.10/']);
+  } finally {
+    global.window = previousWindow;
+    global.location = previousLocation;
+  }
+});

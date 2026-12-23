@@ -306,8 +306,11 @@ class GraficosEColunasTests(unittest.TestCase):
 
     def test_modal_impressoras_com_layout_e_ranking_sem_hash(self):
         home = (ROOT / "web/home.html").read_text("utf-8")
-        self.assertIn(".home-printer-card{display:grid", home)
-        self.assertIn(".home-printer-card-info{display:flex", home)
+        # CSS dos componentes da home virou compartilhado (app_theme.css),
+        # reusado pela página dedicada da impressora.
+        theme = (ROOT / "web/app_theme.css").read_text("utf-8")
+        self.assertIn(".home-printer-card{display:grid", theme)
+        self.assertIn(".home-printer-card-info{display:flex", theme)
         self.assertNotIn("`#${index+1}`", home)
         self.assertIn("rowHeight=Math.min(72", home)
         # Margem esquerda do ranking sob medida do maior rótulo, sem faixa fixa.
@@ -316,28 +319,32 @@ class GraficosEColunasTests(unittest.TestCase):
         self.assertNotIn("Math.min(230,Math.max(130,width*.26))", home)
 
     def test_impressoras_expansao_e_barras_largas_com_fill(self):
-        # Print do Felipe 2026-12-22: expandir bugava larguras (colunas
-        # iguais no layout fixo, teto de 230px na célula) e barras estreitas.
+        # Print do Felipe 2026-12-22: barras largas com fill só na
+        # abertura. A expansão inline saiu (2026-12-23): detalhe é a
+        # página dedicada printer.html, linkada por nome e chevron.
         theme = (ROOT / "web/app_theme.css").read_text("utf-8")
         page = (ROOT / "web/printer_dashboard.html").read_text("utf-8")
         self.assertIn('th[data-column-key="consumiveis"]{width:340px}', theme)
         self.assertIn('th[data-column-key="acoes"]{width:196px}', theme)
-        self.assertIn(".printer-expansion-row > td{max-width:none", theme)
+        self.assertNotIn(".printer-expansion-row", theme)
         self.assertIn("@keyframes printers-fill-grow", theme)
-        # Fill só na abertura: animação restrita à classe temporária, nunca
-        # nas barras do detalhe expandido.
+        # Fill só na abertura: animação restrita à classe temporária.
         self.assertIn(".animate-bars-once .consumable-fill", theme)
         self.assertNotIn("body.printer-dashboard .consumable-fill,body.printer-dashboard .detail-meter-fill{transform-origin", theme)
         self.assertIn("barsAnimatedOnce", page)
-        self.assertIn("printer-expansion-anim", theme)
-        self.assertIn("collapsePrinterDetails", page)
-        # Toner: preto no claro, cinza claro visível no escuro.
-        self.assertIn("var(--toner-meter,#202124)", page)
+        self.assertNotIn("printer-expansion-anim", theme)
+        self.assertNotIn("collapsePrinterDetails", page)
+        self.assertIn("printer-details-link", page)
+        self.assertIn("printer-name-link", page)
+        # Toner: preto no claro, cinza claro visível no escuro; a cor
+        # mora no módulo compartilhado de apresentação.
+        shared = (ROOT / "web/maintenance_display.js").read_text("utf-8")
+        self.assertIn("var(--toner-meter,#202124)", shared)
         config = (ROOT / "printers44/app_config.py").read_text("utf-8")
         self.assertIn("--toner-meter:#202124", config)
         self.assertIn("--toner-meter:#c9ced6", config)
         self.assertIn("prefers-reduced-motion:reduce", theme)
-        self.assertIn("printer.id ?? printer.serial", page)
+        self.assertIn("printer.serial", page)
 
     def test_aneis_sem_pelota_preta_na_transicao(self):
         home = (ROOT / "web/home.html").read_text("utf-8")
@@ -568,28 +575,32 @@ class EcoFlorestaTests(unittest.TestCase):
                        "Comparativos ilustrativos",
                        "Só o custo estimado"):
             self.assertNotIn(banned, html)
-        # Card ECO da home com mini-floresta na mesma identidade.
+        # Card ECO da home com mini-floresta na mesma identidade; o CSS
+        # dos componentes da home é compartilhado (app_theme.css).
         home = (ROOT / "web" / "home.html").read_text(encoding="utf-8")
-        for marker in ("homeEcoForest", "homeEcoTrees", "@keyframes homeEcoGrow",
-                       "@keyframes homeEcoSky", "home-eco-forest"):
+        theme = (ROOT / "web" / "app_theme.css").read_text(encoding="utf-8")
+        for marker in ("homeEcoForest", "homeEcoTrees", "home-eco-forest"):
             self.assertIn(marker, home)
-        self.assertIn("homeEcoSky 240s ease-in-out infinite alternate", home)
+        for marker in ("@keyframes homeEcoGrow", "@keyframes homeEcoSky",
+                       ".home-eco-forest{"):
+            self.assertIn(marker, theme)
+        self.assertIn("homeEcoSky 240s ease-in-out infinite alternate", theme)
         # Mini-floresta como bloco interno do card: margens alinhadas
         # aos mini-cards abaixo e bordas arredondadas (Felipe, 2026-12-23).
-        self.assertIn("margin:0 0 .65rem", home)
-        self.assertIn("border-radius:13px;background:var(--h-surface)}", home)
-        self.assertNotIn("margin:0 -1.5rem", home)
-        self.assertNotIn("margin-inline:-1rem", home)
-        self.assertIn(".home-eco-forest svg{position:relative;z-index:1;display:block;width:100%;height:clamp(66px,11vw,96px)}", home)
+        self.assertIn("margin:0 0 .65rem", theme)
+        self.assertIn("border-radius:13px;background:var(--h-surface)}", theme)
+        self.assertNotIn("margin:0 -1.5rem", theme)
+        self.assertNotIn("margin-inline:-1rem", theme)
+        self.assertIn(".home-eco-forest svg{position:relative;z-index:1;display:block;width:100%;height:clamp(66px,11vw,96px)}", theme)
         self.assertIn("homeSummary?.ecoForest", home)
-        self.assertIn("homeEcoFogIn 16s ease-out both", home)
+        self.assertIn("homeEcoFogIn 16s ease-out both", theme)
         # Responsivo: viewBox dinamico nas duas cenas (ResizeObserver),
         # arvores redistribuidas sem deformar em qualquer largura.
         self.assertIn("layoutEcoScene", html)
         self.assertIn("ResizeObserver", html)
         self.assertIn("layoutHomeEco", home)
         self.assertIn("ResizeObserver", home)
-        self.assertNotIn(".home-eco-forest svg{display:block;width:100%;height:64px}", home)
+        self.assertNotIn(".home-eco-forest svg{display:block;width:100%;height:64px}", theme)
 
 
     def test_eco_forest_regra_backend(self):

@@ -26,7 +26,8 @@ from .app_routes import (  # noqa: F401
 )
 from .app_services import (  # noqa: F401
     ApiError, available_stock, display_status, enrich_snapshot, error_payload,
-    get_catalog, get_home_payload, get_printer_status, move_stock,
+    get_catalog, get_home_payload, get_printer_detail, get_printer_status,
+    move_stock,
     monthly_production_series, register_consumable_purchase, remove_printer,
     update_stock_unit,
 )

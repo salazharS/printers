@@ -328,6 +328,16 @@ class ApiError(ValueError):
         self.code = code
 
 
+class NotFoundError(ApiError):
+    """Recurso inexistente: 404 coerente, sem vazar dado de outro."""
+
+    kind = "not_found"
+    status = 404
+
+    def __init__(self, message, code="not_found"):
+        super().__init__(message, code=code)
+
+
 def error_payload(message, kind="validation", code="validation_error"):
     """Corpo de erro único: ``error`` (compatível) + kind/code estáveis."""
     return {"error": str(message), "errorKind": kind, "errorCode": code}
@@ -347,8 +357,8 @@ def internal_error_payload():
                          kind="internal", code="internal_error")
 
 
-def _supply_levels(snapshot):
-    """Níveis (nome, percentual) do retrato: toners + manutenção.
+def _supply_details(snapshot):
+    """Níveis do retrato: toners + manutenção, com fonte e tipo.
 
     Um nível por consumível (identidade canônica). Exceção de fonte:
     o cilindro exibido é o da página de manutenção, não o da home
@@ -388,7 +398,14 @@ def _supply_levels(snapshot):
         identity = consumable_identity(
             {"key": name, "name": name, "type": declared_type,
              "source": source})
-        entry = (name, max(0.0, min(100.0, number)))
+        from .consumable_catalog import consumable_type_color
+        type_, color = consumable_type_color(
+            {"key": name, "name": name, "type": declared_type,
+             "source": source})
+        entry = {"name": name,
+                 "percentage": max(0.0, min(100.0, number)),
+                 "source": source or "home",
+                 "type": type_, "color": color}
         if identity in positions:
             # Cilindro da manutenção manda sobre o da home; os demais
             # suprimentos mantêm a fonte declarada (toners primeiro).
@@ -398,6 +415,12 @@ def _supply_levels(snapshot):
         positions[identity] = len(cleaned)
         cleaned.append(entry)
     return cleaned
+
+
+def _supply_levels(snapshot):
+    """Pares (nome, percentual) de _supply_details (compatibilidade)."""
+    return [(item["name"], item["percentage"])
+            for item in _supply_details(snapshot)]
 
 
 def display_status(snapshot):
@@ -644,16 +667,18 @@ def _history_reading_path(history_root, relative):
     return history_root.joinpath(*parts) if parts else None
 
 
-def monthly_production_series(root, summary):
+def monthly_production_series(root, summary, month_limit=5, serial=None):
     """Páginas por mês das impressoras do ranking, calculadas aqui.
 
     Mesma regra que a home aplicava no navegador: delta entre contadores
     consecutivos atribuído ao mês da leitura atual; mesmo instante com
     contadores divergentes é conflito e o intervalo é descartado;
-    delta negativo (reset) não conta. Meses: últimos 5 com coleta.
+    delta negativo (reset) não conta. Meses: últimos 5 com coleta
+    (``month_limit``). Com ``serial``, só aquela impressora entra —
+    mesma regra, para a página dedicada não recalcular delta.
     """
     root = Path(root or app_root())
-    ranked = _ranked_serials(summary)
+    ranked = [str(serial)] if serial else _ranked_serials(summary)
     # Mesma fonte de Relatórios: TODAS as impressoras do índice do
     # histórico. Antes a home só lia as do ranking casando serial exato
     # com o índice; qualquer divergência (resumo defasado, serial
@@ -698,6 +723,8 @@ def monthly_production_series(root, summary):
 
     covered = set()
     for printer in index_printers:
+        if serial and _serial_key(printer.get("serial")) != _serial_key(serial):
+            continue
         key = output_key(printer)
         if not key:
             continue
@@ -741,7 +768,7 @@ def monthly_production_series(root, summary):
         partial = True
     months = sorted({month for item in observations
                      for _moment, month in [_observation_moment(item.get("collectedAt"))]
-                     if month})[-5:]
+                     if month})[-max(1, int(month_limit or 5)):]
     selected = set(months)
     snapshots = {}
     for item in observations:
@@ -819,3 +846,410 @@ def get_home_payload(root=None):
     return {"summary": summary, "printers": printers,
             "catalogAvailable": catalog_available,
             "monthlyProduction": monthly}
+
+
+# ---------------------------------------------------------------------------
+# Página dedicada da impressora: detalhe derivado numa chamada só.
+# A página só renderiza; identidade/status/consumíveis/produção/ECO/trocas
+# saem daqui, reusando enrich_snapshot/_supply_details/série mensal/policy.
+# ---------------------------------------------------------------------------
+
+def _detail_datetime(value):
+    moment, _month = _observation_moment(value)
+    return moment
+
+
+def _workdays(year, month, through_day=None):
+    import calendar
+    from datetime import date as _date
+    last = calendar.monthrange(year, month)[1]
+    end = min(through_day or last, last)
+    return sum(1 for day in range(1, end + 1)
+               if _date(year, month, day).weekday() < 5)
+
+
+def _snapshot_page_counter(snapshot):
+    counter = _counter_value(snapshot.get("pageCounter"))
+    if counter is not None:
+        return counter
+    for section in ((snapshot.get("maintenance") or {}).get("sections") or []):
+        if not isinstance(section, dict):
+            continue
+        for item in section.get("items") or []:
+            if isinstance(item, dict) and item.get("dataType") == "page_counter":
+                counter = _counter_value(item.get("value"))
+                if counter is not None:
+                    return counter
+    return None
+
+
+def _normalized_section_items(items):
+    """Itens de seção com percentual derivado e linha de vida útil fundida."""
+    normalized = []
+    for item in items or []:
+        if not isinstance(item, dict):
+            continue
+        label = str(item.get("label") or "Informação").strip()
+        percentage = item.get("percentage")
+        if percentage is None:
+            match = re.search(r"(-?\d+(?:[.,]\d+)?)\s*%",
+                              str(item.get("value") or ""))
+            percentage = (float(match.group(1).replace(",", "."))
+                          if match else None)
+        else:
+            try:
+                percentage = float(percentage)
+            except (TypeError, ValueError):
+                percentage = None
+        if percentage is not None:
+            percentage = max(0.0, min(100.0, percentage))
+        if (re.match(r"^(life remaining|vida útil restante|"
+                     r"vida util restante)$", label, re.IGNORECASE)
+                and normalized and percentage is not None):
+            normalized[-1]["percentage"] = percentage
+            continue
+        normalized.append({
+            "label": label,
+            "value": item.get("value"),
+            "percentage": percentage,
+            "dataType": item.get("dataType"),
+        })
+    return normalized
+
+
+def _reachability_diagnostic(snapshot, display):
+    probe = snapshot.get("reachability") or {}
+    parts = []
+    method = probe.get("method") if isinstance(probe, dict) else None
+    if method == "ping":
+        parts.append("Responde ao ping, mas a interface web não respondeu")
+    elif method == "tcp-refused":
+        parts.append("Responde na rede, mas a porta web recusou a conexão")
+    elif method == "tcp":
+        parts.append("Porta web respondeu")
+    elif display == "offline":
+        parts.append("Sem resposta na rede (TCP e ping)")
+    if snapshot.get("errorMessage"):
+        parts.append(f"Coleta: {snapshot['errorMessage']}")
+    return " · ".join(parts)
+
+
+def get_printer_detail(serial, root=None, today=None):
+    """Detalhe completo de uma impressora para ``printer.html``.
+
+    Serial ausente é 400 e inexistente é 404 (ApiError/NotFoundError);
+    nunca devolve dado de outra impressora. Impressora cadastrada sem
+    coleta ainda volta com seções vazias e estado offline/sem coleta.
+    """
+    root = Path(root or app_root())
+    serial = str(serial or "").strip()
+    if not serial:
+        raise ApiError("Informe o número de série da impressora.",
+                       code="missing_serial")
+    from .history_storage import read_latest_snapshots
+    from .operational_state import level_tone, normal_pattern_for
+    from .policy import load_policy, policy_payload
+    from .consumable_catalog import consumable_identity
+
+    catalog = get_catalog(root)
+    registered = next(
+        (item for item in catalog["printers"]
+         if _serial_key(item.get("serial")) == _serial_key(serial)), None)
+    if registered is None:
+        raise NotFoundError("Impressora não encontrada.",
+                            code="printer_not_found")
+    canonical_serial = str(registered.get("serial") or serial)
+    policy = load_policy(root)
+    snapshot = next(
+        (item for item in read_latest_snapshots(root)
+         if isinstance(item, dict)
+         and _serial_key(item.get("serial")) == _serial_key(serial)), None)
+    snapshot_present = snapshot is not None
+    if snapshot is None:
+        snapshot = {"serial": canonical_serial, "status": "offline",
+                    "monitorStatus": "Aguardando primeira coleta",
+                    "toners": [], "maintenance": {"sections": [],
+                                                  "errorHistory": []}}
+    pattern = normal_pattern_for(
+        root, str(registered.get("manufacturer")
+                  or snapshot.get("manufacturer") or ""))
+    enriched = enrich_snapshot(snapshot, policy,
+                               normal_status_pattern=pattern, root=root)
+    display = enriched["displayStatus"]
+    stale = bool(enriched.get("consumablesStale"))
+    state = enriched.get("operationalState") or {}
+
+    printer = {
+        "id": registered.get("id"),
+        "name": registered.get("name") or enriched.get("name") or canonical_serial,
+        "shortName": registered.get("shortName") or "",
+        "serial": canonical_serial,
+        "model": registered.get("model") or enriched.get("model") or "",
+        "manufacturer": (registered.get("manufacturer")
+                         or enriched.get("manufacturer") or ""),
+        "ip": registered.get("ip") or enriched.get("ip") or "",
+        "assetTag": registered.get("assetTag") or enriched.get("assetTag") or "",
+        "location": registered.get("location") or enriched.get("location") or "",
+        "macAddress": registered.get("macAddress") or "",
+        "baseUrl": registered.get("baseUrl") or enriched.get("baseUrl") or "",
+        "nodeName": registered.get("nodeName") or "",
+        "printerPoolId": registered.get("printerPoolId") or "",
+        "printerPoolName": registered.get("printerPoolName") or "",
+    }
+    pool_id = str(printer["printerPoolId"] or "")
+    pool = next((item for item in catalog.get("printerPools") or []
+                 if str(item.get("id")) == pool_id), None) if pool_id else None
+    members = [item for item in catalog["printers"]
+               if pool_id and str(item.get("printerPoolId") or "") == pool_id]
+    pool_payload = {
+        "id": pool_id,
+        "name": (pool or {}).get("name") or printer["printerPoolName"] or "",
+        "memberCount": len(members),
+    }
+
+    # Análise (previsão) casada por identidade canônica, sem duplicar.
+    from .toner_analyzer import printer_folder
+    analysis = _read_history_json(
+        Path(printer_folder(str(root), canonical_serial))
+        / "consumables_analysis.json") or {}
+    analysis_by_identity = {}
+    for item in analysis.get("consumables") or []:
+        if isinstance(item, dict):
+            analysis_by_identity[consumable_identity(item)] = item
+    catalog_by_identity = {}
+    for item in registered.get("consumables") or []:
+        if isinstance(item, dict):
+            catalog_by_identity[consumable_identity(item)] = item
+
+    consumables = []
+    for item in _supply_details(enriched):
+        identity = consumable_identity(
+            {"key": item["name"], "name": item["name"],
+             "type": item.get("type"), "color": item.get("color"),
+             "source": item.get("source")})
+        monitored = catalog_by_identity.get(identity) or {}
+        forecast_item = analysis_by_identity.get(identity) or {}
+        forecast = None
+        if forecast_item:
+            average_cycle = forecast_item.get("averagePagesPerCycle")
+            remaining_pages = None
+            try:
+                if average_cycle:
+                    remaining_pages = (float(average_cycle)
+                                       * item["percentage"] / 100)
+            except (TypeError, ValueError):
+                remaining_pages = None
+            forecast = {
+                "estimatedReplacementDate":
+                    forecast_item.get("estimatedReplacementDate"),
+                "estimatedWorkdaysRemaining":
+                    forecast_item.get("estimatedWorkdaysRemaining"),
+                "remainingPages": remaining_pages,
+                "stockAvailable": forecast_item.get("stockAvailable"),
+                "procurementStatus": forecast_item.get("procurementStatus"),
+            }
+            if not any(value is not None for value in forecast.values()):
+                forecast = None
+        consumables.append({
+            **item,
+            "key": monitored.get("key"),
+            "type": monitored.get("type") or item.get("type"),
+            "color": monitored.get("color") or item.get("color"),
+            "stale": stale,
+            "tone": "muted" if stale else level_tone(item["percentage"], policy),
+            "forecast": forecast,
+        })
+
+    page_counter = _snapshot_page_counter(enriched)
+
+    # Produção mensal daquela impressora, mesma regra da home.
+    from datetime import datetime as _datetime
+    today = today or _datetime.now().astimezone().date()
+    try:
+        monthly = monthly_production_series(
+            root,
+            {"productionByPrinter": [{
+                "printer": printer["name"], "serial": canonical_serial,
+                "pages": 1}]},
+            month_limit=6, serial=canonical_serial)
+    except Exception:
+        logging.exception("Falha na série mensal da impressora")
+        monthly = {"months": [], "valuesBySerial": {}, "partial": True}
+    values = {}
+    for key, month_values in (monthly.get("valuesBySerial") or {}).items():
+        if _serial_key(key) == _serial_key(canonical_serial):
+            values = month_values or {}
+            break
+    months = [{"month": month, "pages": values.get(month)}
+              for month in monthly.get("months") or []]
+    current_month = f"{today.year:04d}-{today.month:02d}"
+    current_pages = values.get(current_month)
+    if current_pages is None and current_month in (monthly.get("months") or []):
+        current_pages = 0
+    elapsed_workdays = _workdays(today.year, today.month, today.day)
+    pages_per_workday = (current_pages / elapsed_workdays
+                         if current_pages is not None and elapsed_workdays
+                         else None)
+    production = {
+        "months": months,
+        "totalPages": sum(value for value in values.values()
+                          if isinstance(value, (int, float))),
+        "currentMonth": current_month,
+        "currentMonthPages": current_pages,
+        "pagesPerWorkday": pages_per_workday,
+        "partial": bool(monthly.get("partial")),
+    }
+
+    factors = policy.eco_factors
+    eco_pages = page_counter or 0
+    trees_eq = eco_pages * factors["treesPerPage"]
+    eco = {
+        "pages": page_counter,
+        "treesEq": trees_eq if page_counter is not None else None,
+        "paperCost": (eco_pages * factors["paperCostPerPage"]
+                      if page_counter is not None else None),
+        "waterLiters": (eco_pages * factors["waterLitersPerPage"]
+                        if page_counter is not None else None),
+        "co2Kg": (eco_pages * factors["co2KgPerPage"]
+                  if page_counter is not None else None),
+        "forest": policy.eco_forest_state(1, trees_eq),
+        "regional": policy.regional,
+    }
+
+    # Trocas recentes: arquivo da impressora no índice do histórico.
+    history_root = root / "data" / "history"
+    index = _read_history_json(history_root / "index.json") or {}
+    index_entry = next(
+        (item for item in index.get("printers") or []
+         if isinstance(item, dict)
+         and _serial_key(item.get("serial")) == _serial_key(serial)), {})
+    replacements_path = None
+    if index_entry.get("replacementsFile"):
+        replacements_path = _history_reading_path(
+            history_root, index_entry["replacementsFile"])
+    if replacements_path is None:
+        replacements_path = (Path(printer_folder(str(root), canonical_serial))
+                             / "replacements.json")
+    events_payload = _read_history_json(replacements_path) or {}
+    seen_events = set()
+    replacements = []
+    for event in events_payload.get("events") or []:
+        if not isinstance(event, dict):
+            continue
+        if event.get("serial") and _serial_key(event["serial"]) != _serial_key(serial):
+            continue
+        event_id = str(event.get("eventId") or "")
+        if event_id and event_id in seen_events:
+            continue
+        seen_events.add(event_id)
+        replacements.append({
+            "eventId": event.get("eventId"),
+            "consumable": (event.get("consumableName")
+                           or event.get("consumableKey") or "Consumível"),
+            "consumableKey": event.get("consumableKey"),
+            "date": event.get("detectedAt") or None,
+            "registeredAt": event.get("registeredAt"),
+            "dateStatus": event.get("dateStatus")
+            or ("known" if event.get("detectedAt") else "unknown"),
+            "manualEntry": bool(event.get("manualEntry")
+                                or event.get("type") == "replacement_registered"),
+            "pageCounter": event.get("pageCounter"),
+            "pagesSincePreviousReplacement":
+                event.get("pagesSincePreviousReplacement"),
+            "pagesCycleStatus": event.get("pagesCycleStatus"),
+        })
+
+    def _replacement_sort_key(event):
+        moment = (_detail_datetime(event.get("date"))
+                  or _detail_datetime(event.get("registeredAt")))
+        return moment.timestamp() if moment else 0
+
+    replacements.sort(key=_replacement_sort_key, reverse=True)
+    replacements = replacements[:8]
+
+    counter_sections = []
+    maintenance_sections = []
+    for section in ((enriched.get("maintenance") or {}).get("sections") or []):
+        if not isinstance(section, dict):
+            continue
+        kind = section.get("kind") or "other"
+        if kind == "consumables":
+            continue  # já virou card de consumíveis, sem duplicar
+        items = _normalized_section_items(section.get("items"))
+        if kind == "counters":
+            for item in items:
+                value = _counter_value(item.get("value"))
+                item["numericValue"] = value
+                item["sharePercent"] = (
+                    max(0.0, min(100.0, value / page_counter * 100))
+                    if value is not None and page_counter else None)
+            counter_sections.append({
+                "title": section.get("title") or "Contadores de páginas",
+                "kind": kind, "items": items})
+        else:
+            maintenance_sections.append({
+                "title": section.get("title") or "Manutenção",
+                "kind": kind, "items": items})
+
+    errors = [item for item in
+              ((enriched.get("maintenance") or {}).get("errorHistory") or [])
+              if isinstance(item, dict)]
+    error_columns = []
+    for error in errors:
+        for key in error:
+            if key not in error_columns:
+                error_columns.append(key)
+
+    alert_messages = []
+    if state.get("monitorAlert") and enriched.get("monitorStatus"):
+        alert_messages.append(
+            f"Alerta: {str(enriched['monitorStatus']).strip()}")
+    for item in state.get("lowSupplies") or []:
+        alert_messages.append(
+            f"Alerta: {item.get('name')} em {item.get('percentage'):g}%")
+    for item in state.get("emptySupplies") or []:
+        alert_messages.append(f"{item.get('name')} esgotado")
+
+    diagnostic = _reachability_diagnostic(enriched, display)
+    if not snapshot_present:
+        diagnostic = "Ainda não há coleta registrada para esta impressora."
+
+    return {
+        "printer": printer,
+        "status": {
+            "displayStatus": display,
+            "tone": enriched.get("tone"),
+            "monitorStatus": enriched.get("monitorStatus"),
+            "monitorAlert": bool(state.get("monitorAlert")),
+            "lastUpdate": enriched.get("lastUpdate"),
+            "lastSuccessAt": (enriched.get("lastSuccessAt")
+                              or enriched.get("consumablesStaleSince")),
+            "stale": stale,
+            "staleSince": enriched.get("consumablesStaleSince"),
+            "diagnostic": diagnostic,
+            "alertMessages": list(dict.fromkeys(alert_messages)),
+            "errorMessage": enriched.get("errorMessage"),
+            "maintenanceError": enriched.get("maintenanceError"),
+            "snapshotPresent": snapshot_present,
+        },
+        "kpis": {
+            "pageCounter": page_counter,
+            "pagesThisMonth": current_pages,
+            "pagesPerWorkday": pages_per_workday,
+            "pool": pool_payload,
+            "assetTag": printer["assetTag"],
+            "location": printer["location"],
+        },
+        "consumables": consumables,
+        "production": production,
+        "eco": eco,
+        "replacements": replacements,
+        "counterSections": counter_sections,
+        "maintenanceSections": maintenance_sections,
+        "errorHistory": {
+            "columns": error_columns,
+            "rows": errors[:10],
+            "total": len(errors),
+        },
+        "policy": policy_payload(policy),
+    }

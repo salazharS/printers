@@ -50,7 +50,7 @@
 
   const labels = {admin: 'Administrador', technician: 'Técnico', viewer: 'Visualização'};
   const routeNames = new Set([
-    'home.html', 'printer_dashboard.html', 'printer_add.html', 'consumable_add.html',
+    'home.html', 'printer_dashboard.html', 'printer.html', 'printer_add.html', 'consumable_add.html',
     'consumables_dashboard.html', 'consumables_report.html', 'toner_dashboard.html',
     'trocas_dashboard.html', 'exchange_add.html', 'eco_dashboard.html', 'settings.html', 'settings_servico.html',
     'settings_https.html', 'settings_ldap.html', 'settings_grupos.html', 'settings_tema.html', 'settings_selectors.html',
@@ -152,7 +152,7 @@
     const current = location.pathname.split('/').pop() || 'home.html';
     document.querySelectorAll('.sidebar-link').forEach(link => {
       const href = new URL(link.href, location.href).pathname.split('/').pop();
-      const active = href === current || (href === 'settings.html' && current.startsWith('settings_'));
+      const active = href === current || (href === 'settings.html' && current.startsWith('settings_')) || (href === 'printer_dashboard.html' && current === 'printer.html');
       if (active) link.setAttribute('aria-current', 'page');
       else link.removeAttribute('aria-current');
     });

@@ -311,7 +311,10 @@ class HistoryRecoveryTests(unittest.TestCase):
 class RenderingTests(unittest.TestCase):
     def test_dashboard_and_theme_render_offline_stale(self):
         dashboard = (ROOT / "web" / "printer_dashboard.html").read_text(encoding="utf-8")
-        self.assertIn("case 'offline': return 'Offline';", dashboard)
+        detail = (ROOT / "web" / "printer.html").read_text(encoding="utf-8")
+        shared = (ROOT / "web" / "maintenance_display.js").read_text(encoding="utf-8")
+        # Texto de status mora no módulo compartilhado (tabela + detalhe).
+        self.assertIn("case 'offline': return 'Offline';", shared)
         self.assertIn("consumables-stale", dashboard)
         self.assertIn("Dados desatualizados desde", dashboard)
         self.assertIn("offlinePrinters", dashboard)
@@ -319,15 +322,14 @@ class RenderingTests(unittest.TestCase):
         self.assertIn("Responde ao ping, mas a interface web não respondeu",
                       dashboard)
         self.assertIn("reachabilityDiagnostic", dashboard)
-        # Rotulo stale so na linha informativa da expansao/modal:
-        # nada acima das barras da linha nem sob o titulo da secao.
-        self.assertNotIn("stale ? `<div class=\"stale-note\">", dashboard)
-        self.assertIn("const infoLine = staleInfo ? staleNoteText(printer)",
-                      dashboard)
-        # Expansao mostra as demais informacoes conhecidas.
-        self.assertIn("'Dados da impressora'", dashboard)
-        self.assertIn("printer.printerPoolName", dashboard)
-        self.assertIn("Última coleta válida", dashboard)
+        # Sem expansão: detalhe é a página dedicada, com stale acinzentado
+        # e nota de desatualizado uma vez no aviso/subtítulo.
+        self.assertNotIn("buildPrinterExpansion", dashboard)
+        self.assertIn("printer.html?serial=", dashboard)
+        self.assertIn("Dados da impressora", detail)
+        self.assertIn("Última coleta válida", detail)
+        self.assertIn("consumables-stale", detail)
+        self.assertIn("dados desatualizados desde", detail)
         # Cards KPI abrem o modal (inclusive Com Problemas/Offline) e
         # getPrinterAlertMessages nao referencia root inexistente.
         self.assertIn("data-status-filter=\"error\"", dashboard)

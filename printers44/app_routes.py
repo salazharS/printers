@@ -19,8 +19,8 @@ from .app_config import (
     write_json_atomic,
 )
 from .app_services import (
-    available_stock, error_payload, get_catalog, get_home_payload,
-    internal_error_payload, validation_error_payload,
+    ApiError, available_stock, error_payload, get_catalog, get_home_payload,
+    get_printer_detail, internal_error_payload, validation_error_payload,
     get_printer_status, move_stock, register_consumable_purchase,
     remove_printer, update_stock_unit,
 )
@@ -405,6 +405,16 @@ class PrintersRequestHandler(BaseHTTPRequestHandler):
                 self.send_json(200, get_printer_status(self.server.project_root))
             except Exception:
                 self._send_internal_error("Falha ao carregar estado das impressoras")
+            return
+        if parsed.path == "/api/printer":
+            try:
+                serial = parse_qs(parsed.query).get("serial", [""])[0]
+                self.send_json(200, get_printer_detail(
+                    serial, self.server.project_root))
+            except ApiError as exc:
+                self.send_json(exc.status, validation_error_payload(exc))
+            except Exception:
+                self._send_internal_error("Falha ao carregar a impressora")
             return
         if parsed.path == "/api/catalog":
             try:

@@ -19,16 +19,16 @@
     <div class="header-actions"><nav class="header-nav" aria-label="Navegação principal"><a href="home.html">Início</a><a href="printer_dashboard.html" aria-current="page">Impressoras</a><a href="consumables_dashboard.html">Relatórios</a><a href="toner_dashboard.html">Consumíveis</a><a href="trocas_dashboard.html">Trocas</a><a href="eco_dashboard.html">ECO</a><a href="settings.html">Configurações</a></nav></div>
   </div></header>
   <main class="main-content">
-    <nav class="breadcrumb" aria-label="Você está em"><a href="home.html"><i class="fas fa-home" aria-hidden="true"></i> Início</a><i class="fas fa-chevron-right" aria-hidden="true"></i><a href="printer_dashboard.html">Impressoras</a><i class="fas fa-chevron-right" aria-hidden="true"></i><span>Adicionar impressora</span></nav>
-    <header class="page-heading"><div><h1>Adicionar impressora</h1><p>Cadastre um equipamento para incluí-lo na coleta e no histórico.</p></div></header>
-    <div class="settings-detail-toolbar"><a class="btn btn-back" href="printer_dashboard.html"><i class="fas fa-arrow-left" aria-hidden="true"></i> Voltar</a></div>
+    <nav class="breadcrumb" aria-label="Você está em"><a href="home.html"><i class="fas fa-home" aria-hidden="true"></i> Início</a><i class="fas fa-chevron-right" aria-hidden="true"></i><a href="printer_dashboard.html">Impressoras</a><i class="fas fa-chevron-right" aria-hidden="true"></i><span id="printerFormBreadcrumb">Adicionar impressora</span></nav>
+    <header class="page-heading"><div><h1 id="printerFormTitle">Adicionar impressora</h1><p id="printerFormSubtitle">Cadastre um equipamento para incluí-lo na coleta e no histórico.</p></div></header>
+    <div class="settings-detail-toolbar"><a class="btn btn-back" id="printerFormBack" href="printer_dashboard.html"><i class="fas fa-arrow-left" aria-hidden="true"></i> Voltar</a></div>
     <section class="add-form-card">
       <form class="manage-form" id="printerAddForm">
         <div class="form-grid">
           <label class="form-field">Nome<input name="name" required></label>
           <label class="form-field">Nome curto (opcional)<input name="shortName" placeholder="Para gráficos; vazio usa o nome"></label>
           <label class="form-field">IP ou host<input name="ip" placeholder="192.168.1.10" required></label>
-          <label class="form-field">Número de série<input name="serial" required></label>
+          <label class="form-field">Número de série<input name="serial" required><span class="form-hint" id="serialHint" hidden>O número de série é a identidade dos registros históricos e permanece fixo.</span></label>
           <label class="form-field">Modelo<input name="model"></label>
           <label class="form-field">Localização<input name="location"></label>
           <label class="form-field">Patrimônio<input name="assetTag"></label>
@@ -39,7 +39,7 @@
           <div class="form-field span-2"><label for="printerPoolId">Pool compartilhado de impressoras</label><span class="form-hint">Pool é o estoque compartilhado entre impressoras compatíveis: unidades do pool servem a qualquer impressora do grupo.</span><div class="pool-select-row"><select id="printerPoolId" name="printerPoolId"><option value="">Sem pool compartilhado</option></select><button class="btn btn-outline pool-create-toggle" id="poolCreateToggle" type="button" aria-label="Criar pool compartilhado" title="Criar pool compartilhado" aria-expanded="false"><i class="fas fa-plus" aria-hidden="true"></i></button></div><label class="form-field pool-create-field" id="poolCreateField" hidden>Nome do novo pool<input name="newPrinterPoolName" placeholder="Nome do pool"></label></div>
           <label class="check-field span-2"><input name="maintenanceAuthRequired" type="checkbox"> A manutenção exige login</label>
         </div>
-        <div class="form-actions"><a class="btn btn-back" href="printer_dashboard.html">Cancelar</a><button class="btn btn-primary" type="submit" disabled><i class="fas fa-plus" aria-hidden="true"></i> Cadastrar impressora</button></div>
+        <div class="form-actions"><a class="btn btn-back" id="printerFormCancel" href="printer_dashboard.html">Cancelar</a><button class="btn btn-primary" id="printerFormSubmit" type="submit" disabled><i class="fas fa-plus" aria-hidden="true"></i> Cadastrar impressora</button></div>
         <p class="form-message" id="printerAddMessage" role="status" aria-live="polite">Carregando catálogo e perfis de fabricante…</p>
       </form>
     </section>

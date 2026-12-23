@@ -259,10 +259,11 @@ body:not(.auth-page),body.printer-dashboard{background:var(--theme-background)!i
 body:not(.auth-page) :is(.header,.app-header),body.printer-dashboard .header,body.has-sidebar .header{background:var(--theme-brand)!important}
 html.printers-shell-pending body::before,.app-sidebar{background:var(--theme-sidebar)!important}
 :root{--sidebar-bg:var(--theme-sidebar);--sidebar-hover:var(--theme-accent);--app-header-bg:var(--theme-brand)}
-body:not(.auth-page) :is(.app-card,.stat-card,.filter-card,.chart-card,.data-card,.filters-section,.settings-card,.settings-category,.expansion-section,.expansion-consumable,.modal-content){background-color:var(--theme-surface)!important;border-color:var(--theme-border)!important}
-body:not(.auth-page) :is(.page-heading h1,.section-title,.app-card h2,.stat-value,.expansion-heading h3,.settings-card h2){color:var(--theme-text)!important}
+body:not(.auth-page) :is(.app-card,.stat-card,.filter-card,.chart-card,.data-card,.filters-section,.settings-card,.settings-category,.expansion-consumable,.modal-content){background-color:var(--theme-surface)!important;border-color:var(--theme-border)!important}
+body:not(.auth-page) :is(.page-heading h1,.section-title,.app-card h2,.stat-value,.settings-card h2){color:var(--theme-text)!important}
 body:not(.auth-page) :is(.breadcrumb,.page-heading p,.section-description,.stat-title,.settings-help,.settings-category-copy span){color:var(--theme-muted)!important}
 body:not(.auth-page) a:not(.logo):not(.auth-brand):not(.sidebar-link):not(.header-nav a){color:var(--theme-accent)}
+body:not(.auth-page) .breadcrumb a:not(.logo):not(.auth-brand):not(.sidebar-link):not(.header-nav a),body:not(.auth-page) a.btn.btn-back:not(.logo):not(.auth-brand):not(.sidebar-link):not(.header-nav a){color:color-mix(in srgb,var(--theme-accent) 40%,var(--theme-text))}
 body:not(.auth-page) :is(.btn-primary,.button-primary,#openAddPrinter,#openAddConsumable,#openManualExchange){background:var(--theme-accent)!important;border-color:var(--theme-accent)!important;color:#fff!important}
 body:not(.auth-page) :is(.btn-primary,.button-primary,#openAddPrinter,#openAddConsumable,#openManualExchange):hover{filter:brightness(.92)}
 body:not(.auth-page) :is(.settings-category-icon,.settings-card-icon){background:color-mix(in srgb,var(--theme-text) 8%,var(--theme-surface))!important;color:var(--theme-text)!important}

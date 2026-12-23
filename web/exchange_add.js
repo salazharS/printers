@@ -5,7 +5,7 @@
   const submit=form.querySelector('[type="submit"]');
   const dateField=form.elements.replacementDate,unknownDate=form.elements.dateUnknown;
   form.setAttribute('aria-busy','true');
-  const eventId=new URLSearchParams(location.search).get('eventId');
+  const params=new URLSearchParams(location.search),eventId=params.get('eventId'),preselectedSerial=params.get('serial');
   let catalog=null,editingEvent=null,formReady=false;
   const api=async(path,payload)=>{
     let response;
@@ -44,6 +44,10 @@
       }else{
         const now=new Date(),localDate=new Date(now.getTime()-now.getTimezoneOffset()*60000);
         dateField.value=localDate.toISOString().slice(0,10);
+        // Vindo da página da impressora: já abre com ela pré-selecionada.
+        if(preselectedSerial&&catalog.printers.some(printer=>printer.serial===preselectedSerial)){
+          form.elements.serial.value=preselectedSerial;
+        }
       }
       form.elements.serial.addEventListener('change',()=>{populateConsumables(editingEvent?.consumableKey);updateSubmitAvailability()});
       populateConsumables(editingEvent?.consumableKey);
