@@ -54,11 +54,13 @@ a{color:var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-acc
 .header{background:var(--theme-brand,var(--theme-brand,var(--theme-brand,var(--theme-brand,var(--theme-brand,var(--theme-brand,var(--theme-brand,#0053a5)))))));color:#fff;padding:1rem 2rem;box-shadow:0 2px 10px rgba(0,0,0,.1);width:100%;z-index:1000;position:fixed;top:0;left:0}
 .header-content{display:flex;justify-content:space-between;align-items:center;max-width:1400px;margin:0 auto;gap:1rem}
 .logo{display:flex;align-items:center;gap:.5rem;font-size:1.5rem;font-weight:700;color:#fff;text-decoration:none;white-space:nowrap}
-/* Logo do Printers: desenho do Felipe (web/logo.svg) como mascara,
-   cor = currentColor do cabecalho (legivel claro/escuro). */
-.logo-mark{display:inline-block;flex:0 0 auto;width:2.1rem;height:2.1rem;background:currentColor;-webkit-mask:url(logo.svg) center/contain no-repeat;mask:url(logo.svg) center/contain no-repeat}
+/* Logo do Printers: desenho do Felipe em SVG inline (mesmo path de
+   web/logo.svg, travado por teste) com fill currentColor — aparece no
+   cabecalho estatico e no shell servido (auth_ui.js), sem depender de
+   asset externo nem de cache. */
+.logo-svg{display:block;flex:0 0 auto;width:2.1rem;height:auto}
 .auth-logo{display:inline-flex;align-items:center;gap:.5rem}
-.auth-logo .logo-mark{width:1.9rem;height:1.9rem}
+.auth-logo .logo-svg{width:1.9rem}
 .header-actions{display:flex;gap:1rem;align-items:center;min-width:0}
 .header-nav{display:flex;gap:.75rem;align-items:center;white-space:nowrap}
 .header-nav a{color:#fff;text-decoration:none;padding:.45rem .65rem;border-radius:5px}
@@ -1450,7 +1452,7 @@ body.has-sidebar{padding-top:var(--app-header-height)}
 body.has-sidebar .header{position:fixed;z-index:1050;top:0;right:0;left:var(--sidebar-current-width);width:auto;height:var(--app-header-height);min-height:var(--app-header-height);padding:.55rem clamp(1rem,2vw,2rem);background:var(--app-header-bg);transition:left .24s ease,width .24s ease}
 body.has-sidebar .header-content{display:flex;width:100%;max-width:none;height:100%;min-height:0;margin:0;padding:0;align-items:center;justify-content:space-between;gap:1rem}
 body.has-sidebar .auth-brand{display:inline-flex;flex:0 0 auto;align-items:center;gap:.55rem;color:#fff;text-decoration:none;font-size:1.3rem;font-weight:750;letter-spacing:-.02em;white-space:nowrap}
-body.has-sidebar .auth-brand i{font-size:1.18rem}
+body.has-sidebar .auth-brand .logo-svg{width:1.9rem}
 body.has-sidebar .header-actions{display:flex;flex:0 1 auto;min-width:0;justify-content:flex-end;align-items:center;gap:0}
 body.has-sidebar .auth-session-actions{display:flex;flex:0 1 auto;min-width:0;max-width:none;align-items:center;justify-content:flex-end;gap:.85rem;color:#fff;font-size:.93rem;white-space:nowrap}
 body.has-sidebar .auth-session-identity{display:block;max-width:min(42vw,420px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.25}
@@ -1478,13 +1480,18 @@ body.has-sidebar footer{margin-left:var(--sidebar-current-width);transition:marg
 /* Diálogos devem ficar acima do shell fixo, inclusive com a barra expandida. */
 body.has-sidebar .modal,body.has-sidebar .app-modal,body.has-sidebar .eco-modal,body.has-sidebar .columns-modal{z-index:1400!important}
 
-/* Botão Voltar único (mesmo visual do Gerar relatório) em todas as páginas. */
-.btn.btn-back{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;padding:.6rem 1rem;border:1px solid var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,#dfe7ef)))))));border-radius:6px;background:var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,#ffffff)))))));color:var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,#1767a8)))))));font:inherit;font-weight:500;text-decoration:none;cursor:pointer}
+/* Botão Voltar único em todas as páginas, no tamanho das páginas de
+   formulário (Registrar troca): padding .5rem/1rem compensando a
+   borda de 1px, line-height 1.6. O seletor com body vence o
+   body.printer-dashboard .btn (padding .5rem, sem borda), então a
+   caixa final é a mesma com ou sem essa classe no body — a página
+   da impressora (printer-detail) não fica maior que o modelo. */
+body .btn.btn-back{display:inline-flex;align-items:center;justify-content:center;gap:.45rem;padding:calc(.5rem - 1px) calc(1rem - 1px);border:1px solid var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,var(--theme-border,#dfe7ef)))))));border-radius:6px;background:var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,#ffffff)))))));color:var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,#1767a8)))))));font:inherit;line-height:1.6;font-weight:500;text-decoration:none;cursor:pointer}
 /* Voltar: mesmo respiro leve em todas as paginas, inclusive via SPA
    (o <style> da pagina nao acompanha a troca de <main>). */
 .settings-detail-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:.8rem;margin:0 0 1rem!important}
 @media(max-width:600px){.settings-detail-toolbar{align-items:flex-start;flex-direction:column}}
-.btn.btn-back:hover{border-color:var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,#1767a8)))))))}
+body .btn.btn-back:hover{border-color:var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,var(--theme-accent,#1767a8)))))))}
 .made-by{color:color-mix(in srgb,var(--theme-text,#24364b) 16%,var(--theme-background,#f8f9fa));font-size:12px;text-align:center;margin:2rem 0 1.2rem}
 
 #clearPersonalTheme[hidden]{display:none!important}

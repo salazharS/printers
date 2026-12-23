@@ -114,6 +114,25 @@ class CoresImutaveisTests(unittest.TestCase):
             self.assertIn(
                 '<div class="settings-detail-toolbar">'
                 '<a class="btn btn-back"', html, page)
+        # Página da impressora: mesma toolbar/classe (indentada).
+        printer = (ROOT / "web" / "printer.html").read_text("utf-8")
+        self.assertIn('<div class="settings-detail-toolbar">', printer)
+        self.assertIn('<a class="btn btn-back" href="printer_dashboard.html">',
+                      printer)
+        # Tamanho único do Voltar, igual ao das páginas de formulário
+        # (modelo Registrar troca): padding .5rem/1rem compensando a
+        # borda, line-height 1.6 depois do font:inherit. O seletor
+        # com body vence body.printer-dashboard .btn, então a página
+        # da impressora (sem essa classe) não fica maior.
+        self.assertIn(
+            "body .btn.btn-back{display:inline-flex;align-items:center;"
+            "justify-content:center;gap:.45rem;"
+            "padding:calc(.5rem - 1px) calc(1rem - 1px);", theme_css)
+        self.assertIn("font:inherit;line-height:1.6;font-weight:500;",
+                      theme_css)
+        self.assertNotIn(".printer-detail .btn-back", theme_css)
+        self.assertNotIn(".printer-detail .settings-detail-toolbar .btn",
+                         theme_css)
 
     def test_previa_identidade_visual_segue_modo_efetivo(self):
         script = (ROOT / "web/settings_theme.js").read_text("utf-8")

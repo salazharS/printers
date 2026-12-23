@@ -175,24 +175,33 @@ class AjustesVisuaisTests(unittest.TestCase):
                 continue  # fragmento, não é página
             self.assertIn('rel="icon"', page.read_text(encoding="utf-8", errors="ignore"), page.name)
         self.assertTrue((ROOT / "web" / "favicon.svg").exists())
-        # Logo do Felipe: desenho único em web/logo.svg, máscara
-        # currentColor no cabeçalho de todas as páginas e favicon
-        # com o mesmo desenho; ação da tabela continua FA solid.
-        self.assertTrue((ROOT / "web" / "logo.svg").exists())
+        # Logo do Felipe: SVG inline (mesmo path de web/logo.svg) no
+        # cabeçalho de todas as páginas E no shell servido
+        # (auth_ui.js reconstrói o cabeçalho; sem inline lá, o logo
+        # sumia no PC dele), fill currentColor, sem depender de
+        # asset externo/cache; favicon com o mesmo desenho.
+        import re
+        logo_svg = (ROOT / "web" / "logo.svg").read_text(encoding="utf-8")
+        path_d = re.search(r'\bd="([^"]+)"', logo_svg).group(1)
+        self.assertIn('fill="currentColor"', logo_svg)
         css = self.web("app_theme.css")
-        self.assertIn(".logo-mark{", css)
-        self.assertIn("mask:url(logo.svg)", css)
-        self.assertIn("background:currentColor", css)
+        self.assertIn(".logo-svg{", css)
+        self.assertNotIn("mask:url(logo.svg)", css)
         for page in (ROOT / "web").glob("*.html"):
             text = page.read_text(encoding="utf-8", errors="ignore")
             if 'class="logo"' in text or 'class="auth-logo"' in text:
-                self.assertIn('class="logo-mark"', text, page.name)
-        self.assertIn('fill="#fff"',
-                      (ROOT / "web" / "favicon.svg").read_text(
-                          encoding="utf-8"))
-        self.assertIn('fill="currentColor"',
-                      (ROOT / "web" / "logo.svg").read_text(
-                          encoding="utf-8"))
+                self.assertIn('class="logo-svg"', text, page.name)
+                self.assertIn(path_d, text, page.name)
+                self.assertNotIn('class="logo-mark"', text, page.name)
+        auth = self.web("auth_ui.js")
+        self.assertIn('class="logo-svg"', auth)
+        self.assertIn(path_d, auth)
+        self.assertNotIn(
+            "brand.innerHTML = '<i class=\"fas fa-print\"", auth)
+        favicon = (ROOT / "web" / "favicon.svg").read_text(
+            encoding="utf-8")
+        self.assertIn('fill="#fff"', favicon)
+        self.assertIn(path_d, favicon)
 
     def test_h1_igual_menu_e_pool_explicado_e_spa_impressoras(self):
         self.assertIn("<h1>Início</h1>", self.web("home.html"))
