@@ -1,7 +1,5 @@
 """Register consumable purchases in shared, model-compatible inventory pools."""
 
-import json
-import os
 import unicodedata
 
 from .history_storage import project_path
@@ -15,71 +13,29 @@ from .inventory_storage import (
 )
 
 
-def read_json(path, fallback):
-    if not os.path.exists(path):
-        return fallback
-    with open(path, "r", encoding="utf-8") as handle:
-        return json.load(handle)
-
-
 def printer_folder(root, serial):
-    safe_serial = "".join(char if char.isalnum() or char in "-_" else "_" for char in str(serial))
-    return os.path.join(root, "data", "history", "printers", safe_serial)
-
-
-def _purchase_path(root, printer):
-    """Compatibility path for installers upgrading from the previous layout."""
-    return os.path.join(printer_folder(root, printer.get("serial", "")), "consumable_purchases.json")
-
-
-def _legacy_toner_path(root, printer):
-    return os.path.join(printer_folder(root, printer.get("serial", "")), "toner_purchases.json")
+    """Compatibilidade virtual; histórico vive no banco."""
+    return f"db://printer/{serial}"
 
 
 def monitored_consumables(root, printer):
-    """Consumíveis monitorados: leituras + catálogo declarado do perfil.
-
-    Itens de manutenção pré-coleta vêm do catálogo como dado (perfil ou
-    seed do perfil correspondente) — nunca injetados para toda impressora.
-    """
-    folder = printer_folder(root, printer.get("serial", ""))
-    readings = os.path.join(folder, "readings")
+    """Consumíveis monitorados: observações no banco + catálogo do perfil."""
+    from .storage import open_store
     items = []
-    if os.path.isdir(readings):
-        for filename in sorted(os.listdir(readings)):
-            if not filename.lower().endswith(".json"):
-                continue
-            try:
-                data = read_json(os.path.join(readings, filename), {})
-            except (OSError, ValueError):
-                # Quarentena (Fase 2/7): leitura corrompida fica no disco,
-                # fora do catálogo/análise, sem derrubar a frota.
-                continue
-            if not isinstance(data, dict):
-                continue
-            consumable = data.get("consumable", {})
-            key = str(consumable.get("key") or os.path.splitext(filename)[0])
-            name = str(consumable.get("name") or key)
-            item = {"key": key, "name": name}
-            for field in ("type", "color"):
-                if consumable.get(field):
-                    item[field] = consumable[field]
-            # Recência da partição: troca de fonte (home "black" ×
-            # manutenção "toner") abriu duas partições do mesmo toner;
-            # vale a leitura mais recente, a outra sai da análise/home.
-            stamps = [str(obs.get("collectedAt") or "")
-                      for obs in data.get("observations", [])
-                      if isinstance(obs, dict)]
-            item["_latestAt"] = max(stamps) if stamps else ""
-            items.append(item)
+    serial = str(printer.get("serial") or "")
+    if serial:
+        with open_store(root) as store:
+            row = store.get_printer_by_serial(serial)
+            if row is not None:
+                items = store.tracked_consumables(row.id)
     catalog = _profile_catalog(root, printer)
     from .consumable_catalog import consumable_identity, with_catalog_fields
     deduped = {}
     for item in items:
-        item = with_catalog_fields(item, catalog)
+        item = with_catalog_fields(dict(item), catalog)
         identity = consumable_identity(item, catalog)
         current = deduped.get(identity)
-        if current is None or item["_latestAt"] >= current["_latestAt"]:
+        if current is None or item.get("_latestAt", "") >= current.get("_latestAt", ""):
             deduped[identity] = item
     items = list(deduped.values())
     for item in items:
@@ -102,10 +58,8 @@ def _profile_catalog(root, printer):
         return []
     profile = None
     try:
-        from .printer_profiles import get_profile, profile_consumables, profile_path
-        # Leitura de catálogo não semeia arquivo: sem config, vale o seed.
-        if os.path.isfile(profile_path(root)):
-            profile = get_profile(profile_id, root)
+        from .printer_profiles import get_profile, profile_consumables
+        profile = get_profile(profile_id, root)
     except Exception:
         profile = None
     if profile:
@@ -147,9 +101,12 @@ def build_purchase_record(values, printer, consumable):
 
 
 def load_printers(root):
-    printers = read_json(os.path.join(root, "config", "printer_data.json"), [])
-    if not isinstance(printers, list) or not printers:
-        raise ValueError("Nenhuma impressora foi encontrada em printer_data.json.")
+    from .storage import open_store
+    with open_store(root) as store:
+        printers = [item for item in store.list_printer_records()
+                    if item.get("active", True)]
+    if not printers:
+        raise ValueError("Nenhuma impressora ativa foi encontrada no banco.")
     return printers
 
 

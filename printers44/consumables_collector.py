@@ -134,7 +134,7 @@ def main():
     from .printer_collector import collect_printer_data, get_app_path, load_collected_data, load_config, load_printer_data, save_collected_data
 
     app_path = get_app_path()
-    printers = load_printer_data("printer_data.json")
+    printers = load_printer_data()
     if not printers:
         print("Nenhuma impressora cadastrada. Execute register_printer.py para cadastrar a primeira.", file=sys.stderr)
         return 1

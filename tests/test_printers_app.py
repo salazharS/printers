@@ -56,6 +56,18 @@ class PrintersAppTests(unittest.TestCase):
         except HTTPError as response:
             return response.code, json.loads(response.read().decode("utf-8"))
 
+    def seed_consumable(self, serial, key="toner_black", name="Toner preto"):
+        from printers44.storage import open_store
+        with open_store(str(self.root)) as store:
+            printer = store.get_printer_by_serial(serial)
+            store.insert_observation_dict(printer.id, {"serial": serial, "key": key, "name": name, "level": 50, "collectedAt": "2026-01-01T00:00:00-03:00", "runId": f"seed-{serial}-{key}"})
+
+    def analysis_for(self, serial):
+        from printers44.storage import open_store
+        with open_store(str(self.root)) as store:
+            derived = store.get_derived_state("consumables_analysis", serial)
+            return derived.payload if derived else {"consumables": []}
+
     def test_health_and_embedded_dashboard_routes(self):
         status, health = self.request_json("/api/health")
         self.assertEqual(200, status)
@@ -178,7 +190,8 @@ class PrintersAppTests(unittest.TestCase):
         status, removed_preset = self.request_json("/api/settings/theme", {"preset": "viva"})
         self.assertEqual(400, status)
         legacy_colors = {"brand": "#3b5bdb", "sidebar": "#495057", "accent": "#1767a8", "background": "#f4f8fb", "surface": "#ffffff", "text": "#263746", "muted": "#5b6b7c", "border": "#d7e2ea", "success": "#75b857", "warning": "#aeba00", "danger": "#c43d3d"}
-        (self.root / "config" / "theme_config.json").write_text(json.dumps({"preset": "viva", "colors": legacy_colors}), encoding="utf-8")
+        from printers44.storage import set_document
+        set_document(str(self.root), "theme", {"preset": "viva", "colors": legacy_colors})
         with self.open_path("/api/settings/theme") as response:
             migrated = json.loads(response.read().decode("utf-8"))
         self.assertEqual("custom", migrated["preset"])
@@ -189,7 +202,7 @@ class PrintersAppTests(unittest.TestCase):
         status, saved = self.request_json("/api/settings/theme", {"preset": "oceano"})
         self.assertEqual(200, status)
         self.assertEqual("oceano", saved["theme"]["preset"])
-        self.assertTrue((self.root / "config" / "theme_config.json").is_file())
+        self.assertFalse((self.root / "config" / "theme_config.json").exists())
         with self.open_path("/api/theme.css") as response:
             stylesheet = response.read().decode("utf-8")
         css_vars = dict(re.findall(r"(--theme-[\w-]+)\s*:\s*([^;}]+)", stylesheet))
@@ -408,7 +421,8 @@ class PrintersAppTests(unittest.TestCase):
             access["ldapBindUsername"] = ""
         status, result = self.request_json("/api/settings", {"access": access})
         self.assertEqual(200, status)
-        saved = json.loads((self.root / "config" / "access_config.json").read_text(encoding="utf-8"))
+        from printers44.storage import get_document
+        saved = get_document(str(self.root), "access", {})
         self.assertEqual("ldap://192.0.2.10:389", saved["ldapsUrl"])
         self.assertEqual("sAMAccountName=", saved["authenticationQuery"])
         self.assertEqual("&(objectCategory=person)(objectClass=user)", saved["userFilter"])
@@ -456,11 +470,8 @@ class PrintersAppTests(unittest.TestCase):
             {"technicianMembers": ["tecnico"]}, ["DOMAIN\\TECNICO", "tecnico"]))
 
     def test_catalog_includes_supported_maintenance_supplies_before_first_reading(self):
-        config = self.root / "config"
-        config.mkdir(parents=True, exist_ok=True)
-        (config / "printer_data.json").write_text(json.dumps([{
-            "id": 1, "name": "Teste", "serial": "SERIAL-TESTE", "model": "Brother Teste", "manufacturer": "brother",
-        }]), encoding="utf-8")
+        status, _ = self.request_json("/api/printers", {"name": "Teste", "serial": "SERIAL-TESTE", "model": "Brother Teste", "manufacturer": "brother", "ip": "catalogo.invalid"})
+        self.assertEqual(201, status)
 
         _, catalog = self.request_json("/api/catalog")
         supplies = {item["name"] for item in catalog["printers"][0]["consumables"]}
@@ -476,9 +487,7 @@ class PrintersAppTests(unittest.TestCase):
             "serial": serial, "model": "Modelo Troca", "location": "Lab",
         })
         self.assertEqual(201, status)
-        consumable_path = self.root / "data" / "history" / "printers" / serial / "readings" / "toner_black.json"
-        consumable_path.parent.mkdir(parents=True, exist_ok=True)
-        consumable_path.write_text(json.dumps({"consumable": {"key": "toner_black", "name": "Toner preto"}}), encoding="utf-8")
+        self.seed_consumable(serial)
 
         status, result = self.request_json("/api/replacements/manual", {
             "serial": serial, "consumableKey": "toner_black", "replacementDate": "",
@@ -523,9 +532,7 @@ class PrintersAppTests(unittest.TestCase):
             "serial": serial, "model": "Modelo Edição", "location": "Lab",
         })
         self.assertEqual(201, status)
-        readings = self.root / "data" / "history" / "printers" / serial / "readings"
-        readings.mkdir(parents=True, exist_ok=True)
-        (readings / "toner_black.json").write_text(json.dumps({"consumable": {"key": "toner_black", "name": "Toner preto"}}), encoding="utf-8")
+        self.seed_consumable(serial)
         today = datetime.now().astimezone().date().isoformat()
         status, purchase = self.request_json("/api/consumables", {
             "printerSerial": serial, "consumableKey": "toner_black", "stockScope": "printer:" + serial,
@@ -546,15 +553,15 @@ class PrintersAppTests(unittest.TestCase):
         self.assertEqual(200, status)
         self.assertEqual("known", updated["event"]["dateStatus"])
         self.assertEqual(event_id, updated["event"]["eventId"])
-        pool_file = next((self.root / "data" / "inventory" / "consumables").rglob("*.json"))
-        unit = json.loads(pool_file.read_text(encoding="utf-8"))["purchases"][0]
+        from printers44.inventory_storage import load_pools
+        unit = load_pools(str(self.root))[0]["purchases"][0]
         self.assertEqual("used", unit["stockStatus"])
         self.assertEqual(event_id, unit["replacementEventId"])
 
         status, deleted = self.request_json("/api/replacements/manual/delete", {"eventId": event_id})
         self.assertEqual(200, status)
         self.assertEqual(event_id, deleted["deletedEventId"])
-        unit = json.loads(pool_file.read_text(encoding="utf-8"))["purchases"][0]
+        unit = load_pools(str(self.root))[0]["purchases"][0]
         self.assertEqual("available", unit["stockStatus"])
         self.assertNotIn("replacementEventId", unit)
         _, history = self.request_json("/api/replacements")
@@ -592,9 +599,7 @@ class PrintersAppTests(unittest.TestCase):
         })
         self.assertEqual(200, status)
         printer = assigned["printer"]
-        reading = self.root / "data" / "history" / "printers" / serial / "readings" / "toner_black.json"
-        reading.parent.mkdir(parents=True, exist_ok=True)
-        reading.write_text(json.dumps({"consumable": {"key": "toner_black", "name": "Toner Black"}}), encoding="utf-8")
+        self.seed_consumable(serial, name="Toner Black")
         status, purchase = self.request_json("/api/consumables", {
             "printerSerial": serial, "consumableKey": "toner_black",
             "stockScope": "pool:" + printer["printerPoolId"],
@@ -606,31 +611,19 @@ class PrintersAppTests(unittest.TestCase):
         self.assertEqual(1, len(self.request_json("/api/catalog")[1]["stock"]))
 
     def test_remove_orphaned_history_entry_without_deleting_history_files(self):
-        config = self.root / "config"
-        history = self.root / "data" / "history"
-        config.mkdir(parents=True, exist_ok=True)
-        history.mkdir(parents=True, exist_ok=True)
-        (config / "printer_data.json").write_text("[]", encoding="utf-8")
-        index = {"schemaVersion": 2, "printers": [{
-            "id": 99, "serial": "SERIAL-ORFAO", "name": "Teste órfã",
-            "snapshotFile": "printers/SERIAL-ORFAO/latest.json",
-            "consumables": [],
-        }]}
-        (history / "index.json").write_text(json.dumps(index), encoding="utf-8")
-        history_file = history / "printers" / "SERIAL-ORFAO" / "latest.json"
-        history_file.parent.mkdir(parents=True)
-        history_file.write_text(json.dumps({"serial": "SERIAL-ORFAO", "history": "preservar"}), encoding="utf-8")
-
+        from printers44.storage import open_store
+        with open_store(str(self.root)) as store:
+            store.upsert_printer_record({"id": 99, "serial": "SERIAL-ORFAO", "name": "Teste órfã"}, active=False)
+            store.put_derived_state("printer_snapshot", {"serial": "SERIAL-ORFAO", "history": "preservar"}, scope="SERIAL-ORFAO")
         status, removed = self.request_json("/api/printers/remove", {"serial": "SERIAL-ORFAO"})
-
         self.assertEqual(200, status)
         self.assertTrue(removed["removed"])
         self.assertEqual("Teste órfã", removed["name"])
         self.assertTrue(removed["historyPreserved"])
         self.assertFalse(removed["wasInActiveInventory"])
-        self.assertEqual([], json.loads((history / "index.json").read_text(encoding="utf-8"))["printers"])
-        self.assertEqual("preservar", json.loads(history_file.read_text(encoding="utf-8"))["history"])
-
+        with open_store(str(self.root)) as store:
+            self.assertEqual([], [r for r in store.list_printer_records(active_only=True) if r["serial"] == "SERIAL-ORFAO"])
+            self.assertEqual("preservar", store.get_derived_state("printer_snapshot", "SERIAL-ORFAO").payload["history"])
     def test_removed_printer_stays_out_of_active_index_after_replacement_and_edit(self):
         active_serial = "SERIAL-ATIVO-" + uuid.uuid4().hex[:8].upper()
         removed_serial = "SERIAL-REMOVIDO-" + uuid.uuid4().hex[:8].upper()
@@ -657,17 +650,19 @@ class PrintersAppTests(unittest.TestCase):
             "serial": active_serial, "consumableKey": consumable_key, "replacementDate": "",
         })
         self.assertEqual(201, status)
-        index_path = self.root / "data" / "history" / "index.json"
-        index = json.loads(index_path.read_text(encoding="utf-8"))
+        from printers44.history_storage import ensure_history_structure
+        index = ensure_history_structure(root=str(self.root))
         self.assertNotIn(removed_serial, {item["serial"] for item in index["printers"]})
 
         status, updated = self.request_json("/api/printers/update", {
             **active, "ip": "nova-" + uuid.uuid4().hex[:10] + ".invalid",
         })
         self.assertEqual(200, status)
-        index = json.loads(index_path.read_text(encoding="utf-8"))
+        index = ensure_history_structure(root=str(self.root))
         self.assertNotIn(removed_serial, {item["serial"] for item in index["printers"]})
-        self.assertTrue((self.root / "data" / "history" / "printers" / removed_serial / "printer.json").exists())
+        from printers44.storage import open_store
+        with open_store(str(self.root)) as store:
+            self.assertIsNotNone(store.get_printer_by_serial(removed_serial))
 
     def test_printer_and_purchase_forms_persist_to_temp_root(self):
         serial = "SERIAL-TESTE-" + uuid.uuid4().hex[:8].upper()
@@ -692,12 +687,8 @@ class PrintersAppTests(unittest.TestCase):
         })
         self.assertEqual(201, status)
 
-        reading = self.root / "data" / "history" / "printers" / serial / "readings" / "toner_black.json"
-        reading.parent.mkdir(parents=True, exist_ok=True)
-        reading.write_text(json.dumps({"consumable": {"key": "toner_black", "name": "Toner Black"}}), encoding="utf-8")
-        second_reading = self.root / "data" / "history" / "printers" / second_serial / "readings" / "toner_black.json"
-        second_reading.parent.mkdir(parents=True, exist_ok=True)
-        second_reading.write_text(json.dumps({"consumable": {"key": "toner_black", "name": "Toner Black"}}), encoding="utf-8")
+        self.seed_consumable(serial, name="Toner Black")
+        self.seed_consumable(second_serial, name="Toner Black")
 
         status, catalog = self.request_json("/api/catalog")
         self.assertEqual(200, status)
@@ -711,10 +702,9 @@ class PrintersAppTests(unittest.TestCase):
         })
         self.assertEqual(201, status)
         self.assertEqual(2, purchase["added"])
-        pools = list((self.root / "data" / "inventory" / "consumables").rglob("*.json"))
-        self.assertTrue(pools)
-        analysis = self.root / "data" / "history" / "printers" / serial / "consumables_analysis.json"
-        analyzed = json.loads(analysis.read_text(encoding="utf-8"))
+        from printers44.inventory_storage import load_pools
+        self.assertTrue(load_pools(str(self.root)))
+        analyzed = self.analysis_for(serial)
         self.assertEqual(2, analyzed["consumables"][0]["stockAvailable"])
         stock = self.request_json("/api/catalog")[1]["stock"]
         self.assertEqual(2, len(stock))
@@ -753,7 +743,7 @@ class PrintersAppTests(unittest.TestCase):
         })
         self.assertEqual(200, status)
         self.assertEqual(1, moved["changed"])
-        analyzed = json.loads(analysis.read_text(encoding="utf-8"))
+        analyzed = self.analysis_for(serial)
         self.assertEqual(1, analyzed["consumables"][0]["stockAvailable"], "A baixa manual deve regenerar a análise do estoque.")
         self.assertEqual(1, len(self.request_json("/api/catalog")[1]["stock"]))
         status, discarded = self.request_json("/api/stock/movement", {
@@ -762,15 +752,16 @@ class PrintersAppTests(unittest.TestCase):
         self.assertEqual(200, status)
         self.assertEqual(1, discarded["changed"])
         self.assertEqual([], self.request_json("/api/catalog")[1]["stock"])
-        analyzed = json.loads(analysis.read_text(encoding="utf-8"))
+        analyzed = self.analysis_for(serial)
         self.assertEqual(0, analyzed["consumables"][0]["stockAvailable"])
         status, removed = self.request_json("/api/printers/remove", {"serial": serial})
         self.assertEqual(200, status)
         self.assertTrue(removed["historyPreserved"])
         self.assertEqual(200, self.request_json("/api/printers/remove", {"serial": second_serial})[0])
-        inventory = json.loads((self.root / "config" / "printer_data.json").read_text(encoding="utf-8"))
-        self.assertEqual([], inventory)
-        self.assertTrue((self.root / "data" / "history" / "printers" / serial).exists())
+        from printers44.storage import open_store
+        with open_store(str(self.root)) as store:
+            self.assertEqual([], store.list_printer_records(active_only=True))
+            self.assertIsNotNone(store.get_printer_by_serial(serial))
     def test_manufacturer_profiles_control_printer_catalog_and_are_protected_when_in_use(self):
         status, data = self.request_json("/api/printer-profiles")
         self.assertEqual(200, status)

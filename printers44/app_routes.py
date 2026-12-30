@@ -14,61 +14,35 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 
 from . import app_auth
 from .app_config import (
-    load_effective_theme, load_settings, load_theme, load_user_theme, read_json,
-    save_user_theme, theme_stylesheet, validate_settings, validate_theme,
-    write_json_atomic,
+    load_effective_theme, load_settings, load_theme, load_user_theme,
+    save_settings, save_theme, save_user_theme, theme_stylesheet,
+    validate_settings, validate_theme,
 )
 from .app_services import (
-    ApiError, available_stock, error_payload, get_catalog, get_home_payload,
-    get_printer_detail, internal_error_payload, validation_error_payload,
-    get_printer_status, move_stock, register_consumable_purchase,
-    remove_printer, update_stock_unit,
+    ApiError, available_stock, consumables_export_csv, error_payload,
+    get_catalog, get_consumables_observations, get_consumables_report,
+    get_eco_payload, get_home_payload, get_printer_detail,
+    get_printer_status, get_stock_detail, internal_error_payload,
+    move_stock, register_consumable_purchase, remove_printer,
+    update_stock_unit, validation_error_payload,
 )
 from .version import APP_VERSION, build_info
 
 
 
-# JSONs de data/ que as páginas realmente buscam. Qualquer outro arquivo
-# (logs, temporários, futuros dados internos) não é servido pela rota data/.
-DATA_FILE_ALLOWLIST = ("home_summary.json", "inventory/index.json")
-DATA_DIRECTORY_ALLOWLIST = ("history/", "inventory/consumables/")
+# v5: nenhum JSON de dados é servido por arquivo. Páginas leem APIs
+# do backend sobre SQLite; /data/... responde 404.
 
-# Únicos arquivos de web/ servidos sem sessão: a tela de login e o CSS que
-# ela carrega. setup.html continua restrito ao próprio servidor. Qualquer
-# outro asset exige sessão, seja qual for a extensão.
 PUBLIC_ASSETS = frozenset({"login.html", "app_theme.css", "icons.css", "escape.js", "favicon.svg", "logo.svg"})
 
 
 def _safe_path_segments(requested):
-    """Segmentos de um caminho pedido, ou None se houver travessia/escape.
-
-    Rejeita backslash (separador no Windows), NUL e segmentos '.'/'..' antes
-    de qualquer resolução de caminho, já com percent-encoding desfeito.
-    """
     if not requested or "\\" in requested or "\x00" in requested:
         return None
     segments = requested.split("/")
     if any(segment in ("", ".", "..") for segment in segments):
         return None
     return segments
-
-
-def _empty_derived_payload(relative):
-    if relative == "inventory/index.json":
-        return {"schemaVersion": 1, "pools": []}
-    if relative == "history/index.json":
-        return {"schemaVersion": 2, "printers": []}
-    if relative.startswith("history/printers/") and relative.endswith("/replacements.json"):
-        return {"schemaVersion": 1, "events": []}
-    if "/readings/" in relative and relative.endswith(".json"):
-        return {"schemaVersion": 1, "observations": []}
-    return None
-
-
-def _data_file_allowed(relative):
-    if relative in DATA_FILE_ALLOWLIST:
-        return True
-    return relative.lower().endswith(".json") and relative.startswith(DATA_DIRECTORY_ALLOWLIST)
 
 
 # CSP (Fase 5): enforce. 'unsafe-inline' permanece porque as páginas têm
@@ -185,7 +159,7 @@ class PrintersRequestHandler(BaseHTTPRequestHandler):
         settings_path = (request_path.startswith("/api/settings") or request_path == "/settings.html"
                          or (request_path.startswith("/settings_") and request_path.endswith(".html"))) and not theme_path
         if not session:
-            if self.path.startswith("/api/") or self.path.startswith("/data/"):
+            if self.path.startswith("/api/"):
                 self.send_json(401, error_payload("Sua sessão terminou. Entre novamente.", kind="auth", code="session_expired"))
             else:
                 try:
@@ -285,8 +259,23 @@ class PrintersRequestHandler(BaseHTTPRequestHandler):
             # status/port: contrato antigo do instalador. version/commit/
             # buildDate/buildPython: identidade do build (Fase 6), sem
             # nenhum dado operacional.
+            from .storage import storage_status
+            try:
+                storage = storage_status(self.server.project_root)
+                backend = storage.get("storageBackend", "sqlite")
+                schema = storage.get("schemaVersion")
+                counts = storage.get("counts") or {}
+            except Exception:
+                backend, schema, counts = "sqlite", None, {}
             self.send_json(200, {"status": "ok",
                                  "port": self.server.server_address[1],
+                                 "storageBackend": backend,
+                                 "storageSchemaVersion": schema,
+                                 "storageCounts": {
+                                     key: counts.get(key, 0) for key in (
+                                         "printer", "observation",
+                                         "replacement_event", "stock_unit",
+                                         "counter_observation")},
                                  **build_info()})
             return
         if parsed.path == "/api/auth/status":
@@ -431,7 +420,51 @@ class PrintersRequestHandler(BaseHTTPRequestHandler):
                 self._send_internal_error("Falha ao carregar cadastro")
             return
         if parsed.path == "/api/stock":
-            self.send_json(200, {"stock": available_stock(self.server.project_root)})
+            include = parse_qs(parsed.query).get("include", [""])[0]
+            payload = {"stock": available_stock(self.server.project_root)}
+            if include:
+                detail = get_stock_detail(self.server.project_root)
+                wanted = {item.strip() for item in include.split(",")}
+                if "purchases" in wanted:
+                    payload["purchases"] = detail["purchases"]
+                    payload["pools"] = detail["pools"]
+                if "analysis" in wanted:
+                    payload["analysis"] = detail["analysis"]
+                    payload["analysisUnavailable"] = detail["analysisUnavailable"]
+            self.send_json(200, payload)
+            return
+        if parsed.path == "/api/consumables-report":
+            try:
+                self.send_json(200, get_consumables_report(self.server.project_root))
+            except Exception:
+                self._send_internal_error("Falha ao carregar relatório de consumíveis")
+            return
+        if parsed.path == "/api/consumables-observations":
+            try:
+                query = {key: values[0] for key, values in parse_qs(parsed.query).items()}
+                self.send_json(200, get_consumables_observations(query, self.server.project_root))
+            except Exception:
+                self._send_internal_error("Falha ao carregar leituras de consumíveis")
+            return
+        if parsed.path == "/api/consumables-export.csv":
+            try:
+                query = {key: values[0] for key, values in parse_qs(parsed.query).items()}
+                raw = consumables_export_csv(query, self.server.project_root).encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/csv; charset=utf-8")
+                self.send_header("Content-Disposition", 'attachment; filename="consumiveis.csv"')
+                self.send_header("Content-Length", str(len(raw)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(raw)
+            except Exception:
+                self._send_internal_error("Falha ao exportar consumíveis")
+            return
+        if parsed.path == "/api/eco":
+            try:
+                self.send_json(200, get_eco_payload(self.server.project_root))
+            except Exception:
+                self._send_internal_error("Falha ao carregar ECO")
             return
         if parsed.path == "/api/replacements":
             try:
@@ -441,38 +474,20 @@ class PrintersRequestHandler(BaseHTTPRequestHandler):
                 self._send_internal_error("Falha ao carregar histórico de trocas")
             return
         requested = "home.html" if parsed.path == "/" else unquote(parsed.path).lstrip("/")
-        root = Path(self.server.project_root).resolve()
         assets = Path(self.server.static_root).resolve()
-        if requested == "data" or requested.startswith("data/"):
-            # Contenção dentro de data/ (nunca na raiz do projeto, onde vivem
-            # config/, certs/ e o código) e somente os JSONs das páginas.
-            relative = requested[len("data/"):] if requested.startswith("data/") else ""
-            segments = _safe_path_segments(relative)
-            if segments is None or not _data_file_allowed(relative):
-                self.send_error(404)
-                return
-            selected_root = (root / "data").resolve()
-            target = selected_root.joinpath(*segments).resolve()
-        else:
-            segments = _safe_path_segments(requested)
-            if segments is None:
-                self.send_error(404)
-                return
-            selected_root = assets
-            target = selected_root.joinpath(*segments).resolve()
+        if requested == "data" or requested.startswith("data/") or requested == "collected_data.json":
+            self.send_error(404)
+            return
+        segments = _safe_path_segments(requested)
+        if segments is None:
+            self.send_error(404)
+            return
+        selected_root = assets
+        target = selected_root.joinpath(*segments).resolve()
         if selected_root not in target.parents:
             self.send_error(403)
             return
         if not target.is_file():
-            # Derivado ausente (instalação nova/sem coleta) é estado vazio
-            # conhecido, não erro: devolve a forma vazia que a página espera,
-            # sem 404 no console. Snapshot ausente continua 404 (indisponível).
-            empty = _empty_derived_payload(relative) if requested.startswith("data/") else None
-            if empty is None and requested == "collected_data.json":
-                empty = []  # legado ausente = sem coleta ainda, não 404
-            if empty is not None:
-                self.send_json(200, empty)
-                return
             self.send_error(404)
             return
         content = target.read_bytes()
@@ -528,7 +543,7 @@ class PrintersRequestHandler(BaseHTTPRequestHandler):
                 else:
                     theme = validate_theme(payload)
                     if scope == "global":
-                        write_json_atomic(os.path.join(root, "config", "theme_config.json"), theme)
+                        save_theme(root, theme)
                     else:
                         save_user_theme(root, session.get("username"), theme)
                 personal_theme = load_user_theme(root, session.get("username"))
@@ -539,7 +554,6 @@ class PrintersRequestHandler(BaseHTTPRequestHandler):
                 settings = validate_settings(payload, self.server.project_root)
                 if session["role"] != "admin":
                     settings["access"]["adminMembers"] = load_settings(self.server.project_root)["access"].get("adminMembers", [])
-                config_root = os.path.join(self.server.project_root, "config")
                 from .secret_storage import has_ldap_bind_credential, read_ldap_bind_credential, write_ldap_bind_credential
                 access_input = payload.get("access", {})
                 if (access_input.get("clearLdapBindPassword") and settings["access"].get("ldapEnabled")
@@ -580,12 +594,13 @@ class PrintersRequestHandler(BaseHTTPRequestHandler):
                     elif password:
                         write_chatseguro_credential(self.server.project_root, password)
                     save_config(self.server.project_root, notifications)
-                write_json_atomic(os.path.join(config_root, "service_config.json"), settings["service"])
-                write_json_atomic(os.path.join(config_root, "access_config.json"), settings["access"])
+                save_settings(self.server.project_root, settings)
                 self.send_json(200, {"saved": True, "restartRequired": True})
             elif path == "/api/settings/printer-profiles":
                 from .printer_profiles import save_profiles
-                inventory = read_json(os.path.join(self.server.project_root, "config", "printer_data.json"), [])
+                from .storage import open_store
+                with open_store(self.server.project_root) as _store:
+                    inventory = [item for item in _store.list_printer_records() if item.get("active", True)]
                 requested = payload.get("manufacturers", [])
                 requested_ids = {str(profile.get("id", "")).strip().casefold() for profile in requested if isinstance(profile, dict)}
                 active_ids = {str(printer.get("manufacturer", "")).strip().casefold() for printer in inventory if printer.get("manufacturer")}
@@ -642,7 +657,7 @@ class PrintersRequestHandler(BaseHTTPRequestHandler):
                 settings["service"]["tlsCertificatePath"] = result["certificatePath"]
                 settings["service"]["tlsPrivateKeyPath"] = result["privateKeyPath"]
                 settings["service"]["tlsServerName"] = result["serverName"]
-                write_json_atomic(os.path.join(self.server.project_root, "config", "service_config.json"), settings["service"])
+                save_settings(self.server.project_root, settings)
                 self.send_json(200, {"installed": True, "restartRequired": True,
                                      "serverName": result["serverName"], "expiresAt": result["expiresAt"],
                                      "certificateCount": result["certificateCount"]})

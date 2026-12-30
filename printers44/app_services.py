@@ -10,7 +10,7 @@ import logging
 import os
 from pathlib import Path
 
-from .app_config import app_root, write_json_atomic
+from .app_config import app_root
 
 
 def get_catalog(root=None):
@@ -278,36 +278,32 @@ def move_stock(payload, root=None):
 
 
 def remove_printer(serial, root=None):
-    """Retira a impressora da frota ativa e dos painéis, preservando seus arquivos históricos."""
+    """Retira da frota ativa preservando histórico no banco."""
     from .history_storage import _storage_lock
+    from .storage import open_store
     root = Path(root or app_root()).resolve()
     serial = str(serial or "").strip()
     if not serial:
         raise ValueError("Informe o número de série da impressora.")
-    inventory_path = root / "config" / "printer_data.json"
-    index_path = root / "data" / "history" / "index.json"
-    if not inventory_path.is_file():
-        raise ValueError("O inventário de impressoras não foi encontrado.")
-    inventory = json.loads(inventory_path.read_text(encoding="utf-8"))
-    index = json.loads(index_path.read_text(encoding="utf-8")) if index_path.is_file() else {"printers": []}
-    match = next((p for p in inventory if str(p.get("serial") or "").casefold() == serial.casefold()), None)
-    index_match = next((p for p in index.get("printers", []) if str(p.get("serial") or "").casefold() == serial.casefold()), None)
-    if match is None and index_match is None:
-        raise ValueError("Impressora não encontrada no inventário nem no painel de histórico.")
-    name = (match or index_match).get("name") or serial
-    with _storage_lock(str(root / "data" / "history")):
-        inventory = json.loads(inventory_path.read_text(encoding="utf-8"))
-        inventory = [p for p in inventory if str(p.get("serial") or "").casefold() != serial.casefold()]
-        write_json_atomic(str(inventory_path), inventory)
+    with _storage_lock(str(root)):
+        with open_store(root) as store:
+            records = store.list_printer_records()
+            match = next((item for item in records
+                          if str(item.get("serial") or "").casefold()
+                          == serial.casefold()), None)
+            if match is None:
+                raise ValueError("Impressora não encontrada no inventário.")
+            was_active = bool(match.get("active", True))
+            name = match.get("name") or serial
+            store.set_printer_active(str(match.get("serial")), False)
+            inventory = [item for item in store.list_printer_records()
+                         if item.get("active", True)]
         from .printer_pools import refresh_pool_members
         refresh_pool_members(root, inventory)
-        if index_path.is_file():
-            index = json.loads(index_path.read_text(encoding="utf-8"))
-            index["printers"] = [p for p in index.get("printers", []) if str(p.get("serial") or "").casefold() != serial.casefold()]
-            write_json_atomic(str(index_path), index)
     from .home_summary import write_summary
     write_summary(str(root))
-    return {"removed": True, "name": name, "historyPreserved": True, "wasInActiveInventory": match is not None}
+    return {"removed": True, "name": name, "historyPreserved": True,
+            "wasInActiveInventory": was_active}
 
 
 # ---------------------------------------------------------------------------
@@ -318,7 +314,6 @@ def remove_printer(serial, root=None):
 import re
 from datetime import datetime
 
-from .app_config import read_json
 
 
 class ApiError(ValueError):
@@ -638,21 +633,6 @@ def _serial_key(value):
     return str(value or "").strip().casefold()
 
 
-def _read_history_json(path):
-    """Mesma tolerância do navegador em Relatórios: BOM/latin-1 legado
-    não pode zerar a série da home enquanto a outra tela lê o arquivo."""
-    try:
-        raw = Path(path).read_bytes()
-    except (OSError, TypeError, ValueError):
-        return None
-    for encoding in ("utf-8-sig", "latin-1"):
-        try:
-            return json.loads(raw.decode(encoding))
-        except (UnicodeDecodeError, ValueError):
-            continue
-    return None
-
-
 def _counter_value(value):
     """Contador como número ou texto numérico (Relatórios usa Number())."""
     if isinstance(value, bool) or value is None:
@@ -668,140 +648,63 @@ def _counter_value(value):
     return int(number) if number >= 0 and number.is_integer() else None
 
 
-def _history_reading_path(history_root, relative):
-    """Caminho de leitura do índice, tolerando separador/prefixo legado."""
-    text = str(relative or "").replace("\\", "/").strip("/")
-    for prefix in ("data/history/", "history/"):
-        if text.startswith(prefix):
-            text = text[len(prefix):]
-            break
-    parts = [part for part in text.split("/") if part not in ("", ".", "..")]
-    return history_root.joinpath(*parts) if parts else None
-
-
 def monthly_production_series(root, summary, month_limit=5, serial=None):
-    """Páginas por mês das impressoras do ranking, calculadas aqui.
+    """Páginas por mês calculadas do banco.
 
-    Mesma regra que a home aplicava no navegador: delta entre contadores
-    consecutivos atribuído ao mês da leitura atual; mesmo instante com
-    contadores divergentes é conflito e o intervalo é descartado;
-    delta negativo (reset) não conta. Meses: últimos 5 com coleta
-    (``month_limit``). Com ``serial``, só aquela impressora entra —
-    mesma regra, para a página dedicada não recalcular delta.
+    Delta entre contadores consecutivos atribuído ao mês da leitura
+    atual; mesmo instante com contadores divergentes é conflito e o
+    intervalo é descartado; delta negativo não conta.
     """
     root = Path(root or app_root())
     ranked = [str(serial)] if serial else _ranked_serials(summary)
-    # Mesma fonte de Relatórios: TODAS as impressoras do índice do
-    # histórico. Antes a home só lia as do ranking casando serial exato
-    # com o índice; qualquer divergência (resumo defasado, serial
-    # recadastrado) zerava o gráfico mesmo com histórico desde setembro.
     ranked_rows = [row for row in (summary or {}).get("productionByPrinter") or []
                    if isinstance(row, dict)]
-    history_root = root / "data" / "history"
-    index = _read_history_json(history_root / "index.json")
-    index_printers = [item for item in (index.get("printers") or [])
-                      if isinstance(item, dict)] if isinstance(index, dict) else []
-    partial = False
-    observations = []
+    from .storage import open_store
+    with open_store(root) as store:
+        records = store.list_printer_records()
+        if serial:
+            records = [item for item in records
+                       if _serial_key(item.get("serial")) == _serial_key(serial)]
+        points = store.counter_points()
+    by_serial_records = {str(item.get("serial")): item for item in records}
 
-    def collect(serial, paths, mark_partial=True):
-        nonlocal partial
-        found = 0
-        for path in paths:
-            payload = _read_history_json(path) if path else None
-            if not isinstance(payload, dict) or not isinstance(payload.get("observations"), list):
-                if mark_partial:
-                    partial = True
-                logging.warning("Série mensal: leitura indisponível em %s", path)
-                continue
-            found += 1
-            for item in payload["observations"]:
-                if isinstance(item, dict):
-                    observations.append({**item, "serial": serial})
-        return found
-
-    def output_key(printer):
-        """Chave que a home procura: serial do ranking quando casa por
-        serial ou por nome; senão o serial do índice (Relatórios)."""
-        serial = str(printer.get("serial") or "")
+    def output_key(record):
+        serial_value = str(record.get("serial") or "")
         for row in ranked_rows:
-            if _serial_key(row.get("serial")) == _serial_key(serial) and serial:
+            if _serial_key(row.get("serial")) == _serial_key(serial_value) and serial_value:
                 return str(row.get("serial"))
-        names = {_serial_key(printer.get("name")), _serial_key(printer.get("shortName"))}
+        names = {_serial_key(record.get("name")),
+                 _serial_key(record.get("shortName"))}
         for row in ranked_rows:
-            if names & {_serial_key(row.get("printer")), _serial_key(row.get("shortName"))} - {""}:
-                return str(row.get("serial") or serial)
-        return serial
+            if names & {_serial_key(row.get("printer")),
+                        _serial_key(row.get("shortName"))} - {""}:
+                return str(row.get("serial") or serial_value)
+        return serial_value
 
-    covered = set()
-    for printer in index_printers:
-        if serial and _serial_key(printer.get("serial")) != _serial_key(serial):
+    key_by_serial = {serial_value: output_key(record)
+                     for serial_value, record in by_serial_records.items()}
+    observations = []
+    for point in points:
+        if serial and _serial_key(point.get("serial")) != _serial_key(serial):
             continue
-        key = output_key(printer)
-        if not key:
-            continue
-        covered.add(_serial_key(key))
-        files = [item.get("file") for item in printer.get("consumables") or []
-                 if isinstance(item, dict) and item.get("file")]
-        # Contador da impressora tem observação própria (tanque sem
-        # nível não gera leitura de consumível); entra na mesma série,
-        # deduplicado por instante na montagem dos snapshots.
-        counter_rel = printer.get("counterFile")
-        if not counter_rel and printer.get("replacementsFile"):
-            counter_rel = (str(printer["replacementsFile"]).rsplit("/", 1)[0]
-                           + "/counter_observations.json")
-        if counter_rel and (history_root / counter_rel).is_file():
-            files.append(counter_rel)
-        if files:
-            read = collect(key, [_history_reading_path(history_root, f) for f in files],
-                           mark_partial=False)
-            if read:
-                if read < len(files) and _serial_key(key) in {_serial_key(r) for r in ranked}:
-                    partial = True
-                continue
-        if _serial_key(key) in {_serial_key(r) for r in ranked}:
-            partial = True
-        logging.warning("Série mensal: sem leituras para uma impressora do índice")
-    # Ranking sem correspondente no índice: fallback varrendo
-    # printers/*/readings casando serial pelo printer.json/pasta.
-    for serial in ranked:
-        if _serial_key(serial) in covered:
-            continue
-        fallback_paths = []
-        printers_dir = history_root / "printers"
-        if printers_dir.is_dir():
-            for folder in sorted(printers_dir.iterdir()):
-                if not folder.is_dir():
-                    continue
-                metadata = _read_history_json(folder / "printer.json")
-                folder_serial = metadata.get("serial") if isinstance(metadata, dict) else None
-                if _serial_key(folder_serial or folder.name) != _serial_key(serial):
-                    continue
-                readings = folder / "readings"
-                if readings.is_dir():
-                    fallback_paths = sorted(readings.glob("*.json"))
-                counter_path = folder / "counter_observations.json"
-                if counter_path.is_file():
-                    fallback_paths.append(counter_path)
-                break
-        if fallback_paths and collect(serial, fallback_paths):
-            continue
-        partial = True
-        logging.warning("Série mensal: sem leituras para uma impressora do ranking")
-    if not index_printers and not observations:
-        partial = True
+        key = key_by_serial.get(str(point.get("serial")),
+                                str(point.get("serial") or ""))
+        if key:
+            observations.append({**point, "serial": key})
+    covered = {_serial_key(item.get("serial")) for item in observations}
+    partial = any(_serial_key(item) not in covered for item in ranked)
     months = sorted({month for item in observations
                      for _moment, month in [_observation_moment(item.get("collectedAt"))]
                      if month})[-max(1, int(month_limit or 5)):]
     selected = set(months)
     snapshots = {}
     for item in observations:
-        serial = str(item.get("serial") or "")
+        serial_value = str(item.get("serial") or "")
         moment, month = _observation_moment(item.get("collectedAt"))
         counter = _counter_value(item.get("pageCounter"))
-        if not serial or moment is None or counter is None:
+        if not serial_value or moment is None or counter is None:
             continue
-        key = (serial, moment)
+        key = (serial_value, moment)
         existing = snapshots.get(key)
         if existing is None:
             snapshots[key] = {"counter": counter, "month": month,
@@ -810,19 +713,20 @@ def monthly_production_series(root, summary, month_limit=5, serial=None):
             existing["conflict"] = True
     by_serial = {}
     grouped = {}
-    for (serial, moment), record in snapshots.items():
-        grouped.setdefault(serial, []).append((moment, record))
-    for serial, records in grouped.items():
-        records.sort(key=lambda item: item[0])
+    for (serial_value, moment), record in snapshots.items():
+        grouped.setdefault(serial_value, []).append((moment, record))
+    for serial_value, records_group in grouped.items():
+        records_group.sort(key=lambda item: item[0])
         monthly = {}
-        for (_prev_moment, previous), (_moment, current) in zip(records, records[1:]):
+        for (_prev_moment, previous), (_moment, current) in zip(
+                records_group, records_group[1:]):
             if previous["conflict"] or current["conflict"]:
                 continue
             delta = current["counter"] - previous["counter"]
             if delta >= 0 and current["month"] in selected:
                 monthly[current["month"]] = monthly.get(current["month"], 0) + delta
         if monthly:
-            by_serial[serial] = monthly
+            by_serial[serial_value] = monthly
     return {"months": months, "valuesBySerial": by_serial,
             "partial": partial, "rankedSerials": ranked}
 
@@ -842,7 +746,15 @@ def get_home_payload(root=None):
     """Tudo que a home precisa numa chamada: resumo persistido, catálogo
     e série mensal agregada (sem baixar histórico inteiro)."""
     root = root or app_root()
-    summary = read_json(os.path.join(str(root), "data", "home_summary.json"), None)
+    summary = None
+    try:
+        from .storage import open_store
+        with open_store(root) as store:
+            derived = store.get_derived_state("home_summary")
+            summary = dict(derived.payload) if derived is not None else None
+    except Exception:
+        logging.exception("Falha ao ler resumo da home do banco")
+        summary = None
     if not _is_home_summary(summary):
         # Resumo ausente/corrompido/defasado de schema: reconstrói em
         # memória a partir dos dados persistidos em vez de home vazia.
@@ -1057,10 +969,11 @@ def get_printer_detail(serial, root=None, today=None):
     }
 
     # Análise (previsão) casada por identidade canônica, sem duplicar.
-    from .toner_analyzer import printer_folder
-    analysis = _read_history_json(
-        Path(printer_folder(str(root), canonical_serial))
-        / "consumables_analysis.json") or {}
+    from .storage import open_store as _open_store
+    with _open_store(root) as _store:
+        _derived = _store.get_derived_state(
+            "consumables_analysis", canonical_serial)
+        analysis = dict(_derived.payload) if _derived is not None else {}
     analysis_by_identity = {}
     for item in analysis.get("consumables") or []:
         if isinstance(item, dict):
@@ -1183,24 +1096,14 @@ def get_printer_detail(serial, root=None, today=None):
         "regional": policy.regional,
     }
 
-    # Trocas recentes: arquivo da impressora no índice do histórico.
-    history_root = root / "data" / "history"
-    index = _read_history_json(history_root / "index.json") or {}
-    index_entry = next(
-        (item for item in index.get("printers") or []
-         if isinstance(item, dict)
-         and _serial_key(item.get("serial")) == _serial_key(serial)), {})
-    replacements_path = None
-    if index_entry.get("replacementsFile"):
-        replacements_path = _history_reading_path(
-            history_root, index_entry["replacementsFile"])
-    if replacements_path is None:
-        replacements_path = (Path(printer_folder(str(root), canonical_serial))
-                             / "replacements.json")
-    events_payload = _read_history_json(replacements_path) or {}
+    # Trocas recentes do banco.
+    from .storage import open_store as _open_store_events
+    with _open_store_events(root) as _store:
+        _row = _store.get_printer_by_serial(canonical_serial)
+        _events = _store.events_for(_row.id) if _row is not None else []
     seen_events = set()
     replacements = []
-    for event in events_payload.get("events") or []:
+    for event in _events:
         if not isinstance(event, dict):
             continue
         if event.get("serial") and _serial_key(event["serial"]) != _serial_key(serial):
@@ -1322,3 +1225,524 @@ def get_printer_detail(serial, root=None, today=None):
         },
         "policy": policy_payload(policy),
     }
+
+
+# ---------------------------------------------------------------------------
+# Relatórios/ECO/estoque detalhados (v5): agregados e paginação no servidor.
+# A página de Consumíveis não baixa mais o histórico inteiro.
+# ---------------------------------------------------------------------------
+
+def _report_catalogs(store):
+    catalogs = store.report_catalogs()
+    snapshots = []
+    for record in store.list_printer_records():
+        serial = str(record.get("serial") or "")
+        derived = store.get_derived_state("printer_snapshot", serial)
+        if derived is not None and isinstance(derived.payload, dict):
+            snapshots.append(dict(derived.payload))
+        else:
+            snapshots.append({
+                "serial": serial,
+                "name": record.get("name") or serial,
+                "model": record.get("model") or "",
+                "location": record.get("location") or "",
+                "pageCounter": None,
+            })
+    average_prices = {}
+    for record in store.list_printer_records():
+        serial = str(record.get("serial") or "")
+        derived = store.get_derived_state("consumables_analysis", serial)
+        if derived is None or not isinstance(derived.payload, dict):
+            continue
+        for item in derived.payload.get("consumables") or []:
+            if not isinstance(item, dict):
+                continue
+            price = item.get("averagePrice")
+            if isinstance(price, (int, float)) and price > 0 and item.get("key"):
+                average_prices[f"{serial}|{item['key']}"] = price
+    return catalogs, snapshots, average_prices
+
+
+def _monthly_pages_all(store):
+    """Delta mensal por impressora, mesma regra dos relatórios."""
+    points = store.counter_points()
+    grouped = {}
+    seen = {}
+    for point in points:
+        serial = str(point.get("serial") or "")
+        stamp = str(point.get("collectedAt") or "")
+        counter = _counter_value(point.get("pageCounter"))
+        if not serial or not stamp or counter is None:
+            continue
+        key = (serial, stamp)
+        if key in seen:
+            continue
+        seen[key] = counter
+        grouped.setdefault(serial, []).append((stamp, counter))
+    result = {}
+    for serial, records in grouped.items():
+        records.sort()
+        months = {}
+        for (_prev_stamp, previous), (stamp, current) in zip(records, records[1:]):
+            delta = current - previous
+            month = stamp[:7]
+            if delta >= 0 and len(month) == 7:
+                months[month] = months.get(month, 0) + delta
+        if months:
+            result[serial] = months
+    return result
+
+
+def _tracked_pairs(store):
+    pairs = []
+    for record in store.list_printer_records():
+        printer = store.get_printer_by_serial(str(record.get("serial") or ""))
+        if printer is None:
+            continue
+        for tracked in store.tracked_consumables(printer.id):
+            row = store.connection.execute(
+                "SELECT MIN(collected_at), MAX(collected_at) FROM observation "
+                "WHERE printer_id = ? AND consumable_key = ?",
+                (printer.id, tracked.get("key"))).fetchone()
+            pairs.append({
+                "serial": record.get("serial"),
+                "printerName": record.get("name") or record.get("serial"),
+                "key": tracked.get("key"),
+                "name": tracked.get("name") or tracked.get("key"),
+                "firstAt": row[0] if row else None,
+                "lastAt": row[1] if row else None,
+            })
+    return pairs
+
+
+def _daily_pages_all(store):
+    points = store.counter_points()
+    grouped = {}
+    seen = {}
+    for point in points:
+        serial = str(point.get("serial") or "")
+        stamp = str(point.get("collectedAt") or "")
+        counter = _counter_value(point.get("pageCounter"))
+        if not serial or not stamp or counter is None:
+            continue
+        key = (serial, stamp)
+        if key in seen:
+            continue
+        seen[key] = counter
+        grouped.setdefault(serial, []).append((stamp, counter))
+    result = {}
+    latest = {}
+    for serial, records in grouped.items():
+        records.sort()
+        latest[serial] = records[-1][1]
+        days = {}
+        for (_prev_stamp, previous), (stamp, current) in zip(records, records[1:]):
+            delta = current - previous
+            day = stamp[:10]
+            if delta >= 0 and len(day) == 10:
+                days[day] = days.get(day, 0) + delta
+        if days:
+            result[serial] = days
+    return result, latest
+
+
+def get_consumables_report(root=None):
+    root = Path(root or app_root())
+    from .storage import open_store
+    with open_store(root) as store:
+        catalogs, snapshots, average_prices = _report_catalogs(store)
+        events = []
+        seen = set()
+        for record in store.list_printer_records():
+            printer = store.get_printer_by_serial(str(record.get("serial") or ""))
+            if printer is None:
+                continue
+            for event in store.events_for(printer.id):
+                event_id = str(event.get("eventId") or "")
+                if event_id and event_id in seen:
+                    continue
+                seen.add(event_id)
+                item = dict(event)
+                item.setdefault("serial", record.get("serial"))
+                item.setdefault("printerName",
+                                record.get("name") or record.get("serial"))
+                events.append(item)
+        counts = store.counts()
+        return {
+            "storageBackend": "sqlite",
+            "printers": catalogs["printers"],
+            "supplies": catalogs["supplies"],
+            "snapshots": snapshots,
+            "averagePrices": average_prices,
+            "events": events,
+            "monthlyPagesByPrinter": _monthly_pages_all(store),
+            "dailyPagesByPrinter": _daily_pages_all(store)[0],
+            "latestCounters": _daily_pages_all(store)[1],
+            "trackedPairs": _tracked_pairs(store),
+            "observationCount": counts.get("observation", 0),
+            "eventCount": counts.get("replacement_event", 0),
+        }
+
+
+def _observation_where(params):
+    clauses = []
+    values = []
+    serial = str(params.get("serial") or "").strip()
+    supply = str(params.get("supply") or "").strip()
+    date_from = str(params.get("from") or "").strip()
+    date_to = str(params.get("to") or "").strip()
+    search = str(params.get("search") or "").strip()
+    if serial:
+        clauses.append("p.serial = ?")
+        values.append(serial)
+    if supply:
+        clauses.append("o.consumable_key = ?")
+        values.append(supply)
+    if date_from:
+        clauses.append("substr(o.collected_at, 1, 10) >= ?")
+        values.append(date_from[:10])
+    if date_to:
+        clauses.append("substr(o.collected_at, 1, 10) <= ?")
+        values.append(date_to[:10])
+    if search:
+        like = f"%{search}%"
+        clauses.append(
+            "(p.serial LIKE ? OR p.name LIKE ? OR o.consumable_key LIKE ? "
+            "OR o.extra_json LIKE ? OR o.collected_at LIKE ?)")
+        values.extend([like] * 5)
+    return clauses, values
+
+
+def _condition_clause(condition):
+    column = str(condition.get("column") or "")
+    operator = str(condition.get("operator") or "contains")
+    value = str(condition.get("value") or "").strip()
+    if not value:
+        return None, []
+    fields = {
+        "Data": "o.collected_at",
+        "Equipamento": "COALESCE(json_extract(o.extra_json, '$.printerName'), p.name, p.serial)",
+        "Suprimento": "COALESCE(json_extract(o.extra_json, '$.name'), o.consumable_key)",
+        "Nível": "o.level",
+        "Contador de páginas": "o.page_counter",
+    }
+    field = fields.get(column)
+    if field is None:
+        return None, []
+    numeric = column in {"Nível", "Contador de páginas"}
+    if numeric:
+        match = re.search(r"-?\d+(?:[.,]\d+)?", value)
+        if not match:
+            return "1 = 0", []
+        number = float(match.group(0).replace(",", "."))
+        operators = {"eq": "=", "neq": "!=", "gt": ">", "gte": ">=",
+                     "lt": "<", "lte": "<=", "contains": "=", "starts": "="}
+        sql_operator = operators.get(operator, "=")
+        return f"{field} {sql_operator} ?", [number]
+    if operator == "eq":
+        return f"LOWER({field}) = LOWER(?)", [value]
+    if operator == "neq":
+        return f"LOWER({field}) != LOWER(?)", [value]
+    if operator == "starts":
+        return f"LOWER({field}) LIKE LOWER(?)", [f"{value}%"]
+    if operator in {"gt", "gte", "lt", "lte"}:
+        sql_operator = {"gt": ">", "gte": ">=", "lt": "<", "lte": "<="}[operator]
+        return f"{field} {sql_operator} ?", [value]
+    return f"LOWER({field}) LIKE LOWER(?)", [f"%{value}%"]
+
+
+def get_consumables_observations(params=None, root=None):
+    root = Path(root or app_root())
+    params = params or {}
+    try:
+        page = max(1, int(params.get("page") or 1))
+    except (TypeError, ValueError):
+        page = 1
+    try:
+        page_size = min(200, max(1, int(params.get("pageSize") or 20)))
+    except (TypeError, ValueError):
+        page_size = 20
+    clauses, values = _observation_where(params)
+    conditions = params.get("conditions") or []
+    if isinstance(conditions, str):
+        try:
+            conditions = json.loads(conditions)
+        except ValueError:
+            conditions = []
+    for condition in conditions if isinstance(conditions, list) else []:
+        if not isinstance(condition, dict):
+            continue
+        clause, clause_values = _condition_clause(condition)
+        if clause:
+            clauses.append(clause)
+            values.extend(clause_values)
+    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    from .storage import open_store
+    with open_store(root) as store:
+        conn = store.connection
+        total = conn.execute(
+            f"SELECT COUNT(*) FROM observation o "
+            f"JOIN printer p ON p.id = o.printer_id {where}", values).fetchone()[0]
+        rows = conn.execute(
+            f"SELECT p.serial, p.name, o.consumable_key, o.collected_at, "
+            f"o.level, o.page_counter, o.extra_json "
+            f"FROM observation o JOIN printer p ON p.id = o.printer_id {where} "
+            f"ORDER BY o.collected_at DESC, o.id DESC LIMIT ? OFFSET ?",
+            (*values, page_size, (page - 1) * page_size)).fetchall()
+    items = []
+    for serial, printer_name, key, collected_at, level, counter, extra_json in rows:
+        try:
+            extra = json.loads(extra_json or "{}")
+        except ValueError:
+            extra = {}
+        items.append({
+            "serial": serial,
+            "printerName": extra.get("printerName") or printer_name or serial,
+            "key": key,
+            "consumableKey": key,
+            "name": extra.get("name") or key,
+            "collectedAt": collected_at,
+            "level": level,
+            "pageCounter": counter,
+        })
+    return {"items": items, "total": int(total), "page": page,
+            "pageSize": page_size}
+
+
+def get_eco_payload(root=None):
+    root = Path(root or app_root())
+    from .policy import load_policy, policy_payload
+    from .storage import open_store
+    policy = load_policy(root)
+    with open_store(root) as store:
+        catalogs, snapshots, _prices = _report_catalogs(store)
+        monthly = _monthly_pages_all(store)
+        daily, _latest_daily = _daily_pages_all(store)
+        points = store.counter_points()
+    latest = {}
+    for point in points:
+        serial = str(point.get("serial") or "")
+        stamp = str(point.get("collectedAt") or "")
+        counter = _counter_value(point.get("pageCounter"))
+        if serial and counter is not None:
+            if serial not in latest or stamp >= latest[serial][0]:
+                latest[serial] = (stamp, counter)
+    snapshot_counters = {}
+    for snapshot in snapshots:
+        serial = str(snapshot.get("serial") or "")
+        counter = _snapshot_page_counter(snapshot)
+        if serial and counter is not None:
+            snapshot_counters[serial] = counter
+    printers = []
+    for item in catalogs["printers"]:
+        serial = str(item.get("serial") or "")
+        counter = snapshot_counters.get(serial)
+        if counter is None and serial in latest:
+            counter = latest[serial][1]
+        printers.append({
+            "serial": serial,
+            "name": item.get("name") or serial,
+            "active": bool(item.get("active", True)),
+            "pageCounter": counter,
+            "monthlyPages": monthly.get(serial, {}),
+            "dailyPages": daily.get(serial, {}),
+        })
+    return {
+        "storageBackend": "sqlite",
+        "printers": printers,
+        "policy": policy_payload(policy),
+        "regional": policy.regional,
+        "ecoFactors": policy.eco_factors,
+        "ecoComparisons": policy.eco_comparisons,
+        "ecoForest": policy.eco_forest_state(
+            len(printers),
+            sum(item["pageCounter"] or 0 for item in printers)
+            * policy.eco_factors["treesPerPage"]),
+    }
+
+
+def get_stock_detail(root=None):
+    """Pools/compras/análise enriquecidos para a página de Consumíveis."""
+    root = Path(root or app_root())
+    from .inventory_storage import load_pools
+    from .storage import open_store
+    pools = load_pools(root)
+    purchases = []
+    for pool in pools:
+        for item in pool.get("purchases", []):
+            purchases.append({
+                **item,
+                "poolId": pool.get("poolId"),
+                "poolRef": pool.get("poolId"),
+                "path": pool.get("path"),
+                "poolName": pool.get("consumableName"),
+                "consumableKey": pool.get("consumableKey"),
+                "consumableName": pool.get("consumableName"),
+                "brand": item.get("brand") or pool.get("brand"),
+                "model": item.get("model") or pool.get("model"),
+                "compatiblePrinterModels": pool.get("compatiblePrinterModels", []),
+                "allocationType": pool.get("allocationType", "shared"),
+                "stockScopeType": pool.get(
+                    "stockScopeType", pool.get("allocationType", "shared")),
+                "targetPrinterPoolId": pool.get("targetPrinterPoolId", ""),
+                "targetPrinterPoolName": pool.get("targetPrinterPoolName", ""),
+                "targetPrinterSerial": pool.get("targetPrinterSerial", ""),
+                "targetPrinterModel": pool.get("targetPrinterModel", ""),
+            })
+    analysis = {}
+    unavailable = []
+    catalog = get_catalog(root)
+    with open_store(root) as store:
+        for printer in catalog.get("printers") or []:
+            serial = str(printer.get("serial") or "")
+            derived = store.get_derived_state("consumables_analysis", serial)
+            if derived is None or not isinstance(derived.payload, dict) \
+                    or not isinstance(derived.payload.get("consumables"), list):
+                unavailable.append(serial)
+                continue
+            analysis[serial] = dict(derived.payload)
+    return {"pools": pools, "purchases": purchases, "analysis": analysis,
+            "analysisUnavailable": unavailable}
+
+
+def _csv_cell(value):
+    text = "" if value is None else str(value)
+    return '"' + text.replace('"', '""') + '"' if any(
+        char in text for char in ';"\n\r') else text
+
+
+def consumables_export_csv(params=None, root=None):
+    """CSV de consumíveis gerado no backend, com escopo/métrica.
+
+    Corrige a divergência antiga: em ``cyclePages`` o gasto estimado
+    não é preço × páginas; gasto só entra em ``cost`` (preço médio do
+    evento) e em eventos quando houver preço médio conhecido.
+    """
+    root = Path(root or app_root())
+    params = params or {}
+    metric = str(params.get("metric") or "both")
+    date_from = str(params.get("from") or "")[:10]
+    date_to = str(params.get("to") or "")[:10]
+
+    def _set_param(name):
+        raw = params.get(name) or []
+        if isinstance(raw, str):
+            return {item for item in raw.split(",") if item}
+        return {str(item) for item in raw if item}
+
+    printers = _set_param("printers")
+    supplies = _set_param("supplies")
+    report = get_consumables_report(root)
+    average_prices = report.get("averagePrices") or {}
+    headers = [
+        "tipo", "data", "equipamento", "serial", "consumivel",
+        "nivel_anterior", "nivel_atual", "contador_na_troca",
+        "contador_base", "paginas_ciclo", "status_ciclo",
+        "fonte_calculo", "referencia", "valor_relatorio",
+        "preco_medio_unitario", "gasto_estimado"]
+    lines = [";".join(headers)]
+
+    def in_scope(serial, key, stamp):
+        if printers and str(serial) not in printers:
+            return False
+        if supplies and str(key) not in supplies:
+            return False
+        day = str(stamp or "")[:10]
+        if date_from or date_to:
+            if not day:
+                return False
+            if date_from and day < date_from:
+                return False
+            if date_to and day > date_to:
+                return False
+        return True
+
+    if metric in {"both", "events", "cyclePages", "cost"}:
+        for event in report.get("events") or []:
+            serial = str(event.get("serial") or "")
+            key = str(event.get("consumableKey") or event.get("key") or "")
+            stamp = event.get("detectedAt") or ""
+            if not in_scope(serial, key, stamp):
+                continue
+            price = average_prices.get(f"{serial}|{key}")
+            pages = event.get("pagesSincePreviousReplacement")
+            if metric == "cyclePages":
+                if event.get("pagesCycleStatus") != "complete":
+                    continue
+                try:
+                    value = float(pages)
+                except (TypeError, ValueError):
+                    continue
+                if value < 0:
+                    continue
+                expense = ""
+            elif metric == "cost":
+                if not isinstance(price, (int, float)) or price <= 0:
+                    continue
+                value = 1
+                expense = price
+            else:
+                value = 1
+                expense = price if isinstance(price, (int, float)) else ""
+            lines.append(";".join(_csv_cell(item) for item in [
+                "troca", stamp, event.get("printerName") or serial, serial,
+                event.get("consumableName") or key,
+                event.get("previousLevel"), event.get("currentLevel"),
+                event.get("pageCounter"), event.get("pagesBaseline"),
+                pages, event.get("pagesCycleStatus"),
+                event.get("pagesCalculationSource"),
+                event.get("previousReplacementEventId") or "",
+                value, price if isinstance(price, (int, float)) else "",
+                expense]))
+    if metric in {"both", "observations"}:
+        from .storage import open_store
+        clauses = []
+        values = []
+        if printers:
+            clauses.append(
+                f"p.serial IN ({','.join('?' * len(printers))})")
+            values.extend(sorted(printers))
+        if supplies:
+            clauses.append(
+                f"o.consumable_key IN ({','.join('?' * len(supplies))})")
+            values.extend(sorted(supplies))
+        if date_from:
+            clauses.append("substr(o.collected_at, 1, 10) >= ?")
+            values.append(date_from)
+        if date_to:
+            clauses.append("substr(o.collected_at, 1, 10) <= ?")
+            values.append(date_to)
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        with open_store(root) as store:
+            rows = store.connection.execute(
+                f"SELECT p.serial, p.name, o.consumable_key, o.collected_at, "
+                f"o.level, o.page_counter, o.extra_json FROM observation o "
+                f"JOIN printer p ON p.id = o.printer_id {where} "
+                f"ORDER BY o.collected_at, o.id", values).fetchall()
+        for serial, name, key, stamp, level, counter, extra_json in rows:
+            try:
+                extra = json.loads(extra_json or "{}")
+            except ValueError:
+                extra = {}
+            lines.append(";".join(_csv_cell(item) for item in [
+                "leitura", stamp, extra.get("printerName") or name or serial,
+                serial, extra.get("name") or key, "", level, counter,
+                "", "", "", "", "", level, "", ""]))
+    if metric == "pages":
+        monthly = report.get("monthlyPagesByPrinter") or {}
+        names = {str(item.get("serial")): item.get("name")
+                 for item in report.get("printers") or []}
+        for serial in sorted(monthly):
+            if printers and serial not in printers:
+                continue
+            for month in sorted(monthly[serial]):
+                day = f"{month}-01"
+                if date_from and month < date_from[:7]:
+                    continue
+                if date_to and month > date_to[:7]:
+                    continue
+                lines.append(";".join(_csv_cell(item) for item in [
+                    "paginas", day, names.get(serial) or serial, serial,
+                    "", "", "", "", "", monthly[serial][month], "", "", "",
+                    monthly[serial][month], "", ""]))
+    return "\n".join(lines) + "\n"

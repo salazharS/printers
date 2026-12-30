@@ -70,13 +70,12 @@ class _ServerFixture(unittest.TestCase):
 
 class Fase0DataRouteTests(_ServerFixture):
     def test_data_allowlist_serves_only_page_jsons(self):
+        # v5: nenhum JSON de data/ é servido; páginas usam /api.
         for path in ("/data/home_summary.json", "/data/history/index.json",
                      "/data/history/printers/SERIE1/latest.json", "/data/inventory/index.json",
-                     "/data/inventory/consumables/black/pool-a.json"):
-            status, _ = self.get(path, session=self.viewer_session)
-            self.assertEqual(200, status, path)
-        for path in ("/data/logs/printers-service.txt", "/data/inventory/pools.json",
-                     "/data/home_summary.txt", "/data", "/data/"):
+                     "/data/inventory/consumables/black/pool-a.json",
+                     "/data/logs/printers-service.txt", "/data/inventory/pools.json",
+                     "/data/home_summary.txt", "/data", "/data/", "/collected_data.json"):
             status, _ = self.get(path, session=self.viewer_session)
             self.assertEqual(404, status, path)
 
@@ -187,13 +186,15 @@ class Fase0PrinterLoginTests(unittest.TestCase):
 
 class Fase0InternalErrorTests(_ServerFixture):
     def test_internal_error_is_generic(self):
-        # Perfil corrompido faz load_profiles falhar com detalhe interno;
-        # o cliente só pode receber a mensagem genérica. (Sem o arquivo, a
-        # Fase 3 semeia o perfil inicial como dado em vez de falhar.)
-        (self.root / "config" / "printer_selectors.json").write_text("{quebrado", encoding="utf-8")
+        # Perfil corrompido no banco faz load_profiles falhar com detalhe
+        # interno; o cliente só pode receber a mensagem genérica.
+        import sqlite3
+        conn = sqlite3.connect(self.root / "data" / "printers.sqlite3")
+        conn.execute("INSERT OR REPLACE INTO profile (id, name, selectors_json, extra_json) VALUES ('quebrado', 'Quebrado', '{}', '{quebrado')")
+        conn.commit(); conn.close()
         status, body = self.get("/api/printer-profiles", session=self.admin_session)
         self.assertEqual(500, status)
-        self.assertNotIn(b"printer_selectors", body)
+        self.assertNotIn(b"quebrado", body)
         self.assertIn("Erro interno", body.decode("utf-8"))
 
 
@@ -213,15 +214,16 @@ class Fase0AclTests(unittest.TestCase):
         import os
         import stat
 
-        from printers44.printers_app import write_json_atomic
+        from printers44.storage import ensure_storage
 
         with tempfile.TemporaryDirectory() as temp:
-            config_file = Path(temp) / "config" / "access_config.json"
-            write_json_atomic(str(config_file), {"defaultRole": "viewer"})
-            data_file = Path(temp) / "data" / "home_summary.json"
-            write_json_atomic(str(data_file), {"ok": True})
+            root = Path(temp)
+            ensure_storage(root)
+            db_file = root / "data" / "printers.sqlite3"
+            self.assertTrue(db_file.is_file())
+            self.assertFalse((root / "config" / "access_config.json").exists())
             if os.name != "nt":
-                self.assertEqual(0o600, stat.S_IMODE(config_file.stat().st_mode))
+                self.assertEqual(0o600, stat.S_IMODE(db_file.stat().st_mode))
 
 
 class Fase0BindTests(unittest.TestCase):

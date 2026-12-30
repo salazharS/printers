@@ -140,10 +140,18 @@ def parse_legacy_instant(value: Any, label: str = "Data/hora") -> Optional[datet
         try:
             parsed = datetime.fromisoformat(text.replace("Z", "+00:00").replace("z", "+00:00"))
         except ValueError:
-            try:
-                parsed = datetime.combine(date.fromisoformat(text), datetime.min.time())
-            except ValueError as exc:
-                raise DomainError(f"{label} não é ISO-8601 válida: {value!r}.") from exc
+            parsed = None
+            for fmt in ("%d/%m/%Y %H:%M:%S", "%d/%m/%Y %H:%M", "%d/%m/%Y", "%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M"):
+                try:
+                    parsed = datetime.strptime(text, fmt)
+                    break
+                except ValueError:
+                    continue
+            if parsed is None:
+                try:
+                    parsed = datetime.combine(date.fromisoformat(text), datetime.min.time())
+                except ValueError as exc:
+                    raise DomainError(f"{label} não é ISO-8601 válida: {value!r}.") from exc
     if parsed.tzinfo is None or parsed.utcoffset() is None:
         parsed = parsed.astimezone()
     return parsed

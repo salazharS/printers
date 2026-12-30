@@ -3,7 +3,7 @@
 Integração genérica (qualquer empresa com ChatSeguro): a instalação
 configura em Configurações → Notificações a conta remetente (com a
 opção API liberada no admin do ChatSeguro), a senha (protegida por
-DPAPI, fora do JSON) e os destinatários (pessoa ou sala/grupo).
+DPAPI, fora do banco) e os destinatários (pessoa ou sala/grupo).
 Nenhum dado de empresa/frota mora no código.
 
 API (documento ChatSeguro 2.0): só envio.
@@ -36,8 +36,6 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 DEFAULT_BASE_URL = "https://www.chatseguro.net/api2"
-CONFIG_FILENAME = "notifications_config.json"
-STATE_FILENAME = "notifications_state.json"
 MAX_MESSAGE_CHARS = 8000
 EVENT_KEYS = ("critico", "error", "offline", "recovery")
 DEFAULT_MESSAGE_TEMPLATE = (
@@ -65,18 +63,11 @@ def default_config():
     }
 
 
-def config_path(root):
-    return Path(root) / "config" / CONFIG_FILENAME
-
-
 def load_config(root):
-    """Configuração efetiva (defaults + arquivo), sem a senha."""
+    """Configuração efetiva (defaults + banco), sem a senha."""
+    from .storage import get_document
     config = default_config()
-    try:
-        raw = json.loads(config_path(root).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        raw = {}
-    stored = raw.get("chatseguro") if isinstance(raw, dict) else None
+    stored = get_document(root, "notifications.chatseguro", {})
     if isinstance(stored, dict):
         for key in config:
             if key in stored:
@@ -200,10 +191,8 @@ def validate_config(payload, current=None):
 
 
 def save_config(root, config):
-    from .app_config import write_json_atomic
-    path = config_path(root)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    write_json_atomic(str(path), {"chatseguro": config})
+    from .storage import set_document
+    set_document(root, "notifications.chatseguro", config)
 
 
 class ChatSeguroClient:
@@ -314,23 +303,18 @@ _EVENT_LABELS = {
 }
 
 
-def _state_path(root):
-    return Path(root) / "data" / STATE_FILENAME
-
-
 def _load_state(root):
-    try:
-        raw = json.loads(_state_path(root).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
+    from .storage import open_store
+    with open_store(root) as store:
+        state = store.get_derived_state("notifications_state", scope="global")
+    raw = state.payload if state is not None else {}
     return raw if isinstance(raw, dict) else {}
 
 
 def _save_state(root, state):
-    from .app_config import write_json_atomic
-    path = _state_path(root)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    write_json_atomic(str(path), state)
+    from .storage import open_store
+    with open_store(root) as store:
+        store.put_derived_state("notifications_state", state, scope="global")
 
 
 def detect_events(snapshots, state, config):

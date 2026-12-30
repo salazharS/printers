@@ -181,7 +181,11 @@
       return colors;
     }
     const COLORS = buildChartPalette(1000);
-    let historyData = {observations: [], events: []};
+    let historyData = {events: [], observationCount: 0};
+    let dailyPagesData = {};
+    let latestCountersData = {};
+    let trackedPairsData = [];
+    let reportCatalogData = {printers: [], supplies: []};
     let averagePrices = new Map();
     let printerData = [];
     let printerCatalog = [];
@@ -257,19 +261,13 @@
     function printerKey(record) { return String(record.serial || ''); }
     function latestPageCounters() {
       const result = new Map();
-      const observationDates = new Map();
       printerData.forEach(printer => {
         const serial = String(printer.serial || '');
         const pages = extractPageCounter(printer);
         if (serial && pages !== null && Number.isFinite(pages)) result.set(serial, pages);
       });
-      historyData.observations.forEach(observation => {
-        const serial = String(observation.serial || '');
-        if (!serial || observation.pageCounter === null || observation.pageCounter === undefined) return;
-        const collectedAt = String(observation.collectedAt || '');
-        if (result.has(serial) || (observationDates.has(serial) && collectedAt <= observationDates.get(serial))) return;
-        result.set(serial, Number(observation.pageCounter));
-        observationDates.set(serial, collectedAt);
+      Object.entries(latestCountersData || {}).forEach(([serial,pages])=>{
+        if(serial&&!result.has(serial)&&Number.isFinite(Number(pages)))result.set(serial,Number(pages));
       });
       return result;
     }
@@ -282,26 +280,17 @@
       });
       return [...snapshots.values()];
     }
-    function monthlyPagesByPrinter(observations, from, to) {
-      const groups = new Map();
-      uniqueSnapshots(observations).forEach(observation => {
-        const serial = String(observation.serial || '');
-        if (!groups.has(serial)) groups.set(serial, []);
-        groups.get(serial).push(observation);
-      });
+    function monthlyPagesByPrinter(serials, from, to) {
+      const wanted = new Set((serials || []).map(item=>String(typeof item==='string'?item:item.serial||'')));
       const byPrinter = new Map();
-      groups.forEach((records, serial) => {
-        records.sort((a,b) => String(a.collectedAt).localeCompare(String(b.collectedAt)));
-        const months = new Map();
-        for (let index=1; index<records.length; index++) {
-          const previous = Number(records[index-1].pageCounter);
-          const current = Number(records[index].pageCounter);
-          const date = records[index].collectedAt;
-          const month = String(date || '').slice(0,7);
-          const delta = current-previous;
-          if (delta >= 0 && month && withinPeriod(date, from, to)) months.set(month,(months.get(month)||0)+delta);
-        }
-        if (months.size) byPrinter.set(serial,months);
+      Object.entries(dailyPagesData || {}).forEach(([serial,days])=>{
+        if(wanted.size&&!wanted.has(serial))return;
+        const months=new Map();
+        Object.entries(days||{}).forEach(([day,pages])=>{
+          if(!withinPeriod(day,from,to))return;
+          const month=day.slice(0,7);months.set(month,(months.get(month)||0)+Number(pages||0));
+        });
+        if(months.size)byPrinter.set(serial,months);
       });
       return byPrinter;
     }
@@ -314,7 +303,7 @@
       return true;
     }
     function scopedEvents() { return historyData.events.filter(event => recordInScope(event)).sort((a,b)=>String(b.detectedAt).localeCompare(String(a.detectedAt))); }
-    function scopedObservations() { return historyData.observations.filter(observation => recordInScope(observation)).sort((a,b)=>String(b.collectedAt).localeCompare(String(a.collectedAt))); }
+    function scopedObservations() { return trackedPairsData.filter(pair=>activePrinterKeys().includes(String(pair.serial||''))&&activeSupplyKeys().includes(String(pair.key||''))&&(!appliedFilters.from||String(pair.lastAt||'').slice(0,10)>=appliedFilters.from)&&(!appliedFilters.to||String(pair.firstAt||'').slice(0,10)<=appliedFilters.to)); }
     function scopedPagesByPrinter() {
       const selectedPrinters = activePrinterKeys();
       const totals = new Map(selectedPrinters.map(serial => [serial,0]));
@@ -323,8 +312,7 @@
         latest.forEach((value,serial) => { if (totals.has(serial)) totals.set(serial,value); });
         return totals;
       }
-      const observations = historyData.observations.filter(item => selectedPrinters.includes(String(item.serial || '')));
-      const byPrinter = monthlyPagesByPrinter(observations, appliedFilters.from, appliedFilters.to);
+      const byPrinter = monthlyPagesByPrinter(selectedPrinters, appliedFilters.from, appliedFilters.to);
       byPrinter.forEach((months,serial) => {
         if (!totals.has(serial)) return;
         totals.set(serial,[...months.values()].reduce((sum,value)=>sum+value,0));
@@ -338,7 +326,7 @@
       if(appliedFilters.period==='consolidated') measured=new Set(latestPageCounters().keys());
       else {
         const selected=activePrinterKeys();
-        measured=new Set(monthlyPagesByPrinter(historyData.observations.filter(item=>selected.includes(String(item.serial||''))),appliedFilters.from,appliedFilters.to).keys());
+        measured=new Set(monthlyPagesByPrinter(selected,appliedFilters.from,appliedFilters.to).keys());
       }
       return printerCatalog.filter(item=>activePrinterKeys().includes(item.value)).map(item=>({serial:item.value,name:item.label,pages:measured.has(item.value)?Number(totals.get(item.value)||0):null}));
     }
@@ -350,7 +338,7 @@
       const cycleValues = lastSix.filter(event => event.pagesCycleStatus === 'complete' && Number.isFinite(Number(event.pagesSincePreviousReplacement))).map(event => Number(event.pagesSincePreviousReplacement));
       $('avgPages').textContent = cycleValues.length ? compactNumber(Math.round(cycleValues.reduce((sum,value)=>sum+value,0)/cycleValues.length)) : '—';
       $('printedPages').textContent = compactNumber(scopedPageTotal());
-      const tracked = new Set(observations.map(item => `${item.serial}|${recordSupplyKey(item)}`));
+      const tracked = new Set(observations.map(item => `${item.serial}|${item.key}`));
       $('trackedCount').textContent = numberFormat.format(tracked.size);
     }
     function detailRowsFor(type) {
@@ -429,14 +417,14 @@
     function buildCatalogs() {
       const printers = new Map();
       const supplies = new Map();
-      printerData.forEach(printer => {
-        if (printer.serial) printers.set(String(printer.serial),printer.name || printer.serial);
-      });
-      [...historyData.observations,...historyData.events].forEach(record => {
+      (reportCatalogData.printers||[]).forEach(printer=>{if(printer.serial)printers.set(String(printer.serial),printer.name||printer.serial)});
+      printerData.forEach(printer => { if (printer.serial) printers.set(String(printer.serial),printer.name || printer.serial); });
+      (reportCatalogData.supplies||[]).forEach(supply=>{if(supply.key)supplies.set(String(supply.key),displaySupply(supply.name||supply.key))});
+      trackedPairsData.forEach(pair=>{if(pair.serial)printers.set(String(pair.serial),pair.printerName||pair.serial);if(pair.key)supplies.set(String(pair.key),displaySupply(pair.name||pair.key))});
+      historyData.events.forEach(record => {
         if (record.serial) printers.set(String(record.serial),record.printerName || record.serial);
         const key = recordSupplyKey(record);
-        const name = record.name || record.consumableName || key;
-        if (key) supplies.set(String(key),displaySupply(name));
+        if (key) supplies.set(String(key),displaySupply(record.consumableName || key));
       });
       printerCatalog = [...printers].map(([value,label])=>({value,label})).sort((a,b)=>a.label.localeCompare(b.label,'pt-BR'));
       supplyCatalog = [...supplies].map(([value,label])=>({value,label})).sort((a,b)=>a.label.localeCompare(b.label,'pt-BR'));
@@ -551,8 +539,7 @@
             seriesNames.set(serial,printerNames.get(serial)||serial);
           });
         } else {
-          const readings=historyData.observations.filter(item=>printers.includes(String(item.serial||'')));
-          const byPrinter=monthlyPagesByPrinter(readings,filters.from,filters.to);
+          const byPrinter=monthlyPagesByPrinter(printers,filters.from,filters.to);
           byPrinter.forEach((months,serial)=>{grouped.set(serial,months);seriesNames.set(serial,printerNames.get(serial)||serial)});
         }
       } else {
@@ -896,7 +883,7 @@
       else if(config.type==='radar'){
         const consolidatedRadar=config.filters.period==='consolidated';
         const printerAxisRadar=config.metric==='pages'&&config.filters.period!=='all'&&chart.months.length<3;
-        const radarPrinterGroups=config.filters.period==='today'?monthlyPagesByPrinter(historyData.observations.filter(item=>config.filters.printers.includes(String(item.serial||''))),config.filters.from,config.filters.to):chart.grouped;
+        const radarPrinterGroups=config.filters.period==='today'?monthlyPagesByPrinter(config.filters.printers,config.filters.from,config.filters.to):chart.grouped;
         const{values:printerValues,axes:printerAxes}=radarPrinterAxisData(radarPrinterGroups);
         const printerAxisNames=printerAxes.map(serial=>printerCatalog.find(item=>item.value===serial)?.label||serial);
         const printerRadarName=config.filters.period==='today'?'Páginas impressas hoje':chart.grouping==='totalPages'||consolidatedRadar?'Contador acumulado por impressora':'Páginas por impressora';
@@ -983,32 +970,22 @@
       renderChartView({filters:appliedCompareFilters,metric,type,grouping:groupingSelect.value,sortOrder:$('compareSortOrder').value},compareChartTarget);alignComparisonCharts();
     }
     function metricLabel(value,metric) { return metric==='cost'?currencyFormat.format(value):`${numberFormat.format(value)} ${metric==='events'?'trocas':'páginas'}`; }
-    function tableRows() {
-      const source=historyData.observations;
-      const from=$('observationFrom').value;const to=$('observationTo').value;const printer=$('observationPrinter').value;const supply=$('observationSupply').value;const search=$('observationSearch').value.trim().toLocaleLowerCase('pt-BR');
-      const result=source.filter(record=>{
-        if(!withinPeriod(record.collectedAt,from,to))return false;
-        if(printer&&String(record.serial||'')!==printer)return false;
-        if(supply&&String(recordSupplyKey(record))!==supply)return false;
-        if(search&&!JSON.stringify(record).toLocaleLowerCase('pt-BR').includes(search))return false;
-        const conditions={"Data":formatDate(record.collectedAt),"Equipamento":record.printerName||record.serial||'—',"Suprimento":displaySupply(record.name||record.key),"Nível":`${numberFormat.format(Number(record.level)||0)}%`,"Contador de páginas":record.pageCounter==null?'—':numberFormat.format(Number(record.pageCounter))};
-        if(window.PrintersTableConditions&&!window.PrintersTableConditions.matches('data-table',conditions))return false;
-        return true;
-      });
-      return result.sort((a,b)=>String(b.collectedAt).localeCompare(String(a.collectedAt)));
-    }
-    function appendTableRow(tbody,values) { const tr=document.createElement('tr');values.forEach(value=>{const td=document.createElement('td');td.textContent=value;tr.appendChild(td)});tbody.appendChild(tr); }
     function formatDate(value) { const date=new Date(value);return Number.isNaN(date.getTime())?String(value||'—'):date.toLocaleString('pt-BR'); }
-    function referenceLabel(event) {
-      if(event.pagesCycleStatus==='counter_reset'||event.counterResetSuspected)return 'Contador reiniciado';
-      if(event.pagesCycleStatus==='complete'&&event.pagesCalculationSource==='legacy_recorded_cycle')return 'Ciclo importado';
-      if(event.pagesCycleStatus==='complete')return 'Troca anterior';
-      return 'Sem contador exato';
-    }
-    function renderObservations() {
-      const rows=tableRows();const pages=Math.max(1,Math.ceil(rows.length/observationPageSize));observationPage=Math.min(observationPage,pages);const start=(observationPage-1)*observationPageSize;const body=$('observationsBody');body.replaceChildren();
-      rows.slice(start,start+observationPageSize).forEach(observation=>appendTableRow(body,[formatDate(observation.collectedAt),observation.printerName||observation.serial||'—',displaySupply(observation.name||observation.key),Number.isFinite(Number(observation.level))&&Number(observation.level)>=0&&Number(observation.level)<=100?`${numberFormat.format(Number(observation.level))}%`:'—',observation.pageCounter==null?'—':numberFormat.format(Number(observation.pageCounter))]));
-      $('observationsEmpty').hidden=rows.length>0;$('observationsPageInfo').textContent=rows.length?`Mostrando ${start+1}–${Math.min(start+observationPageSize,rows.length)} de ${rows.length}`:'0 resultados';$('observationsPrev').disabled=observationPage<=1;$('observationsNext').disabled=observationPage>=pages;
+    function appendTableRow(tbody,values) { const tr=document.createElement('tr');values.forEach(value=>{const td=document.createElement('td');td.textContent=value;tr.appendChild(td)});tbody.appendChild(tr); }
+    let observationRequestSerial=0;
+    async function renderObservations() {
+      const serial=++observationRequestSerial;
+      const query=new URLSearchParams({page:String(observationPage),pageSize:String(observationPageSize),from:$('observationFrom').value||'',to:$('observationTo').value||'',serial:$('observationPrinter').value||'',supply:$('observationSupply').value||'',search:$('observationSearch').value.trim()});
+      const conditions=window.PrintersTableConditions?.list?window.PrintersTableConditions.list('data-table'):[];
+      if(conditions.length)query.set('conditions',JSON.stringify(conditions));
+      let payload;
+      try{const response=await (window.PrintersShell?.fetch||fetch)(`api/consumables-observations?${query.toString()}`,{cache:'no-store'});if(!response.ok)throw new Error(`Leituras HTTP ${response.status}`);payload=await response.json();}catch(error){if(serial===observationRequestSerial){$('observationsEmpty').hidden=false;$('observationsPageInfo').textContent='Não foi possível carregar as leituras.';}console.error(error);return;}
+      if(serial!==observationRequestSerial)return;
+      const rows=payload.items||[];const total=Number(payload.total||0);const pages=Math.max(1,Math.ceil(total/observationPageSize));
+      if(observationPage>pages){observationPage=pages;renderObservations();return;}
+      const start=(observationPage-1)*observationPageSize;const body=$('observationsBody');body.replaceChildren();
+      rows.forEach(observation=>appendTableRow(body,[formatDate(observation.collectedAt),observation.printerName||observation.serial||'—',displaySupply(observation.name||observation.key),Number.isFinite(Number(observation.level))&&Number(observation.level)>=0&&Number(observation.level)<=100?`${numberFormat.format(Number(observation.level))}%`:'—',observation.pageCounter==null?'—':numberFormat.format(Number(observation.pageCounter))]));
+      $('observationsEmpty').hidden=total>0;$('observationsPageInfo').textContent=total?`Mostrando ${start+1}–${Math.min(start+rows.length,total)} de ${total}`:'0 resultados';$('observationsPrev').disabled=observationPage<=1;$('observationsNext').disabled=observationPage>=pages;
     }
     function renderTables() { renderObservations(); }
     function setPickerValues(containerId,selectedValues,type=containerId.toLowerCase().includes('printer')?'printer':'supply'){
@@ -1063,77 +1040,24 @@
     $('compareChart').addEventListener('pointermove',event=>showChartHoverValue(event,'compareChart','compareChartHoverValue'));
     $('compareChart').addEventListener('pointerleave',()=>hideChartHoverValue('compareChartHoverValue','compareChart'));
 
-    async function loadPartitionedHistory(index) {
-      const base = new URL('data/history/', window.location.href);
-      const jsonAt = async relativePath => {
-        const safePath = String(relativePath || '').split('/').map(encodeURIComponent).join('/');
-        const response = await (window.PrintersShell?.fetch||fetch)(new URL(safePath, base), {cache:'no-store'});
-        if(!response.ok) throw new Error(`Histórico HTTP ${response.status}: ${relativePath}`);
-        return response.json();
-      };
-      const printers = index.printers || [];
-      const partitions = await Promise.all(printers.map(async printer => {
-        const readings = await Promise.all((printer.consumables || []).map(item => jsonAt(item.file).catch(() => ({observations: []}))));
-        const replacements = printer.replacementsFile ? await jsonAt(printer.replacementsFile).catch(() => ({events: []})) : {events: []};
-        const analysisFile=printer.replacementsFile.replace(/replacements\.json$/,'consumables_analysis.json');
-        const analysis=await jsonAt(analysisFile).catch(()=>null);
-        return {readings,replacements,analysis};
-      }));
-      averagePrices=new Map();
-      partitions.forEach(partition=>{
-        const serial=String(partition.analysis?.serial||'');
-        (partition.analysis?.consumables||[]).forEach(item=>{
-          const price=Number(item.averagePrice);
-          if(serial&&Number.isFinite(price)&&price>0)averagePrices.set(`${serial}|${item.key}`,price);
-        });
-      });
-      // Duplicata legada (mesmo eventId/leitura) é um registro só, igual
-      // à tela de Trocas; nome da impressora vem do índice, não do serial.
-      const names=new Map(printers.map(printer=>[String(printer.serial||''),printer.name||'']));
-      const seenEvents=new Set(),events=[];
-      partitions.flatMap(partition=>partition.replacements.events || []).forEach(event=>{
-        const id=String(event.eventId||'');
-        if(id&&seenEvents.has(id))return;
-        seenEvents.add(id);
-        events.push({...event,printerName:event.printerName||names.get(String(event.serial||''))||''});
-      });
-      const seenReadings=new Set(),observations=[];
-      partitions.flatMap(partition=>partition.readings.flatMap(reading=>reading.observations || [])).forEach(observation=>{
-        const key=[observation.serial,observation.key||observation.consumableKey,observation.collectedAt,observation.level,observation.pageCounter].join('|');
-        if(seenReadings.has(key))return;
-        seenReadings.add(key);
-        observations.push({...observation,printerName:observation.printerName||names.get(String(observation.serial||''))||''});
-      });
-      return {schemaVersion:index.schemaVersion || 2,observations,events};
-    }
-
-    async function loadLatestSnapshots(index) {
-      const snapshots = await Promise.all((index.printers || []).map(async printer => {
-        const snapshotFile = printer.snapshotFile || (printer.replacementsFile || '').replace('replacements.json', 'latest.json');
-        if (!snapshotFile) return null;
-        const response = await (window.PrintersShell?.fetch||fetch)(`data/history/${snapshotFile}?t=${Date.now()}`, {cache:'no-store'});
-        return response.ok ? response.json() : null;
-      }));
-      const available = snapshots.filter(Boolean);
-      if (available.length) return available;
-      const legacy = await (window.PrintersShell?.fetch||fetch)(`collected_data.json?t=${Date.now()}`, {cache:'no-store'});
-      return legacy.ok ? legacy.json() : [];
-    }
-
     async function init() {
       try {
-        const indexResponse=await (window.PrintersShell?.fetch||fetch)(`data/history/index.json?t=${Date.now()}`,{cache:'no-store'});
-        if(!indexResponse.ok)throw new Error(`Índice do histórico HTTP ${indexResponse.status}`);
-        const index=await indexResponse.json();
-        const [loadedHistory,loadedSnapshots]=await Promise.all([loadPartitionedHistory(index),loadLatestSnapshots(index)]);
-        historyData=loadedHistory;
-        printerData=loadedSnapshots;
+        const response=await (window.PrintersShell?.fetch||fetch)(`api/consumables-report?t=${Date.now()}`,{cache:'no-store'});
+        if(!response.ok)throw new Error(`Relatório HTTP ${response.status}`);
+        const report=await response.json();
+        historyData={events:report.events||[],observationCount:Number(report.observationCount||0)};
+        dailyPagesData=report.dailyPagesByPrinter||{};
+        latestCountersData=report.latestCounters||{};
+        trackedPairsData=report.trackedPairs||[];
+        reportCatalogData={printers:report.printers||[],supplies:report.supplies||[]};
+        averagePrices=new Map(Object.entries(report.averagePrices||{}).map(([key,value])=>[key,Number(value)]));
+        printerData=report.snapshots||[];
         buildCatalogs();
         $('openCsvReport').disabled=false;
         appliedFilters={period:'consolidated',from:'',to:'',printers:printerCatalog.map(item=>item.value),supplies:supplyCatalog.map(item=>item.value)};
         updateCards();renderChart();renderTables();
         $('appliedScope').textContent=chartPeriodLabel(appliedFilters);
-        if(!historyData.observations.length&&!historyData.events.length){$('notice').textContent='O histórico ainda está vazio. Aguarde a primeira coleta para registrar os suprimentos.';$('notice').classList.add('show')}
+        if(!historyData.observationCount&&!historyData.events.length){$('notice').textContent='O histórico ainda está vazio. Aguarde a primeira coleta para registrar os suprimentos.';$('notice').classList.add('show')}
       } catch(error) {
         $('notice').textContent='Não foi possível carregar os dados. Abra pelo servidor local e tente novamente; se persistir, verifique se a coleta já gerou o histórico.';$('notice').classList.add('show');
         console.error(error);

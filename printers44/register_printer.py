@@ -1,36 +1,10 @@
 """Interactive printer registration that also provisions its report history."""
 
 import ipaddress
-import json
-import os
 import re
-import tempfile
 from .printer_connection import printer_base_url
 
 from .history_storage import ensure_history_structure, project_path, read_latest_snapshots, write_latest_snapshots
-
-
-def _read_json(path, fallback):
-    if not os.path.exists(path):
-        return fallback
-    with open(path, "r", encoding="utf-8") as handle:
-        return json.load(handle)
-
-
-def _write_json(path, data):
-    directory = os.path.dirname(path)
-    os.makedirs(directory, exist_ok=True)
-    fd, temporary = tempfile.mkstemp(prefix=".register_", suffix=".tmp", dir=directory)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
-            json.dump(data, handle, indent=4, ensure_ascii=False)
-            handle.write("\n")
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temporary, path)
-    finally:
-        if os.path.exists(temporary):
-            os.remove(temporary)
 
 
 def _validate_ip(value):
@@ -115,12 +89,16 @@ def create_printer_record(values, existing, root=None):
     }
 
 
+def _active_inventory(root):
+    from .storage import open_store
+    with open_store(root) as store:
+        return [item for item in store.list_printer_records()
+                if item.get("active", True)]
+
+
 def register_printer(values, root=None):
     root = project_path(root)
-    inventory_path = os.path.join(root, "config", "printer_data.json")
-    inventory = _read_json(inventory_path, [])
-    if not isinstance(inventory, list):
-        raise ValueError("printer_data.json precisa conter uma lista de impressoras.")
+    inventory = _active_inventory(root)
     snapshot = read_latest_snapshots(root=root)
     if not isinstance(snapshot, list):
         raise ValueError("Os retratos existentes das impressoras precisam formar uma lista válida.")
@@ -133,7 +111,6 @@ def register_printer(values, root=None):
     printer = next(item for item in inventory if str(item.get("serial")) == str(printer.get("serial")))
     # Provisioning is safe to repeat; existing histories are never replaced.
     ensure_history_structure(printers=inventory, root=root)
-    _write_json(inventory_path, inventory)
     write_printer_pools(root, pools)
 
     if not any(str(item.get("serial", "")).casefold() == printer["serial"].casefold() for item in snapshot):
@@ -157,10 +134,7 @@ def register_printer(values, root=None):
 def update_printer(values, root=None):
     """Update mutable printer settings while keeping its serial and history identity."""
     root = project_path(root)
-    inventory_path = os.path.join(root, "config", "printer_data.json")
-    inventory = _read_json(inventory_path, [])
-    if not isinstance(inventory, list):
-        raise ValueError("printer_data.json precisa conter uma lista de impressoras.")
+    inventory = _active_inventory(root)
     serial = str(values.get("serial", "")).strip()
     current = next((item for item in inventory if str(item.get("serial", "")).casefold() == serial.casefold()), None)
     if current is None:
@@ -182,21 +156,16 @@ def update_printer(values, root=None):
         root, next_inventory, updated, requested_pool, values.get("newPrinterPoolName")
     )
     updated = next(item for item in next_inventory if str(item.get("serial")) == str(current["serial"]))
-    from .history_storage import _storage_lock, _write_json as write_history_json, _rebuild_index
-    storage = os.path.join(root, "data", "history")
-    with _storage_lock(storage):
-        latest_path = os.path.join(storage, "printers", re.sub(r"[^A-Za-z0-9_-]+", "_", str(current["serial"])).strip("_")[:100] or "unknown", "latest.json")
-        latest = _read_json(latest_path, None)
-        if latest is not None:
-            latest.update(updated)
-            write_history_json(latest_path, latest)
-        metadata_path = os.path.join(os.path.dirname(latest_path), "printer.json")
-        metadata = _read_json(metadata_path, {})
-        metadata.update(updated)
-        write_history_json(metadata_path, metadata)
-        _write_json(inventory_path, next_inventory)
+    from .history_storage import _storage_lock
+    with _storage_lock(root):
+        ensure_history_structure(printers=next_inventory, root=root)
         write_printer_pools(root, pools)
-        _rebuild_index(storage, [str(item.get("serial") or f"id:{item.get('id')}") for item in next_inventory])
+        snapshot = read_latest_snapshots(root=root)
+        for item in snapshot:
+            if str(item.get("serial", "")).casefold() == str(current["serial"]).casefold():
+                item.update(updated)
+        if snapshot:
+            write_latest_snapshots(snapshot, root=root)
     from .home_summary import write_summary
     write_summary(root)
     return updated
@@ -204,8 +173,8 @@ def update_printer(values, root=None):
 
 def main():
     root = project_path()
-    inventory = _read_json(os.path.join(root, "config", "printer_data.json"), [])
-    print("Cadastro de nova impressora — Printers4.4")
+    inventory = _active_inventory(root)
+    print("Cadastro de nova impressora — Printers v5")
     print("Informe o nome, serial, modelo, local e endereço usado para acessar a impressora.\n")
     ip = _validate_ip(_prompt("IP ou nome de host"))
     name = _prompt("Nome exibido no painel")
@@ -250,7 +219,7 @@ def main():
         return 0
     printer = register_printer(values, root)
     print(f"\nImpressora {printer['name']} cadastrada.")
-    print("Pastas de histórico criadas em data/history/printers/.")
+    print("Cadastro gravado no banco SQLite.")
     print("Execute printer_collector.py para coletar os primeiros dados.")
     return 0
 
@@ -258,6 +227,6 @@ def main():
 if __name__ == "__main__":
     try:
         raise SystemExit(main())
-    except (OSError, ValueError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError) as exc:
         print(f"Erro no cadastro: {exc}")
         raise SystemExit(1)

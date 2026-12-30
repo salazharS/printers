@@ -325,12 +325,9 @@ class ProfileValidationTests(unittest.TestCase):
         invalid.update(id="quebrado", name="Quebrado")
         invalid["selectors"]["home"]["levelStylePattern"] = r"height:\d+"  # sem grupo
         with tempfile.TemporaryDirectory() as root:
-            config = Path(root) / "config"
-            config.mkdir()
-            path = config / "printer_selectors.json"
-            path.write_text(json.dumps(
-                {"schemaVersion": 1, "manufacturers": [valid, invalid]}),
-                encoding="utf-8")
+            from printers44.storage import open_store
+            with open_store(root) as store:
+                store.replace_profile_records([valid, invalid])
             profiles, errors = load_profiles_isolated(root)
             self.assertEqual(["brother"], [p["id"] for p in profiles])
             self.assertIn("quebrado", errors)
@@ -358,10 +355,11 @@ class ProfileValidationTests(unittest.TestCase):
 
             # Save inválido não sobrescreve o último válido.
             save_profiles({"schemaVersion": 1, "manufacturers": [valid]}, root)
-            before = path.read_bytes()
+            from printers44.printer_profiles import load_profiles
+            before = load_profiles(root)
             with self.assertRaises(ValueError):
                 save_profiles({"schemaVersion": 1, "manufacturers": [invalid]}, root)
-            self.assertEqual(before, path.read_bytes())
+            self.assertEqual(before, load_profiles(root))
 
 
 class IdempotencyTests(unittest.TestCase):
@@ -375,11 +373,15 @@ class IdempotencyTests(unittest.TestCase):
             "id": 1, "name": "Teste", "serial": "SERIAL-F4", "model": "Brother Teste",
             "manufacturer": "brother", "ip": "127.0.0.1",
         }]), encoding="utf-8")
-        readings = self.root / "data" / "history" / "printers" / "SERIAL-F4" / "readings"
-        readings.mkdir(parents=True)
-        (readings / "toner_black.json").write_text(json.dumps(
-            {"consumable": {"key": "toner_black", "name": "Toner preto"},
-             "observations": []}), encoding="utf-8")
+        from printers44.history_storage import ensure_history_structure
+        from printers44.storage import open_store
+        ensure_history_structure(root=str(self.root))
+        with open_store(str(self.root)) as store:
+            printer = store.get_printer_by_serial("SERIAL-F4")
+            store.insert_observation_dict(printer.id, {
+                "serial": "SERIAL-F4", "key": "toner_black",
+                "name": "Toner preto", "level": 50,
+                "collectedAt": "2026-01-01T00:00:00-03:00", "runId": "seed-f4"})
 
     def tearDown(self):
         self.temp.cleanup()
@@ -410,37 +412,33 @@ class IdempotencyTests(unittest.TestCase):
         self.assertEqual(first["event"]["eventId"], second["event"]["eventId"])
         self.assertTrue(second["idempotentReplay"])
         self.assertIn("analysisUpdated", first)
-        events = json.loads((self.root / "data" / "history" / "printers"
-                             / "SERIAL-F4" / "replacements.json").read_text(
-                                 encoding="utf-8"))["events"]
+        from printers44.history_storage import read_all_history
+        events = read_all_history(str(self.root))["events"]
         self.assertEqual(1, len(events))
 
 
 class RetentionTests(unittest.TestCase):
     def test_retention_off_by_default_and_conservative_when_on(self):
         with tempfile.TemporaryDirectory() as root:
-            directory = Path(root) / "data" / "history" / "printers" / "S1"
-            (directory / "readings").mkdir(parents=True)
+            from printers44.history_storage import ensure_history_structure, read_all_history
+            from printers44.storage import open_store
+            ensure_history_structure(printers=[{"id": 1, "serial": "S1", "name": "S1"}], root=root)
             now = datetime.now().astimezone()
             observations = [
                 {"runId": f"r{i}", "collectedAt": (now - timedelta(days=days)).isoformat(),
-                 "level": 50}
+                 "key": "toner", "name": "Toner", "level": 50, "serial": "S1"}
                 for i, days in enumerate((90, 80, 70, 1))]
-            reading = directory / "readings" / "toner.json"
-            reading.write_text(json.dumps({"observations": observations}), encoding="utf-8")
-            (directory / "replacements.json").write_text(json.dumps({"events": [
-                {"eventId": "r0|S1|toner", "consumableKey": "toner"}]}), encoding="utf-8")
-
+            with open_store(root) as store:
+                printer = store.get_printer_by_serial("S1")
+                for obs in observations:
+                    store.insert_observation_dict(printer.id, obs)
+                store.insert_event_dict(printer.id, {"eventId": "r0|S1|toner", "serial": "S1", "consumableKey": "toner", "detectedAt": observations[0]["collectedAt"]})
             self.assertFalse(apply_retention(root, 0)["enabled"])
-            self.assertEqual(4, len(json.loads(
-                reading.read_text(encoding="utf-8"))["observations"]))
-
+            self.assertEqual(4, len(read_all_history(root)["observations"]))
             result = apply_retention(root, 30, now=now)
-            kept = json.loads(reading.read_text(encoding="utf-8"))["observations"]
-            # r0 protegido por evento, r2 baseline pré-corte, r3 recente; sai r1.
+            kept = read_all_history(root)["observations"]
             self.assertEqual(["r0", "r2", "r3"], [o["runId"] for o in kept])
             self.assertEqual(1, result["removed"])
-
 
 if __name__ == "__main__":
     unittest.main()

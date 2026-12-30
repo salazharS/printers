@@ -57,5 +57,5 @@
     document.getElementById(config.apply)?.addEventListener('click',()=>{applied.set(tableId,readConditions(rows))},true);
     document.getElementById(config.clear)?.addEventListener('click',()=>{rows.replaceChildren();applied.delete(tableId)},true);
   });
-  window.PrintersTableConditions={matches};
+  window.PrintersTableConditions={matches,list:tableId=>[...(applied.get(tableId)||[])]};
 })();

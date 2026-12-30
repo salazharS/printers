@@ -1,25 +1,24 @@
-"""Create printer history folders and migrate the legacy history, if present."""
+"""Garante banco/migração v5 e cadastro ativo sincronizado."""
 
 from .history_storage import ensure_history_structure
 from .inventory_storage import migrate_legacy_purchases
 from .printer_collector import get_app_path, load_printer_data
+from .storage import ensure_storage, storage_status
 
 
 def main():
     root = get_app_path()
-    printers = load_printer_data("printer_data.json")
+    ensure_storage(root)
+    printers = load_printer_data(root=root)
     index = ensure_history_structure(printers=printers, root=root)
-    migration = index.get("legacyMigration", {})
     inventory_migration = migrate_legacy_purchases(root)
-    print(f"Estrutura pronta para {len(index.get('printers', []))} impressora(s).")
-    if migration.get("archived"):
-        print(f"Histórico anterior migrado: {migration.get('observations', 0)} leitura(s), {migration.get('events', 0)} troca(s).")
-    print("Índice criado em data/history/index.json.")
-    print(
-        "Pool de consumíveis pronto: "
-        f"{inventory_migration['purchasesImported']} unidade(s) migrada(s) para "
-        "data/inventory/consumables/."
-    )
+    status = storage_status(root)
+    print(f"Banco SQLite pronto para {len(index.get('printers', []))} impressora(s).")
+    print(f"Backend: {status.get('storageBackend')}; observações: "
+          f"{(status.get('counts') or {}).get('observation', 0)}.")
+    print("Estoque no banco: "
+          f"{inventory_migration['pools']} pool(s), "
+          f"{inventory_migration['stockUnitsConsumed']} baixa(s) reconciliada(s).")
     return 0
 
 

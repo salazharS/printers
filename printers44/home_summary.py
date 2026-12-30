@@ -2,24 +2,13 @@
 
 from __future__ import annotations
 
-import json
-import os
 import re
-import tempfile
 from datetime import date, datetime
 from pathlib import Path
 
 from .consumable_catalog import consumable_identity, is_toner
 from .operational_state import level_tone, operational_state, snapshot_is_offline
 from .policy import load_policy, policy_payload
-
-
-def _read_json(path: Path, fallback):
-    try:
-        with path.open(encoding="utf-8") as handle:
-            return json.load(handle)
-    except (OSError, json.JSONDecodeError):
-        return fallback
 
 
 def _parse_datetime(value):
@@ -138,27 +127,32 @@ def page_delta_since_previous_reading(observations, today=None):
 
 
 def _read_printer_history(root: Path, printer):
-    history_root = root / "data" / "history"
+    from .storage import open_store
     observations = []
-    for consumable in printer.get("consumables", []):
-        relative = consumable.get("file")
-        if not relative:
-            continue
-        payload = _read_json(history_root / relative, {})
-        observations.extend(payload.get("observations", []))
-    # Contador próprio: tanque sem nível não gera leitura de
-    # consumível, mas a produção dele existe.
-    counter_rel = printer.get("counterFile")
-    if not counter_rel and printer.get("replacementsFile"):
-        counter_rel = (str(printer["replacementsFile"]).rsplit("/", 1)[0]
-                       + "/counter_observations.json")
-    if counter_rel and (history_root / counter_rel).is_file():
-        payload = _read_json(history_root / counter_rel, {})
-        observations.extend(payload.get("observations", []))
-
-    replacements_path = printer.get("replacementsFile")
-    events = _read_json(history_root / replacements_path, {}).get("events", []) if replacements_path else []
+    events = []
+    with open_store(root) as store:
+        row = store.get_printer_by_serial(str(printer.get("serial") or ""))
+        if row is None:
+            return observations, events
+        observations.extend(store.observation_rows(row.id))
+        observations.extend(store.counter_observations_for(row.id))
+        events = store.events_for(row.id)
     return observations, events
+
+
+def _snapshot_for(root, serial):
+    from .storage import open_store
+    with open_store(root) as store:
+        derived = store.get_derived_state("printer_snapshot", str(serial or ""))
+        return dict(derived.payload) if derived is not None else {}
+
+
+def _analysis_for(root, serial):
+    from .storage import open_store
+    with open_store(root) as store:
+        derived = store.get_derived_state(
+            "consumables_analysis", str(serial or ""))
+        return dict(derived.payload) if derived is not None else {}
 
 
 def _recent_records(records, limit=5):
@@ -318,7 +312,7 @@ def _printer_dashboard_state(printer, snapshot, policy=None, root=None):
 def _lowest_consumables(root: Path, printers, policy=None):
     entries=[]; toner_levels=[]; fresh_count=consumable_count=purchase_count=critical_count=0; critical_items=[]
     for printer in printers:
-        folder=root/"data"/"history"/"printers"/str(printer.get("serial", "")); snapshot=_read_json(folder/"latest.json", {}); analysis=_read_json(folder/"consumables_analysis.json", {})
+        snapshot=_snapshot_for(root, printer.get("serial", "")); analysis=_analysis_for(root, printer.get("serial", ""))
         snapshot_time=_parse_datetime(snapshot.get("lastUpdate")); analysis_time=_parse_datetime(analysis.get("calculatedAt"))
         snap_status=str(snapshot.get("status") or "").strip().casefold()
         # Erro/offline (inclusive legado online/alerta com errorKind
@@ -400,23 +394,21 @@ def build_summary(root=None, today=None):
     root = Path(root or Path(__file__).resolve().parent.parent)
     today = today or datetime.now().astimezone().date()
     policy = load_policy(root)
-    index = _read_json(root / "data" / "history" / "index.json", {})
-    printers = index.get("printers", []) if isinstance(index, dict) else []
-    # Cadastro é a fonte de nome curto/fabricante; índice antigo pode não
-    # trazê-los e a home mostrava gráfico sem nome curto e estado errado.
-    registry = _read_json(root / "config" / "printer_data.json", [])
-    by_serial = {str(item.get("serial")): item for item in registry
-                 if isinstance(item, dict)} if isinstance(registry, list) else {}
-    merged = []
-    for printer in printers:
-        if isinstance(printer, dict):
-            registered = by_serial.get(str(printer.get("serial")), {})
-            printer = {**registered, **printer}
-            for key in ("shortName", "manufacturer"):
-                if registered.get(key):
-                    printer[key] = registered[key]
-        merged.append(printer)
-    printers = merged
+    from .history_storage import _rebuild_index
+    from .storage import open_store
+    with open_store(root) as store:
+        registry = [item for item in store.list_printer_records()
+                    if item.get("active", True)]
+    index = _rebuild_index(root, [str(item.get("serial")) for item in registry])
+    by_serial = {str(item.get("serial")): item for item in registry}
+    printers = []
+    for printer in index.get("printers", []):
+        registered = by_serial.get(str(printer.get("serial")), {})
+        merged = {**registered, **printer}
+        for key in ("shortName", "manufacturer"):
+            if registered.get(key):
+                merged[key] = registered[key]
+        printers.append(merged)
     daily_rows = []
     production_rows = []
     toner_cycle_rows = []
@@ -429,7 +421,7 @@ def build_summary(root=None, today=None):
     for printer in printers:
         observations, events = _read_printer_history(root, printer)
         toner_cycle_rows.append(_last_toner_cycle(printer, events))
-        snapshot = _read_json(root / "data" / "history" / printer.get("snapshotFile", ""), {})
+        snapshot = _snapshot_for(root, printer.get("serial", ""))
         counter = snapshot.get("pageCounter")
         if counter is None:
             for section in (snapshot.get("maintenance") or {}).get("sections", []):
@@ -482,14 +474,11 @@ def build_summary(root=None, today=None):
             })
 
     lowest, toner_levels, analysis_fresh_printers, analyzed_consumables, purchase_count, critical_count, critical_stock_items = _lowest_consumables(root, printers, policy)
-    snapshots_available = sum(
-        bool(_read_json(root / "data" / "history" / printer.get("snapshotFile", ""), None))
-        for printer in printers
-    )
     collection_states = [
-        _read_json(root / "data" / "history" / printer.get("snapshotFile", ""), None)
+        _snapshot_for(root, printer.get("serial", "")) or None
         for printer in printers
     ]
+    snapshots_available = sum(bool(item) for item in collection_states)
     connected_count = sum(
         bool(snapshot and snapshot.get("status") in {"online", "alerta"}
              and not snapshot.get("errorMessage")
@@ -549,53 +538,21 @@ def build_summary(root=None, today=None):
 
 def write_summary(root=None):
     root = Path(root or Path(__file__).resolve().parent.parent)
-    output_dir = root / "data"
-    output_dir.mkdir(parents=True, exist_ok=True)
-    output = output_dir / "home_summary.json"
     summary = build_summary(root)
-    temporary_path = None
-    try:
-        with tempfile.NamedTemporaryFile(
-            mode="w", encoding="utf-8", dir=output_dir,
-            prefix=".home_summary_", suffix=".tmp", delete=False,
-        ) as handle:
-            temporary_path = handle.name
-            json.dump(summary, handle, ensure_ascii=False, indent=2)
-            handle.write("\n")
-        os.replace(temporary_path, output)
-    finally:
-        if temporary_path and os.path.exists(temporary_path):
-            os.remove(temporary_path)
-    _mirror_derived_state(root, summary)
-    return output
-
-
-def _mirror_derived_state(root: Path, summary: dict) -> None:
-    """Espelha o resumo como derived_state carimbado (Fase 2, baixo risco).
-
-    Só quando a base canônica já existe (pós-migração): sem ela, nada muda —
-    nenhum banco é criado e a saída JSON é idêntica. Falha no espelho não
-    derruba o resumo já gravado; fica registrada em log.
-    """
-    from .canonical_store import CanonicalStore, canonical_db_path
-
-    if not canonical_db_path(root).is_file():
-        return
-    try:
-        calculated_at = _parse_datetime(summary.get("updatedAt"))
-        with CanonicalStore.open_for_root(root) as store:
-            store.put_derived_state("home_summary", summary, calculated_at=calculated_at)
-            store.put_derived_state("operational_state",
-                                    {"fleetStatus": summary.get("fleetStatus"),
-                                     "criticalItems": summary.get("criticalItems"),
-                                     "alertPrinters": summary.get("alertPrinters")},
-                                    calculated_at=calculated_at)
-    except Exception:
-        import logging
-
-        logging.exception("Não foi possível espelhar home_summary na base canônica")
+    from .storage import open_store
+    calculated_at = _parse_datetime(summary.get("updatedAt"))
+    with open_store(root) as store:
+        store.put_derived_state(
+            "home_summary", summary, calculated_at=calculated_at)
+        store.put_derived_state(
+            "operational_state",
+            {"fleetStatus": summary.get("fleetStatus"),
+             "criticalItems": summary.get("criticalItems"),
+             "alertPrinters": summary.get("alertPrinters")},
+            calculated_at=calculated_at)
+    return "db://derived_state/home_summary"
 
 
 if __name__ == "__main__":
-    path = write_summary()
-    print(f"Resumo da página inicial salvo em {path}.")
+    write_summary()
+    print("Resumo da página inicial salvo no banco SQLite.")

@@ -291,20 +291,9 @@
       async function load(){
         try{
           try{const policy=await json('api/policy');if(policy.regional){regionalLocale=policy.regional.locale||regionalLocale;regionalCurrency=policy.regional.currency||regionalCurrency}const eco=policy.ecoFactors||{};factors={water:eco.waterLitersPerPage||0,co2:eco.co2KgPerPage||0,paper:eco.paperCostPerPage||0,trees:eco.treesPerPage||0};comparisons=policy.ecoComparisons||null;if(policy.ecoForest)ecoForestRule={...ecoForestRule,...policy.ecoForest}}catch(policyError){console.error(policyError);factors=null;$('ecoNotice').textContent='Fatores ambientais indisponíveis; os indicadores estimados não são exibidos como zero.';$('ecoNotice').classList.add('show')}
-          const index=await json('data/history/index.json');
-          const records=await Promise.all((index.printers||[]).map(async meta=>{
-            const snapshotFile=meta.snapshotFile||(meta.replacementsFile||'').replace('replacements.json','latest.json');
-            const [snapshot,readingSets]=await Promise.all([snapshotFile?json(`data/history/${snapshotFile}`).catch(()=>null):null,Promise.all((meta.consumables||[]).map(item=>json(`data/history/${item.file}`).catch(()=>({observations:[]}))))]);
-            const serial=String(meta.serial||snapshot?.serial||'');
-            const uniqueReadings=new Map();
-            readingSets.flatMap(set=>set.observations||[]).filter(item=>item.pageCounter!==null&&item.pageCounter!==undefined).forEach(item=>{const key=String(item.collectedAt||'');if(!uniqueReadings.has(key))uniqueReadings.set(key,item)});
-            const readings=[...uniqueReadings.values()].sort((a,b)=>String(a.collectedAt).localeCompare(String(b.collectedAt)));
-            let counter=counterFrom(snapshot);
-            if(counter===null&&readings.length)counter=parseCounter(readings[readings.length-1].pageCounter);
-            return {serial,name:snapshot?.name||snapshot?.printerName||meta.name||serial,counter,readings};
-          }));
-          printers=records.filter(item=>item.serial).sort((a,b)=>a.name.localeCompare(b.name,regionalLocale));
-          printers.forEach(printer=>{if(printer.counter!==null)latestCounters.set(printer.serial,printer.counter);observations.push(...printer.readings)});
+          const ecoData=await json('api/eco');
+          printers=(ecoData.printers||[]).map(item=>({serial:String(item.serial||''),name:item.name||item.serial,counter:parseCounter(item.pageCounter),dailyPages:item.dailyPages||{}})).filter(item=>item.serial).sort((a,b)=>a.name.localeCompare(b.name,regionalLocale));
+          printers.forEach(printer=>{if(printer.counter!==null)latestCounters.set(printer.serial,printer.counter)});
           const select=$('ecoPrinter');printers.forEach(printer=>select.add(new Option(printer.name,printer.serial)));
           $('ecoApply').disabled=false;updateBanner();render();
         }catch(error){$('ecoNotice').textContent='Não foi possível carregar o histórico de impressões. Abra esta página pelo serviço Printers e tente novamente.';$('ecoNotice').classList.add('show');$('ecoCoverage').textContent='Dados indisponíveis';$('ecoPrinterRows').innerHTML='<tr><td class="eco-empty" colspan="5">Histórico indisponível.</td></tr>';console.error(error)}
@@ -312,7 +301,7 @@
       function pageRows(){
         const selected=printers.filter(item=>!applied.printer||item.serial===applied.printer);
         if(applied.period==='all')return selected.map(item=>({printer:item,pages:latestCounters.has(item.serial)?latestCounters.get(item.serial):null}));
-        return selected.map(item=>{const readings=item.readings;let total=0,measured=false;for(let i=1;i<readings.length;i++){const before=parseCounter(readings[i-1].pageCounter),after=parseCounter(readings[i].pageCounter),date=readings[i].collectedAt;if(before!==null&&after!==null&&after>=before&&inRange(date,applied.from,applied.to)){total+=after-before;measured=true}}return {printer:item,pages:measured?total:null}});
+        return selected.map(item=>{let total=0,measured=false;Object.entries(item.dailyPages||{}).forEach(([day,pages])=>{if(inRange(day,applied.from,applied.to)){total+=Number(pages||0);measured=true}});return {printer:item,pages:measured?total:null}});
       }
       const compact=value=>{if(value>=1e6)return `${new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:1}).format(value/1e6)} mi`;if(value>=1e3)return `${new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:1}).format(value/1e3)} mil`;return numberFormat.format(value)};
       const currency=value=>new Intl.NumberFormat(regionalLocale,{style:'currency',currency:regionalCurrency}).format(value);

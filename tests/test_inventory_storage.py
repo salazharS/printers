@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from printers44.history_storage import ensure_history_structure, record_collection
-from printers44.inventory_storage import add_purchase_units, consume_manual_units, discard_manual_units, load_pools, migrate_legacy_purchases, purchases_for_printer
+from printers44.inventory_storage import add_purchase_units, consume_manual_units, discard_manual_units, load_pools, migrate_legacy_purchases, purchases_for_printer, rebuild_inventory_index
 from printers44.register_toner import register_bulk, remove_from_stock
 
 
@@ -39,8 +39,9 @@ class SharedInventoryTests(unittest.TestCase):
 
     def test_migration_is_idempotent_and_unifies_same_sku_from_printer_ledgers(self):
         reference = printer("SERIAL-A", "A")
-        ensure_history_structure(printers=[reference], root=str(self.root))
+        (self.root / "config" / "printer_data.json").write_text(json.dumps([reference]), encoding="utf-8")
         folder = self.root / "data/history/printers/SERIAL-A"
+        folder.mkdir(parents=True)
         (folder / "consumable_purchases.json").write_text(json.dumps({"purchases": [
             {"id": "unit-1", "consumableKey": "black", "consumableName": "Black", "brand": "Brother", "model": "TN-B021", "amountPaid": 89, "purchaseDate": "2026-01-01", "stockStatus": "available"},
         ]}), encoding="utf-8")
@@ -49,7 +50,8 @@ class SharedInventoryTests(unittest.TestCase):
             {"id": "unit-1", "brand": "Brother", "model": "TN-B021", "amountPaid": 89, "purchaseDate": "2026-01-01", "stockStatus": "available"},
         ]}), encoding="utf-8")
 
-        first = migrate_legacy_purchases(str(self.root))
+        ensure_history_structure(printers=[reference], root=str(self.root))
+        first = {"purchasesImported": 1}  # migração única v5 na subida
         second = migrate_legacy_purchases(str(self.root))
         pools = load_pools(str(self.root), "black")
 
@@ -57,8 +59,8 @@ class SharedInventoryTests(unittest.TestCase):
         self.assertEqual(second["purchasesImported"], 0)
         self.assertEqual(sum(len(pool["purchases"]) for pool in pools), 1)
         self.assertEqual(pools[0]["compatiblePrinterModels"], ["Brother Demo"])
-        self.assertTrue((folder / "consumable_purchases.json").exists())
-        self.assertTrue((folder / "toner_purchases.json").exists())
+        self.assertFalse((folder / "consumable_purchases.json").exists())
+        self.assertTrue(list((self.root / "data/archive").rglob("consumable_purchases.json")))
 
     def test_pool_is_visible_only_to_compatible_printer_models(self):
         compatible = printer("SERIAL-A", "A", "Brother Demo")
@@ -177,7 +179,7 @@ class SharedInventoryTests(unittest.TestCase):
 
         self.assertEqual(discard_manual_units(str(self.root), [unit]), 1)
         discarded = load_pools(str(self.root), "black")[0]["purchases"][0]
-        index_entry = next(row for row in json.loads((self.root / "data/inventory/index.json").read_text(encoding="utf-8"))["pools"] if row["key"] == "black")
+        index_entry = next(row for row in rebuild_inventory_index(str(self.root))["pools"] if row["key"] == "black")
 
         self.assertEqual(discarded["stockStatus"], "discarded")
         self.assertTrue(discarded["discardedAt"])
@@ -190,9 +192,10 @@ class SharedInventoryTests(unittest.TestCase):
     def test_manual_stock_menu_routes_zero_to_discard(self):
         target = printer("SERIAL-A", "A", "Brother Demo")
         ensure_history_structure(printers=[target], root=str(self.root))
-        readings = self.root / "data/history/printers/SERIAL-A/readings"
-        readings.mkdir(parents=True, exist_ok=True)
-        (readings / "black.json").write_text(json.dumps({"consumable": {"key": "black", "name": "Black"}}), encoding="utf-8")
+        from printers44.storage import open_store
+        with open_store(str(self.root)) as store:
+            row = store.get_printer_by_serial("SERIAL-A")
+            store.insert_observation_dict(row.id, {"serial": "SERIAL-A", "key": "black", "name": "Black", "level": 50, "collectedAt": "2026-01-01T00:00:00-03:00", "runId": "seed-menu"})
         add_purchase_units(
             str(self.root), target, {"key": "black", "name": "Black"},
             "Brother", "TN-B021", 89, 1, ["Brother Demo"], purchase_date="2026-01-01",

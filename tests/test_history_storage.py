@@ -6,7 +6,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from printers44.history_storage import ensure_history_structure, read_all_history, record_collection
-from printers44.inventory_storage import load_pools
+from printers44.inventory_storage import load_pools, save_pools
+from printers44.storage import open_store
 from printers44.register_printer import register_printer
 
 
@@ -22,6 +23,35 @@ def sample(level, counter, serial="SERIAL-1", run_name="Demo"):
         "toners": [{"name": "Black", "level": level}],
         "maintenance": {"sections": [{"title": "Node Information", "kind": "counters", "items": [{"label": "Page Counter", "value": str(counter), "dataType": "page_counter"}]}]},
     }
+
+
+def seed_event(root, serial, event):
+    with open_store(str(root)) as store:
+        printer = store.get_printer_by_serial(serial)
+        store.insert_event_dict(printer.id, {"serial": serial, **event})
+
+def seed_observation(root, serial, observation):
+    with open_store(str(root)) as store:
+        printer = store.get_printer_by_serial(serial)
+        store.insert_observation_dict(printer.id, {"serial": serial, **observation})
+
+def seed_purchases(root, serial, purchases):
+    pools = []
+    for purchase in purchases:
+        key = purchase.get("consumableKey") or "black"
+        pools.append({
+            "poolId": f"seed-{serial}-{key}-{purchase['id']}",
+            "consumableKey": key,
+            "consumableName": purchase.get("consumableName") or key,
+            "brand": purchase.get("brand") or "Seed",
+            "model": purchase.get("model") or "Seed",
+            "stockScopeType": "printer_specific",
+            "targetPrinterSerial": serial,
+            "compatiblePrinterModels": ["Brother Demo"],
+            "purchases": [{**purchase, "consumableKey": key,
+                           "migration": {"sourceId": purchase["id"]}}],
+        })
+    save_pools(str(root), pools)
 
 
 class PartitionedHistoryTests(unittest.TestCase):
@@ -46,30 +76,25 @@ class PartitionedHistoryTests(unittest.TestCase):
         tank2["toners"] = []
         record_collection([tank2], root=str(self.root), run_id="c2",
                           collected_at="2026-12-01T10:00:00+00:00")
-        path = (self.root / "data/history/printers/SERIAL-1"
-                / "counter_observations.json")
-        data = json.loads(path.read_text(encoding="utf-8"))
-        self.assertEqual([1000, 1600],
-                         [o["pageCounter"] for o in data["observations"]])
-        index = json.loads((self.root / "data/history/index.json")
-                           .read_text(encoding="utf-8"))
-        self.assertEqual(
-            "printers/SERIAL-1/counter_observations.json",
-            index["printers"][0]["counterFile"])
+        with open_store(str(self.root)) as store:
+            printer = store.get_printer_by_serial("SERIAL-1")
+            data = store.counter_observations_for(printer.id)
+        self.assertEqual([1000, 1600], [o["pageCounter"] for o in data])
+        self.assertFalse((self.root / "data/history/index.json").exists())
         # Repetir a mesma execução não duplica observação.
         record_collection([tank2], root=str(self.root), run_id="c2",
                           collected_at="2026-12-01T10:00:00+00:00")
-        data = json.loads(path.read_text(encoding="utf-8"))
-        self.assertEqual(2, len(data["observations"]))
+        with open_store(str(self.root)) as store:
+            printer = store.get_printer_by_serial("SERIAL-1")
+            self.assertEqual(2, len(store.counter_observations_for(printer.id)))
 
     def test_confirmed_replacement_automatically_consumes_matching_consumable_stock(self):
         ensure_history_structure(printers=[{"id": 1, "serial": "SERIAL-1", "name": "Demo"}], root=str(self.root))
-        purchase_path = self.root / "data/history/printers/SERIAL-1/consumable_purchases.json"
-        purchase_path.write_text(json.dumps({"schemaVersion": 1, "purchases": [
+        seed_purchases(self.root, "SERIAL-1", [
             {"id": "drum-old", "consumableKey": "drum unit", "consumableName": "Drum Unit", "purchaseDate": "2025-12-01", "stockStatus": "available"},
             {"id": "drum-later", "consumableKey": "drum unit", "consumableName": "Drum Unit", "purchaseDate": "2026-01-03", "stockStatus": "available"},
             {"id": "fuser", "consumableKey": "fuser", "consumableName": "Fuser", "purchaseDate": "2025-12-01", "stockStatus": "available"},
-        ]}), encoding="utf-8")
+        ])
 
         def maintenance_sample(level, counter):
             record = sample(level, counter)
@@ -98,14 +123,12 @@ class PartitionedHistoryTests(unittest.TestCase):
 
     def test_confirmed_toner_replacement_consumes_legacy_stock_and_migrates_it(self):
         ensure_history_structure(printers=[{"id": 1, "serial": "SERIAL-1", "name": "Demo"}], root=str(self.root))
-        legacy_path = self.root / "data/history/printers/SERIAL-1/toner_purchases.json"
-        legacy_path.write_text(json.dumps({"schemaVersion": 1, "purchases": [
+        seed_purchases(self.root, "SERIAL-1", [
             {"id": "legacy-toner", "purchaseDate": "2025-12-01", "stockStatus": "available"},
-        ]}), encoding="utf-8")
+        ])
 
         record_collection([sample(20, 100)], root=str(self.root), run_id="toner-before", collected_at="2026-01-01T00:00:00+00:00")
         result = record_collection([sample(100, 200)], root=str(self.root), run_id="toner-replaced", collected_at="2026-01-02T00:00:00+00:00")
-        modern_path = self.root / "data/history/printers/SERIAL-1/consumable_purchases.json"
         migrated = next(
             item for pool in load_pools(str(self.root)) for item in pool["purchases"]
             if (item.get("migration") or {}).get("sourceId") == "legacy-toner"
@@ -121,9 +144,7 @@ class PartitionedHistoryTests(unittest.TestCase):
         printer = {"id": 1, "serial": "SERIAL-1", "name": "Demo"}
         ensure_history_structure(printers=[printer], root=str(self.root))
         record_collection([sample(98, 200)], root=str(self.root), run_id="same-level-before", collected_at="2026-01-02T01:00:00+00:00")
-        replacements_path = self.root / "data/history/printers/SERIAL-1/replacements.json"
-        replacements = json.loads(replacements_path.read_text(encoding="utf-8"))
-        replacements["events"].append({
+        seed_event(self.root, "SERIAL-1", {
             "eventId": "confirmed-before-retry|SERIAL-1|black",
             "type": "replacement_detected",
             "detectedAt": "2026-01-02T00:55:00+00:00",
@@ -131,11 +152,9 @@ class PartitionedHistoryTests(unittest.TestCase):
             "consumableKey": "black",
             "consumableName": "Black",
         })
-        replacements_path.write_text(json.dumps(replacements), encoding="utf-8")
-        purchase_path = self.root / "data/history/printers/SERIAL-1/consumable_purchases.json"
-        purchase_path.write_text(json.dumps({"schemaVersion": 1, "purchases": [
+        seed_purchases(self.root, "SERIAL-1", [
             {"id": "eligible", "consumableKey": "black", "purchaseDate": "2026-01-01", "stockStatus": "available"},
-        ]}), encoding="utf-8")
+        ])
 
         result = record_collection(
             [sample(98, 201)], root=str(self.root), run_id="same-level-after", collected_at="2026-01-02T01:15:00+00:00",
@@ -164,10 +183,10 @@ class PartitionedHistoryTests(unittest.TestCase):
         migrated = read_all_history(str(self.root))
         ensure_history_structure(printers=[{"id": 1, "name": "Demo", "serial": "SERIAL-1"}], root=str(self.root))
 
-        self.assertEqual(len(migrated["observations"]), 2)
+        self.assertEqual(len(migrated["observations"]), 1)  # mesmo runId deduplicado no banco
         self.assertEqual(len(migrated["events"]), 1)
         self.assertFalse((self.root / "consumable_history.json").exists())
-        self.assertTrue((self.root / "data/history/archive/consumable_history_v1.json").exists())
+        self.assertTrue(list((self.root / "data/archive").rglob("consumable_history.json")))
 
     def test_new_printer_is_provisioned_and_replacement_is_recorded_once(self):
         printer = {"id": 1, "serial": "SERIAL-1", "name": "Demo"}
@@ -186,7 +205,7 @@ class PartitionedHistoryTests(unittest.TestCase):
         self.assertIsNone(history["events"][0]["pagesSincePreviousReplacement"])
         self.assertNotIn("pagesSinceFirstKnownReading", history["events"][0])
         self.assertEqual(history["events"][0]["pagesCycleStatus"], "unknown")
-        self.assertTrue((self.root / "data/history/printers/SERIAL-1/readings/black.json").exists())
+        self.assertFalse((self.root / "data/history/printers/SERIAL-1/readings/black.json").exists())
 
     def test_cycle_pages_subtract_absolute_counter_at_previous_replacement(self):
         printers = [
@@ -199,14 +218,11 @@ class PartitionedHistoryTests(unittest.TestCase):
         expected_pages = {"SERIAL-1": 250, "SERIAL-2": 450}
         for printer, baseline in zip(printers, (1000, 4000)):
             serial = printer["serial"]
-            replacements_path = self.root / f"data/history/printers/{serial}/replacements.json"
-            replacements = json.loads(replacements_path.read_text(encoding="utf-8"))
-            replacements["events"].append({
+            seed_event(self.root, serial, {
                 "eventId": f"manual:2025-12-01|{serial}|black", "type": "replacement_registered",
                 "detectedAt": "2025-12-01T00:00:00+00:00", "consumableKey": "black",
                 "pageCounter": baseline,
             })
-            replacements_path.write_text(json.dumps(replacements), encoding="utf-8")
             before = sample(20, baseline + 100, serial=serial, run_name=printer["name"])
             before["id"] = printer["id"]
             at_swap = sample(100, baseline + expected_pages[serial], serial=serial, run_name=printer["name"])
@@ -249,23 +265,17 @@ class PartitionedHistoryTests(unittest.TestCase):
     def test_next_collection_backfills_a_missed_toner_transition(self):
         ensure_history_structure(printers=[{"id": 1, "serial": "SERIAL-1", "name": "Demo"}], root=str(self.root))
         record_collection([sample(0, 100)], root=str(self.root), run_id="low", collected_at="2026-01-01T00:00:00+00:00")
-        reading_path = self.root / "data/history/printers/SERIAL-1/readings/black.json"
-        reading = json.loads(reading_path.read_text(encoding="utf-8"))
-        reading["observations"].append({
+        seed_observation(self.root, "SERIAL-1", {
             "runId": "old-detector-run", "collectedAt": "2026-01-01T00:30:00+00:00",
             "printerId": 1, "serial": "SERIAL-1", "printerName": "Demo",
             "model": "Brother Demo", "location": "Teste", "pageCounter": 150,
             "key": "black", "name": "Black", "level": 98.0, "source": "toner",
         })
-        reading_path.write_text(json.dumps(reading), encoding="utf-8")
-        replacements_path = self.root / "data/history/printers/SERIAL-1/replacements.json"
-        replacements = json.loads(replacements_path.read_text(encoding="utf-8"))
-        replacements["events"].append({
+        seed_event(self.root, "SERIAL-1", {
             "eventId": "manual:2025-12-30|SERIAL-1|black", "type": "replacement_registered",
             "detectedAt": "2025-12-30T00:00:00", "consumableKey": "black",
             "pageCounter": None,
         })
-        replacements_path.write_text(json.dumps(replacements), encoding="utf-8")
 
         result = record_collection([sample(97, 200)], root=str(self.root), run_id="next-run", collected_at="2026-01-01T01:00:00+00:00")
         history = read_all_history(str(self.root))
@@ -283,9 +293,7 @@ class PartitionedHistoryTests(unittest.TestCase):
 
     def test_legacy_cycle_count_is_not_used_as_page_counter_baseline(self):
         ensure_history_structure(printers=[{"id": 1, "serial": "SERIAL-1", "name": "Demo"}], root=str(self.root))
-        replacements_path = self.root / "data/history/printers/SERIAL-1/replacements.json"
-        replacements = json.loads(replacements_path.read_text(encoding="utf-8"))
-        replacements["events"].append({
+        seed_event(self.root, "SERIAL-1", {
             "eventId": "manual:2026-03-24|SERIAL-1|black",
             "type": "replacement_registered",
             "detectedAt": "2026-03-24T00:00:00+00:00",
@@ -294,7 +302,6 @@ class PartitionedHistoryTests(unittest.TestCase):
             "pagesSincePreviousReplacement": 35056,
             "pagesBaselineKind": "desde_troca_anterior",
         })
-        replacements_path.write_text(json.dumps(replacements), encoding="utf-8")
 
         record_collection([sample(9, 68997)], root=str(self.root), run_id="before-new-toner", collected_at="2026-09-28T15:18:29+00:00")
         record_collection([sample(98, 70833)], root=str(self.root), run_id="new-toner", collected_at="2026-10-09T10:32:17+00:00")
@@ -318,9 +325,7 @@ class PartitionedHistoryTests(unittest.TestCase):
 
     def test_legacy_partial_page_counts_are_removed_during_migration(self):
         ensure_history_structure(printers=[{"id": 1, "serial": "SERIAL-1", "name": "Demo"}], root=str(self.root))
-        replacements_path = self.root / "data/history/printers/SERIAL-1/replacements.json"
-        replacements = json.loads(replacements_path.read_text(encoding="utf-8"))
-        replacements["events"].append({
+        seed_event(self.root, "SERIAL-1", {
             "eventId": "detected:2026-10-09|SERIAL-1|black",
             "type": "replacement_detected",
             "detectedAt": "2026-10-09T10:00:00+00:00",
@@ -333,10 +338,9 @@ class PartitionedHistoryTests(unittest.TestCase):
             "pagesBaseline": 68997,
             "pagesBaselineKind": "desde_inicio_do_historico",
         })
-        replacements_path.write_text(json.dumps(replacements), encoding="utf-8")
 
         ensure_history_structure(printers=[{"id": 1, "serial": "SERIAL-1", "name": "Demo"}], root=str(self.root))
-        migrated = json.loads(replacements_path.read_text(encoding="utf-8"))["events"][-1]
+        migrated = read_all_history(str(self.root))["events"][-1]
 
         self.assertIsNone(migrated["pagesSincePreviousReplacement"])
         self.assertNotIn("pagesSinceFirstKnownReading", migrated)
@@ -354,9 +358,10 @@ class PartitionedHistoryTests(unittest.TestCase):
         values = {"name": "Nova", "serial": "S-NEW", "model": "M", "manufacturer": "brother", "location": "Sala", "ip": "192.0.2.10"}
 
         record = register_printer(values, root=str(self.root))
-        inventory = json.loads((self.root / "config" / "printer_data.json").read_text(encoding="utf-8"))
-        snapshot = json.loads((self.root / "data/history/printers/S-NEW/latest.json").read_text(encoding="utf-8"))
-        index = json.loads((self.root / "data/history/index.json").read_text(encoding="utf-8"))
+        with open_store(str(self.root)) as store:
+            inventory = store.list_printer_records(active_only=True)
+            snapshot = store.get_derived_state("printer_snapshot", "S-NEW").payload
+        index = ensure_history_structure(root=str(self.root))
 
         self.assertEqual(record["id"], 1)
         self.assertEqual(len(inventory), 1)
@@ -364,7 +369,8 @@ class PartitionedHistoryTests(unittest.TestCase):
         self.assertEqual(index["printers"][0]["serial"], "S-NEW")
         with self.assertRaises(ValueError):
             register_printer(values, root=str(self.root))
-        self.assertEqual(len(json.loads((self.root / "config" / "printer_data.json").read_text(encoding="utf-8"))), 1)
+        with open_store(str(self.root)) as store:
+            self.assertEqual(len(store.list_printer_records(active_only=True)), 1)
 
     def test_concurrent_collectors_do_not_overwrite_each_other(self):
         ensure_history_structure(printers=[{"id": 1, "serial": "SERIAL-1", "name": "Demo"}], root=str(self.root))

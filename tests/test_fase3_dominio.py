@@ -146,9 +146,9 @@ class PerfilComoDadoTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             profiles = load_profiles(root)
             self.assertEqual(initial_profile_seed()["id"], profiles[0]["id"])
-            saved = Path(root) / "config" / "printer_selectors.json"
-            self.assertTrue(saved.is_file())
-            # Segunda leitura usa o arquivo (dado da instalação), não o seed.
+            self.assertFalse((Path(root) / "config" / "printer_selectors.json").exists())
+            self.assertTrue((Path(root) / "data" / "printers.sqlite3").is_file())
+            # Segunda leitura usa o banco (dado da instalação), não o seed.
             self.assertEqual(profiles, load_profiles(root))
 
     def test_perfil_em_branco_valido_sem_clone(self):

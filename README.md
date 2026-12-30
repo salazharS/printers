@@ -1,14 +1,18 @@
 # Printers
 
-Painel local para monitoramento de impressoras de diferentes fabricantes, histórico de consumíveis e estoque compartilhado. Cada fabricante precisa de um perfil de seletores para o HTML do equipamento. Esta versão roda como um serviço Windows e hospeda o painel e os cadastros na porta `8964`; o endereço depende de `webHost` em `config/service_config.json` (loopback por padrão).
+Painel local para monitoramento de impressoras de diferentes fabricantes, histórico de consumíveis e estoque compartilhado. Cada fabricante precisa de um perfil de seletores para o HTML do equipamento. Esta versão roda como um serviço Windows e hospeda o painel e os cadastros na porta `8964`; o endereço depende de `webHost` nas configurações gravadas no banco SQLite (loopback por padrão).
 
-## Estado: 4.5.0-dev na main
+## Estado: 5.0.0 — SQLite como fonte única
 
-A consolidação 4.5.0-dev sobre a 4.4 (Fases 0–7 do roadmap) foi mesclada na `main` por decisão do mantenedor: contenção de segurança, domínio/política/catálogo como dado, coleta como pipeline com pendências, API calculada no backend sem CDN, build reprodutível com rollback que restaura e a fonte canônica SQLite preparada. **O cutover SQLite do caminho quente NÃO aconteceu**: coleta, histórico, estoque, análise e API continuam lendo/escrevendo os JSONs legados em `config/` e `data/`; o banco (`data/printers.sqlite3`, quando criado pela migração) recebe espelhos de estado derivado e leituras pontuais de política/credencial. Pendências registradas do gate: ensaio de migração com cópia dos dados atuais, cutover SQLite (ou decisão de manter JSON quente) e validação em VM Windows limpa (instalar/atualizar/falhar/voltar).
+A v5 abandona os JSONs de runtime. Coleta, histórico, contador, trocas, estoque/compras, configurações, perfis, impressoras, política, estado derivado, notificações (configuração e estado), usuários locais (somente hashes), pipeline e idempotência vivem em `data/printers.sqlite3` (SQLite WAL, schema versionado). Não há dual-write nem fallback JSON: as páginas leem APIs do backend; a tabela de leituras é paginada/filtrada no servidor e gráficos usam agregados calculados no backend.
+
+Na primeira subida sobre uma instalação antiga, a v5 faz backup datado dos JSONs, migra em transação com conferência de contagens e arquiva os originais fora do caminho quente. Registro ilegível vai para quarentena e a subida falha fechada, sem operar em JSON e sem apagar o legado. Para rollback manual, pare o serviço, restaure o código/executável anterior e restaure os JSONs do backup datado em `data/archive/`; não apague o banco antes de confirmar a volta. Segredos continuam fora do banco em DPAPI; certificados/chave privada/CSR PEM, logs de texto, seeds empacotados e CSVs de intercâmbio/relatório também são arquivos por natureza. `GET /api/health` expõe versão, `storageBackend`, versão do schema e contagens resumidas.
+
+Gravação enxuta: observação de consumível só entra quando o nível muda ou no heartbeat de 1×/dia por consumível. O contador entra quando muda, no primeiro registro ou na virada do dia, preservando o delta mensal telescópico. O histórico migrado não é compactado nesta etapa.
 
 ## Serviço único
 
-O serviço `printers` executa a coleta completa e hospeda o servidor web. Na inicialização ele coleta uma vez; depois repete no intervalo definido por `collectionIntervalMinutes` em `config/service_config.json` (padrão de 60 minutos; mínimo de 5). O estado e o horário da última coleta continuam no detalhe da impressora. Não há serviço nem página separados para Availability: o resultado de conexão vem da solicitação HTTP feita pela própria coleta. O instalador migra identidades anteriores (`printerss` e `printers-collector`) somente quando apontam para este executável.
+O serviço `printers` executa a coleta completa e hospeda o servidor web. Na inicialização ele coleta uma vez; depois repete no intervalo definido por `collectionIntervalMinutes` nas configurações do banco (padrão de 60 minutos; mínimo de 5). O estado e o horário da última coleta continuam no detalhe da impressora. Não há serviço nem página separados para Availability: o resultado de conexão vem da solicitação HTTP feita pela própria coleta. O instalador migra identidades anteriores (`printerss` e `printers-collector`) somente quando apontam para este executável.
 
 O serviço inicia automaticamente com o Windows depois de instalado. A interface (`webHost`) pode ser configurada para loopback ou para um endereço da rede local; a porta padrão é `8964`.
 
@@ -26,7 +30,7 @@ Para a atualização normal, abra PowerShell como administrador e execute `tools
 
 ### Instalador portátil
 
-`tools/install_service.ps1` é genérico: não contém usuário, empresa, IP nem caminho de uma instalação específica. Tudo vem dos parâmetros ou de `config/service_config.json` da instalação. Por padrão instala em `C:\ProgramData\Printers`, com ACL própria (SYSTEM e Administradores totais; conta do serviço apenas Modificar) e o serviço rodando como conta virtual de baixo privilégio `NT SERVICE\<nome do serviço>` (sem senha). Execute em PowerShell elevado, na pasta que contém `printers44.exe` (exe, `web/`, `printers44/` e `tools/`):
+`tools/install_service.ps1` é genérico: não contém usuário, empresa, IP nem caminho de uma instalação específica. Tudo vem dos parâmetros ou das configurações da instalação no banco. Por padrão instala em `C:\ProgramData\Printers`, com ACL própria (SYSTEM e Administradores totais; conta do serviço apenas Modificar) e o serviço rodando como conta virtual de baixo privilégio `NT SERVICE\<nome do serviço>` (sem senha). Execute em PowerShell elevado, na pasta que contém `printers44.exe` (exe, `web/`, `printers44/` e `tools/`):
 
 ```powershell
 ./tools/install_service.ps1                                   # instala ou atualiza em C:\ProgramData\Printers
@@ -36,7 +40,7 @@ Para a atualização normal, abra PowerShell como administrador e execute `tools
 ./tools/install_service.ps1 -SkipHealth                       # não valida /api/health ao final
 ```
 
-O instalador faz backup datado do exe e do código em `<Root>/.backup/update-<carimbo>` (sem acesso da conta do serviço), espelha somente `web/`, `printers44/` e `tools/` (arquivo removido da origem não fica como resíduo; `config/` e `data/` nunca entram no espelho), para o serviço e aguarda o processo sair antes de trocar o executável. `-MigrateFrom` não sobrescreve destino não-vazio sem `-ForceMigrate` e, mesmo com ele, copia o destino anterior para `.backup/pre-migrate-<carimbo>` antes de mesclar. O segredo LDAP é re-cifrado no escopo de máquina executando o próprio exe como SYSTEM via tarefa agendada temporária fora da pasta da instalação, com limpeza garantida. Falha restaura exe/código/binPath/conta anteriores com o serviço parado; serviço que estava parado continua parado. Para levar a instalação para outra máquina, copie o inventário (`config/printer_data.json`), `data/` e as listas de acesso; as credenciais DPAPI (`ldap-bind.dpapi`, `printer_credentials.txt`) e a chave TLS não são portáveis e precisam ser cadastradas de novo. `config/local_users.json` (somente hashes PBKDF2) pode ser copiado.
+O instalador faz backup datado do exe e do código em `<Root>/.backup/update-<carimbo>` (sem acesso da conta do serviço), espelha somente `web/`, `printers44/` e `tools/` (arquivo removido da origem não fica como resíduo; `config/` e `data/` nunca entram no espelho), para o serviço e aguarda o processo sair antes de trocar o executável. `-MigrateFrom` não sobrescreve destino não-vazio sem `-ForceMigrate` e, mesmo com ele, copia o destino anterior para `.backup/pre-migrate-<carimbo>` antes de mesclar. O segredo LDAP é re-cifrado no escopo de máquina executando o próprio exe como SYSTEM via tarefa agendada temporária fora da pasta da instalação, com limpeza garantida. Falha restaura exe/código/binPath/conta anteriores com o serviço parado; serviço que estava parado continua parado. Para levar a instalação para outra máquina, copie `data/printers.sqlite3` com o serviço parado; credenciais DPAPI e chave TLS não são portáveis e precisam ser cadastradas de novo.
 
 Abra `http://<webHost>:<webPort>/` enquanto HTTPS estiver desativado; ao habilitá-lo em Configurações, use `https://<webHost>:<webPort>/`. Para parar e remover o serviço:
 
@@ -54,12 +58,12 @@ Para desenvolvimento sem instalar o serviço, execute `python -m printers44.prin
 - `web/settings.html`: índice de cards para as páginas `settings_servico.html`, `settings_https.html`, `settings_ldap.html`, `settings_grupos.html`, `settings_selectors.html`, `settings_notificacoes.html` e `settings_tema.html`. A tela de seletores administra perfis por fabricante; LDAP mantém testes separados de bind/pesquisa e login/perfil.
 - `web/`: páginas HTML e estilos empacotados no executável.
 - `tools/`: build, instalação/remoção do serviço, especificação PyInstaller e dependências de build.
-- `config/`: inventário (`printer_data.json`), configurações locais e modelos `.example.json`.
-- `data/`: histórico, pools de estoque, resumos e logs persistentes.
+- `config/`: segredos DPAPI, certificados e modelos `.example.json`; inventário e configurações vivem no banco.
+- `data/`: banco SQLite, arquivo legado datado e logs persistentes.
 - `tests/`: testes automatizados (inclui o ensaio sintético da Fase 7, `tests/test_fase7_ensaio.py`).
 - `printers44/seeds/`: seeds como dado (perfil inicial/em branco, catálogo do perfil inicial, política padrão).
 
-O executável `printers44.exe` permanece na raiz como ponto de entrada do serviço. Inventário e configurações são lidos da pasta `config/`; não os mova sem atualizar a configuração e reconstruir o executável.
+O executável `printers44.exe` permanece na raiz como ponto de entrada do serviço. Inventário e configurações vivem no banco; segredos DPAPI e certificados ficam em `config/`.
 
 ## Cadastros pelo painel
 
@@ -69,13 +73,13 @@ O navegador não grava arquivos diretamente: as alterações passam pelo serviç
 
 Contas locais autenticam somente no servidor; contas de diretório aceitam LDAP simples (`ldap://...:389`) ou LDAPS (`ldaps://...:636`). LDAP simples não criptografa credenciais; prefira LDAPS com validação do nome e certificado do controlador, usando a confiança do sistema ou uma CA PEM configurada. Opcionalmente, uma conta de serviço pesquisa a pessoa por Base DN, filtro LDAP e consulta de autenticação; a senha pessoal é validada depois por bind no DN encontrado. A senha de serviço é protegida pelo DPAPI do Windows sob a conta do serviço e nunca aparece na resposta da API; a senha pessoal não é armazenada. As listas locais de membros associam UPN ou sAMAccountName a Visualização, Técnico ou Administrador; não consultam grupos `memberOf`. Se qualquer lista tiver usuários, somente contas listadas podem entrar; o perfil padrão só é usado quando as três listas estão vazias. Administrador exige associação explícita e somente Administradores alteram essa lista. A configuração separa teste de bind/pesquisa e teste de login/perfil.
 
-Sessões ficam em memória, expiram após 2 horas sem atividade ou 24 horas e usam cookie HttpOnly/SameSite; com HTTPS, o cookie usa `__Host-` e Secure. O perfil de sessões LDAP é revalidado pelas listas atuais em cada requisição protegida; remover uma conta de todas as listas invalida a sessão na próxima navegação/chamada. Alterações exigem origem idêntica e o perfil Visualização não pode gravar. Temporariamente, login por outro computador também funciona via HTTP para facilitar a implantação; esse tráfego não criptografa senha ou sessão. Para habilitar HTTPS, em Configurações gere uma CSR, envie-a à CA da organização e cole a cadeia assinada; o serviço mantém a chave privada e valida correspondência, SAN, finalidade de servidor TLS e prazo. A raiz da CA ainda precisa estar confiável nos clientes. Restrinja por ACL NTFS a chave privada e `config/local_users.json`; este arquivo guarda apenas hashes PBKDF2 e salts, nunca senhas em texto. Não existe sincronização em massa nem provisionamento de contas do diretório nesta versão; a autenticação e o mapeamento de perfil ocorrem no login.
+Sessões ficam em memória, expiram após 2 horas sem atividade ou 24 horas e usam cookie HttpOnly/SameSite; com HTTPS, o cookie usa `__Host-` e Secure. O perfil de sessões LDAP é revalidado pelas listas atuais em cada requisição protegida; remover uma conta de todas as listas invalida a sessão na próxima navegação/chamada. Alterações exigem origem idêntica e o perfil Visualização não pode gravar. Temporariamente, login por outro computador também funciona via HTTP para facilitar a implantação; esse tráfego não criptografa senha ou sessão. Para habilitar HTTPS, em Configurações gere uma CSR, envie-a à CA da organização e cole a cadeia assinada; o serviço mantém a chave privada e valida correspondência, SAN, finalidade de servidor TLS e prazo. A raiz da CA ainda precisa estar confiável nos clientes. Restrinja por ACL NTFS a chave privada e o banco; usuários locais guardam apenas hashes PBKDF2 e salts, nunca senhas em texto. Não existe sincronização em massa nem provisionamento de contas do diretório nesta versão; a autenticação e o mapeamento de perfil ocorrem no login.
 
 ## Identidade visual
 
 Em **Configurações → Identidade visual**, um Administrador pode selecionar Printers (azul institucional), Oceano, Grafite, Floresta, Roxo, Amarelo ou Laranja e personalizar as oito cores da identidade: cabeçalho, navegação lateral, destaque, fundo, cartões, texto, texto secundário e bordas. As cores de estado não são editáveis e permanecem fixas no padrão Printers: sucesso `#16845b`, alerta `#f39c12` (âmbar) e erro/problemas `#c43d3d` (vermelho). Ao editar qualquer campo de identidade, o modelo passa para Personalizado. A prévia ajuda a conferir a paleta antes de salvar.
 
-O tema é gravado localmente em `config/theme_config.json` e não contém credenciais. A paleta é aplicada aos painéis autenticados e às telas públicas de login e configuração inicial; para isso, o serviço disponibiliza uma folha CSS pública que contém somente cores validadas, sem dados operacionais. Ao salvar, a página atual atualiza suas variáveis visuais imediatamente, sem recarregar; outras sessões recebem a paleta ao abrir ou navegar para uma página. A leitura/gravação da configuração continua protegida por sessão, validação de origem e permissão de Administrador. Estados operacionais e regras de alerta não são alterados.
+O tema é gravado no banco e não contém credenciais. A paleta é aplicada aos painéis autenticados e às telas públicas de login e configuração inicial; para isso, o serviço disponibiliza uma folha CSS pública que contém somente cores validadas, sem dados operacionais. Ao salvar, a página atual atualiza suas variáveis visuais imediatamente, sem recarregar; outras sessões recebem a paleta ao abrir ou navegar para uma página. A leitura/gravação da configuração continua protegida por sessão, validação de origem e permissão de Administrador. Estados operacionais e regras de alerta não são alterados.
 
 ## Página inicial
 
@@ -113,40 +117,40 @@ e EPA (https://19january2017snapshot.epa.gov/sites/production/files/2015-09/docu
 
 ## Dados e portabilidade
 
-O executável contém o código Python e as páginas HTML/CSS. Arquivos mutáveis ficam em `config/` e `data/`. Preserve essas duas pastas ao fazer backup ou atualizar o executável; `data/` contém retratos, leituras, trocas, estoque e análises. Os diagnósticos ficam em arquivos `.txt` dentro de `data/logs/`, incluindo o log rotativo do serviço e os detalhes de erro da coleta; a interface mostra apenas mensagens genéricas.
+O executável contém o código Python e as páginas HTML/CSS. Arquivos mutáveis ficam em `config/` e `data/`. Preserve essas duas pastas ao fazer backup ou atualizar o executável; `data/printers.sqlite3` contém retratos, leituras, trocas, estoque, análises e configurações. Os diagnósticos ficam em arquivos `.txt` dentro de `data/logs/`, incluindo o log rotativo do serviço e os detalhes de erro da coleta; a interface mostra apenas mensagens genéricas.
 
 Configuração de execução:
 
-- `config/printer_selectors.json`: perfis de fabricantes; o perfil Brother inicial registra seletores da página inicial, monitor, login, manutenção, erros, contadores e classificação.
-- `config/config.json`: nomes opcionais das variáveis de ambiente para autenticação HTTP; não salve senhas neste arquivo.
+- Perfis de fabricantes no banco; o perfil Brother inicial registra seletores da página inicial, monitor, login, manutenção, erros, contadores e classificação.
+- Configuração legada sanitizada no banco: nomes opcionais das variáveis de ambiente para autenticação HTTP; senhas nunca em texto claro.
 - `config/printer_credentials.txt`: credenciais cifradas pelo DPAPI da máquina. Configure ou troque com `python -m printers44.printer_credentials` em um terminal elevado e execute `tools/install_service.ps1` como administrador para restringir a ACL do arquivo. Essa proteção é vinculada à máquina; configure de novo ao migrar para outro computador.
-- `config/printer_data.json`: inventário local. URLs `https://` são preservadas na consulta (sem rebaixamento silencioso para HTTP); validação de certificado é configurável por impressora/perfil/política.
-- `config/service_config.json`: intervalo periódico, interface (`webHost`), porta (`webPort`) e parâmetros TLS. Se TLS estiver ativo, o serviço exige certificado e chave em arquivos PEM, com leitura restrita ao serviço e aos administradores.
-- `config/access_config.json`: endereço LDAP/LDAPS, Base DN, mapeamento e listas locais de membros dos perfis; não contém senhas.
-- `config/notifications_config.json`: integração opcional com o ChatSeguro (remetente, destinatários e eventos de transição de estado); a senha do remetente fica cifrada em `config/chatseguro.dpapi` (DPAPI de máquina, recadastrar ao migrar), nunca no JSON. A conta remetente precisa da opção API liberada no admin do ChatSeguro.
-- `config/local_users.json`: hashes e salts das contas locais; criado pelo assistente de primeiro acesso e deve ter ACL NTFS restrita.
+- Inventário de impressoras no banco. URLs `https://` são preservadas na consulta (sem rebaixamento silencioso para HTTP); validação de certificado é configurável por impressora/perfil/política.
+- Configurações do serviço no banco: intervalo periódico, interface (`webHost`), porta (`webPort`) e parâmetros TLS. Se TLS estiver ativo, o serviço exige certificado e chave em arquivos PEM, com leitura restrita ao serviço e aos administradores.
+- Configuração de acesso no banco: endereço LDAP/LDAPS, Base DN, mapeamento e listas locais de membros dos perfis; não contém senhas.
+- Configuração de notificações ChatSeguro no banco (remetente, destinatários e eventos de transição de estado); a senha do remetente fica cifrada em `config/chatseguro.dpapi` (DPAPI de máquina, recadastrar ao migrar), nunca no banco. A conta remetente precisa da opção API liberada no admin do ChatSeguro.
+- Usuários locais no banco: hashes e salts das contas locais; o arquivo do banco deve ter ACL NTFS restrita.
 
 Para cadastrar fabricante, abra **Configurações → Perfis de seletores**, crie um perfil baseado no perfil inicial e atualize os seletores CSS e padrões para as páginas do equipamento. Depois de salvo, o fabricante aparece no cadastro. A coleta usa somente o perfil associado; perfil ausente ou inválido gera erro explícito, sem aplicar regras de outro fabricante.
 
 Não distribua credenciais nem inventário de rede fora do ambiente autorizado.
 
-## Migração para a fonte canônica (preparada, sem cutover)
+## Migração v5 e rollback
 
-`printers44/migrate_json.py` migra os JSONs legados para o SQLite canônico (`data/printers.sqlite3`, WAL, schema versionado) sem tocar no caminho quente:
+`printers44/migrate_json.py` é o importador único dos JSONs legados para o SQLite canônico (`data/printers.sqlite3`, WAL, schema versionado). O bootstrap do serviço chama a migração automaticamente; o CLI continua útil para ensaio:
 
 ```powershell
-python -m printers44.migrate_json --root <raiz> --dry-run   # relatório: contagens, órfãos, colisões, quarentena; não escreve
-python -m printers44.migrate_json --root <raiz>             # backup datado em data/archive/, transação, conferência por contagem/hash
-python -m printers44.migrate_json --root <raiz> --export-to <destino>  # exporta JSON no formato legado a partir do banco
+python -m printers44.migrate_json --root <raiz> --dry-run
+python -m printers44.migrate_json --root <raiz>
+python -m printers44.migrate_json --root <raiz> --export-to <destino>
 ```
 
-Segunda execução é no-op marcado (`--force` repete de forma idempotente); arquivo/registro corrompido vai para quarentena sem derrubar o resto; segredo nunca é lido (credencial legada vira só referência de cofre). Rodar a migração **não** troca a fonte do serviço: sem o cutover (pendente, ver Estado acima), o serviço segue nos JSONs e o banco é preparação/espelho. Para voltar atrás de uma migração ensaiada, restaure o backup datado de `data/archive/legacy-json-backup-<carimbo>` sobre `config/`/`data/` com o serviço parado.
+Segunda execução é no-op marcado; `--force` repete de forma idempotente. Arquivo/registro corrompido vai para quarentena e a subida v5 falha fechada com os JSONs originais preservados. Segredo nunca é lido nem gravado em texto claro no banco. Depois da migração, os JSONs são arquivados em `data/archive/` e o runtime não os lê nem escreve. Rollback é manual: serviço parado, código anterior restaurado e JSONs do backup datado restaurados sobre `config/`/`data/`.
 
 ## Coleta e integridade
 
 `printers44/printer_collector.py` é o fluxo completo: status do monitor, toner, manutenção, contadores, retratos e histórico. `printers44/consumables_collector.py` permanece como comando auxiliar e reutiliza o mesmo coletor. As consultas acessam as impressoras por HTTP; o login reconhecido usa a mesma sessão para manter cookies durante a leitura das páginas protegidas. A falha de conexão/login não é convertida em nível zero.
 
-As regras de histórico, detecção de trocas, cálculo de ciclo e estoque compatível estão descritas em `AGENTS.md`. O painel apresenta os JSONs persistidos; o analisador Python calcula os estados e indicadores de compra descritos acima.
+As regras de histórico, detecção de trocas, cálculo de ciclo e estoque compatível estão descritas em `AGENTS.md`. O painel apresenta os dados do banco via API; o analisador Python calcula os estados e indicadores de compra descritos acima.
 
 ## Testes
 
@@ -164,7 +168,7 @@ Os testes iniciam o servidor em porta temporária e usam pastas temporárias (na
 
 ## Perfis de seletores: input manual dos IDs (universalidade)
 
-O Printers é universal: instalar em outra empresa não exige mudar código, só apontar os IDs/seletores das páginas HTML dos equipamentos. Isso é o **perfil de seletores** (`config/printer_selectors.json`), administrado em **Configurações → Perfis de seletores**. A coleta usa exclusivamente o perfil associado à impressora no cadastro (campo Fabricante); perfil ausente ou inválido gera erro explícito de perfil, sem aplicar regra de outro fabricante e sem fingir online.
+O Printers é universal: instalar em outra empresa não exige mudar código, só apontar os IDs/seletores das páginas HTML dos equipamentos. Isso é o **perfil de seletores** gravado no banco, administrado em **Configurações → Perfis de seletores**. A coleta usa exclusivamente o perfil associado à impressora no cadastro (campo Fabricante); perfil ausente ou inválido gera erro explícito de perfil, sem aplicar regra de outro fabricante e sem fingir online.
 
 ### O que um perfil declara
 
@@ -173,7 +177,7 @@ O Printers é universal: instalar em outra empresa não exige mudar código, só
 - **Home**: seletores dos blocos de suprimento, nome, nível (atributo/style com máximo), contêiner e texto do monitor de status e regex de estados normais.
 - **Login** (opcional): formulário, campos de usuário/senha, botão e opção selecionada. Login só-GET é último recurso declarado.
 - **Manutenção** (opcional): caminho ou localização por link, conteúdo, grupos, rótulos/valores, tabela de erros (`errorTableEnabled`), contadores e vida útil restante.
-- **`consumablesSource`**: fonte dos níveis de consumíveis, `home` (padrão, compatível com perfis antigos) ou `maintenance`. Equipamentos Brother exibem os % na página de manutenção, então o perfil Brother usa `maintenance`: os níveis vêm da página de manutenção já buscada, sem requisição extra. Se a manutenção exigir login e a autenticação falhar, os níveis somem da coleta — o cadastro precisa marcar corretamente se a manutenção exige login. Quando a manutenção não traz nenhum percentual (ex.: tanque de tinta), o nível lido na home é mantido em vez de apagado; equipamento que não expõe nível em lugar nenhum fica sem consumível monitorado, sem percentual inventado. O contador de páginas de cada coleta bem-sucedida é gravado em observação própria (`data/history/printers/<serial>/counter_observations.json`), fora das partições de consumível, para a produção mensal existir também nessas impressoras.
+- **`consumablesSource`**: fonte dos níveis de consumíveis, `home` (padrão, compatível com perfis antigos) ou `maintenance`. Equipamentos Brother exibem os % na página de manutenção, então o perfil Brother usa `maintenance`: os níveis vêm da página de manutenção já buscada, sem requisição extra. Se a manutenção exigir login e a autenticação falhar, os níveis somem da coleta — o cadastro precisa marcar corretamente se a manutenção exige login. Quando a manutenção não traz nenhum percentual (ex.: tanque de tinta), o nível lido na home é mantido em vez de apagado; equipamento que não expõe nível em lugar nenhum fica sem consumível monitorado, sem percentual inventado. O contador de páginas de cada coleta bem-sucedida é gravado em observação própria na tabela de contador do banco, fora das observações de consumível, para a produção mensal existir também nessas impressoras.
 - **Catálogo**: tipos/cores de consumíveis declarados como dado; identidade canônica é tipo+cor (toner sem cor é o preto), para home e manutenção não duplicarem o mesmo suprimento.
 
 ### Alternativas com ponto e vírgula
@@ -188,7 +192,7 @@ A tela de perfis exporta e importa CSV pensado para agents preencherem, não par
 - **Exportar perfil atual**: o perfil selecionado no mesmo formato.
 - **Importar CSV**: uma linha por campo — `profile_id,section,field,value,required,type,description,example` — preencher só `value` (e `profile_id`, igual em todas as linhas). Vários perfis no mesmo arquivo repetindo linhas com outro `profile_id`. Booleanos como `true/false`, listas separadas por `|`, regex Python case-insensitive (padrões de nível exigem grupo 1 numérico), seção opcional ausente via `enabled=false`.
 - A importação valida tudo no servidor antes de salvar, com erro citando linha e campo. Perfil existente **não** é sobrescrito sem confirmação explícita (overwrite). Atenção: a importação usa o que está no arquivo — nome exibido e `id` do CSV mandam, não o formulário da tela. Para criar perfil novo a partir de outro, troque `profile_id`, `profile.id` e `profile.name` no CSV.
-- **Backup automático**: todo salvamento de perfis — import com overwrite ou salvar pela tela — gera antes cópia datada em `config/backups/printer_selectors-<data>.json`, retenção das últimas 20; falha de backup aborta o salvamento. Sobrescrever nunca é irreversível.
+- **Backup automático**: todo salvamento de perfis — import com overwrite ou salvar pela tela — gera antes cópia da versão anterior no banco (`profileBackups`), retenção das últimas 20; falha de backup aborta o salvamento. Sobrescrever nunca é irreversível.
 
 ## Tema, status e permissões (resumo)
 

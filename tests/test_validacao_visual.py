@@ -108,10 +108,12 @@ class ContratosVisuaisTests(unittest.TestCase):
             self.assertIn("PrintersShell?.fetch", text, name)
 
     def test_arquivo_derivado_ausente_nao_derruba_painel(self):
-        self.assertIn("data/inventory/index.json').catch(()=>({pools:[]}))",
+        self.assertIn("/api/stock?include=purchases,analysis",
                       self._text("toner_dashboard.html"))
         relatorios = self._text("consumables_dashboard.html")
-        self.assertIn("jsonAt(printer.replacementsFile).catch(() => ({events: []}))", relatorios)
+        self.assertIn("api/consumables-report", relatorios)
+        self.assertIn("api/consumables-observations", relatorios)
+        self.assertNotIn("data/history", relatorios)
         self.assertNotIn("initialize_history.py", relatorios)
         self.assertNotIn("consumables_collector.py", relatorios)
 
@@ -323,7 +325,8 @@ class TemaModoTests(unittest.TestCase):
             self.assertEqual(("roxo", "light"), (effective["preset"], effective["mode"]))
             # Sem pessoal: global; fábrica sem arquivo: sistema.
             self.assertEqual("dark", load_effective_theme(root, "outro")["mode"])
-            (root / "config" / "theme_config.json").unlink()
+            from printers44.storage import set_document
+            set_document(root, "theme", None)
             self.assertEqual("system", load_theme(root)["mode"])
         # Stylesheet: claro sem dark, escuro forçado, sistema via media query.
         base = {"preset": "printers"}

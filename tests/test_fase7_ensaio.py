@@ -261,6 +261,7 @@ EXPECTED_COUNTS = {
     "profile": 2, "printer": 5, "credential": 2, "consumable_catalog": 5,
     "observation": 15, "replacement_event": 4, "stock_pool": 4,
     "stock_unit": 8, "derived_state": 9, "quarantine": 3,
+    "counter_observation": 0,
 }
 
 
@@ -391,6 +392,18 @@ class EnsaioCompletoTests(unittest.TestCase):
 
         # Segunda migração é no-op marcado, não reconciliação eterna.
         self.assertEqual("already_migrated", migrate(self.root)["status"])
+        # v5 falha fechado com quarentena: para o ensaio de coleta, os
+        # registros ilegíveis são corrigidos/removidos no legado e a
+        # subida remigra+arquiva (backup acima preserva o original).
+        (self.root / "data/history/printers/SYN-101/readings/quebrado.json").unlink()
+        black_path = self.root / "data/history/printers/SYN-101/readings/black.json"
+        black = json.loads(black_path.read_text("utf-8"))
+        black["observations"] = [o for o in black["observations"] if o.get("level", 0) <= 100]
+        black_path.write_text(json.dumps(black), "utf-8")
+        pool_path = self.root / "data/inventory/consumables/black/pool-black-a.json"
+        pool_data = json.loads(pool_path.read_text("utf-8"))
+        pool_data["purchases"] = [u for u in pool_data["purchases"] if isinstance(u.get("amountPaid"), (int, float))]
+        pool_path.write_text(json.dumps(pool_data), "utf-8")
 
         # 4) Ciclo de coleta SIMULADO pelo pipeline real, sem rede.
         session = FakeSession()
@@ -423,15 +436,16 @@ class EnsaioCompletoTests(unittest.TestCase):
         self.assertEqual("offline", collected["SYN-104"]["errorKind"])
         self.assertTrue(session.requested)  # só URLs sintéticas 192.0.2.x
         self.assertTrue(all("192.0.2." in url for url in session.requested))
-        # Novas leituras gravadas no caminho quente (JSON): 101 black,
+        # Novas leituras gravadas no banco: 101 black,
         # 102 preto/ciano/drum, 103 black = 5; offline não vira zero.
         self.assertGreaterEqual(result.context["record"]["observationsAdded"], 5)
-        latest104 = json.loads((self.root / "data/history/printers/SYN-104"
-                                / "latest.json").read_text("utf-8"))
-        self.assertEqual("offline", latest104["status"])
-        self.assertTrue((self.root / "data" / "home_summary.json").is_file())
-        self.assertTrue((self.root / "data/history/printers/SYN-101"
-                         / "consumables_analysis.json").is_file())
+        with CanonicalStore.open_for_root(self.root) as store:
+            latest104 = store.get_derived_state("printer_snapshot", "SYN-104").payload
+            self.assertEqual("offline", latest104["status"])
+            self.assertIsNotNone(store.get_derived_state("home_summary"))
+            self.assertIsNotNone(store.get_derived_state("consumables_analysis", "SYN-101"))
+        self.assertFalse((self.root / "data" / "home_summary.json").exists())
+        self.assertFalse((self.root / "data/history/printers/SYN-101" / "consumables_analysis.json").exists())
 
         # 5) API em raiz temporária: painéis conferidos.
         from printers44.printers_app import make_http_server
@@ -453,7 +467,8 @@ class EnsaioCompletoTests(unittest.TestCase):
             status, health = get("/api/health")
             self.assertEqual(200, status)
             self.assertEqual("ok", health["status"])
-            self.assertEqual("4.5.0-dev", health["version"])
+            self.assertEqual("5.0.0", health["version"])
+            self.assertEqual("sqlite", health["storageBackend"])
 
             status, catalog = get("/api/catalog")
             self.assertEqual(200, status)
@@ -575,10 +590,11 @@ class GateDocsTests(unittest.TestCase):
         self.assertIn("NÃO", gate)
         self.assertIn("cutover", gate.lower())
         changelog = (PROJECT_ROOT / "CHANGELOG.md").read_text("utf-8")
-        self.assertIn("4.5.0-dev", changelog)
+        self.assertIn("5.0.0", changelog)
         readme = (PROJECT_ROOT / "README.md").read_text("utf-8")
-        self.assertIn("4.5.0-dev", readme)
-        self.assertIn("cutover", readme.lower())
+        self.assertIn("5.0.0", readme)
+        self.assertIn("fonte única", readme.lower())
+        self.assertIn("rollback", readme.lower())
 
 
 if __name__ == "__main__":

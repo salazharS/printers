@@ -171,6 +171,9 @@ class AliasDedupeTests(unittest.TestCase):
 
 class CorruptLatestTests(unittest.TestCase):
     def test_write_heals_corrupt_or_non_dict_latest(self):
+        # v5: JSON legado corrompido é quarentena + falha fechada;
+        # nada é apagado nem o serviço sobe perdendo dado em silêncio.
+        from printers44.storage import StorageMigrationError
         for payload in ("{corrompido", "[1, 2]", '"texto"', "42"):
             with tempfile.TemporaryDirectory() as temporary:
                 root = Path(temporary)
@@ -182,15 +185,14 @@ class CorruptLatestTests(unittest.TestCase):
                     json.dumps({"printers": [{
                         "serial": "SYN-1",
                         "snapshotFile": "printers/SYN-1/latest.json"}]}))
-                write_latest_snapshots([{
-                    "serial": "SYN-1", "status": "online",
-                    "lastUpdate": "2026-12-22 10:00:00",
-                    "toners": [{"name": "Black", "level": 75}],
-                    "maintenance": {"sections": [], "errorHistory": []}}],
-                    root=root)
-                saved = read_latest_snapshots(root=root)[0]
-                self.assertEqual(saved["status"], "online", payload)
-                self.assertEqual(saved["toners"][0]["level"], 75, payload)
+                with self.assertRaises(StorageMigrationError, msg=payload):
+                    write_latest_snapshots([{
+                        "serial": "SYN-1", "status": "online",
+                        "lastUpdate": "2026-12-22 10:00:00",
+                        "toners": [{"name": "Black", "level": 75}],
+                        "maintenance": {"sections": [], "errorHistory": []}}],
+                        root=root)
+                self.assertTrue((folder / "latest.json").exists(), payload)
 
 
 class CredentialUrlTests(unittest.TestCase):

@@ -1,10 +1,8 @@
 """Política e configuração regional como dado (Fase 3).
 
-Precedência de leitura (documentada, única):
-1. registro ``policy`` da base canônica, se o banco já existir;
-2. ``config/policy.json`` editável da instalação
-   (``{"name": "default", "values": {...}}`` ou só o objeto de valores);
-3. seed ``seeds/default_policy.json`` (limiares/regional/ECO atuais).
+Precedência de leitura (v5, fonte única):
+1. registro ``policy`` do banco canônico;
+2. seed ``seeds/default_policy.json`` (limiares/regional/ECO atuais).
 
 Valores parciais são completados pelo seed, então editar um limiar não
 exige repetir os demais. Nenhum limiar mora neste módulo.
@@ -39,29 +37,20 @@ def _merged(values) -> Policy:
 
 
 def load_policy(root=None) -> Policy:
-    """Carrega a política da instalação; sem dado próprio, o seed."""
+    """Política do banco canônico; sem registro próprio, o seed."""
     if root is not None:
-        root = Path(root)
-        # 1) Base canônica existente (nunca cria banco só para ler política).
-        try:
-            from .canonical_store import CanonicalStore, canonical_db_path
-            if canonical_db_path(root).is_file():
-                with CanonicalStore.open_for_root(root) as store:
-                    stored = store.get_policy("default")
-                if stored is not None and stored.values:
-                    return _merged(dict(stored.values))
-        except Exception:
-            pass  # política ilegível no banco não derruba a coleta: cai p/ arquivo/seed
-        # 2) Arquivo editável da instalação.
-        path = root / "config" / "policy.json"
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            data = None
-        if isinstance(data, dict):
-            values = data.get("values") if isinstance(data.get("values"), dict) else data
-            return _merged(values)
+        from .storage import open_store
+        with open_store(root) as store:
+            stored = store.get_policy("default")
+        if stored is not None and stored.values:
+            return _merged(dict(stored.values))
     return default_policy()
+
+
+def save_policy(root, values) -> Policy:
+    from .storage import open_store
+    with open_store(root) as store:
+        return store.set_policy(Policy(name="default", values=dict(values)))
 
 
 def policy_payload(policy: Policy) -> dict:

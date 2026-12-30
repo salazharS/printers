@@ -80,34 +80,34 @@ def _log_collection_error(printer, stage, error, root=None):
         pass
 
 def load_config(root=None):
-    """Carrega as credenciais locais usadas na coleta HTTP."""
+    """Config de coleta do banco + credenciais DPAPI/env."""
     root = root or get_app_path()
-    try:
-        with open(os.path.join(root, "config", "config.json"), "r", encoding="utf-8") as f:
-            config = json.load(f)
-    except FileNotFoundError:
+    from .storage import get_document
+    config = get_document(root, "legacyConfig", {})
+    if not isinstance(config, dict):
         config = {}
-    auth = config.setdefault("auth", {})
+    config = dict(config)
+    auth = dict(config.get("auth") or {})
     auth.setdefault("username_env", "PRINTER_USERNAME")
     auth.setdefault("password_env", "PRINTER_PASSWORD")
+    auth.pop("username", None)
+    auth.pop("password", None)
     from .secret_storage import read_printer_credentials
     credentials = read_printer_credentials(root)
     auth["username"] = credentials.get("username", "")
     auth["password"] = credentials.get("password", "")
-    # Credenciais em claro não são aceitas a partir do config.json.
+    config["auth"] = auth
     return config
 
-def load_printer_data(filename="printer_data.json"):
-    """Carrega os dados das impressoras do arquivo JSON"""
-    try:
-        with open(os.path.join(get_app_path(), "config", filename), "r", encoding='utf-8') as f:
-            return json.load(f)
-    except FileNotFoundError:
-        _emit(f"Arquivo {filename} não encontrado!")
-        return []
-    except json.JSONDecodeError:
-        _emit(f"Erro ao ler o arquivo {filename}!")
-        return []
+
+def load_printer_data(filename=None, root=None):
+    """Cadastro ativo do banco. ``filename`` é compatibilidade ignorada."""
+    root = root or get_app_path()
+    from .storage import open_store
+    with open_store(root) as store:
+        return [item for item in store.list_printer_records()
+                if item.get("active", True)]
+
 
 def save_collected_data(data):
     """Salva um retrato por impressora na partição correspondente."""
@@ -711,6 +711,8 @@ def main(sink=None):
 def _main():
     _emit("Iniciando coleta de dados das impressoras...")
     
+    from .storage import ensure_storage
+    ensure_storage(get_app_path())
     printers = load_printer_data()
     
     if not printers:
@@ -743,10 +745,10 @@ def _main():
     settings = CollectionSettings.from_sources(policy, config)
     interval = 60
     try:
-        with open(os.path.join(app_path, "config", "service_config.json"),
-                  encoding="utf-8") as handle:
-            interval = int(json.load(handle).get("collectionIntervalMinutes", 60))
-    except (OSError, ValueError, json.JSONDecodeError):
+        from .app_config import load_settings
+        interval = int(load_settings(app_path)["service"].get(
+            "collectionIntervalMinutes", 60))
+    except (TypeError, ValueError):
         pass
     run_id = deterministic_run_id(interval_minutes=max(5, interval))
 

@@ -14,6 +14,7 @@ cofre (DPAPI), nunca em texto claro nesta base.
 from __future__ import annotations
 
 import hashlib
+import os
 import json
 import re
 import sqlite3
@@ -39,7 +40,7 @@ from .domain_types import (
     parse_instant,
 )
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 DB_FILENAME = "printers.sqlite3"
 
 
@@ -207,12 +208,40 @@ CREATE INDEX IF NOT EXISTS derived_state_latest
     ON derived_state (kind, scope, generation DESC);
 """
 
-MIGRATIONS = ((1, _MIGRATION_1), (2, _MIGRATION_2))
+_MIGRATION_3 = """
+ALTER TABLE profile ADD COLUMN extra_json TEXT NOT NULL DEFAULT '{}';
+CREATE TABLE IF NOT EXISTS counter_observation (
+    id INTEGER PRIMARY KEY,
+    printer_id INTEGER NOT NULL REFERENCES printer(id) ON DELETE CASCADE,
+    collected_at TEXT NOT NULL,
+    page_counter INTEGER NOT NULL CHECK (page_counter >= 0),
+    run_id TEXT NOT NULL DEFAULT '',
+    extra_json TEXT NOT NULL DEFAULT '{}'
+);
+CREATE UNIQUE INDEX IF NOT EXISTS counter_observation_run_unique
+    ON counter_observation (printer_id, run_id) WHERE run_id <> '';
+CREATE INDEX IF NOT EXISTS counter_observation_printer_time
+    ON counter_observation (printer_id, collected_at);
+CREATE TABLE IF NOT EXISTS idempotency_record (
+    operation TEXT NOT NULL,
+    idempotency_key TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,
+    result_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (operation, idempotency_key)
+);
+CREATE INDEX IF NOT EXISTS observation_collected_desc
+    ON observation (collected_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS observation_key_time
+    ON observation (consumable_key, collected_at);
+"""
+
+MIGRATIONS = ((1, _MIGRATION_1), (2, _MIGRATION_2), (3, _MIGRATION_3))
 
 _ENTITY_TABLES = (
     "settings", "profile", "printer", "credential", "consumable_catalog",
     "observation", "replacement_event", "stock_pool", "stock_unit",
-    "policy", "derived_state", "quarantine",
+    "policy", "derived_state", "quarantine", "counter_observation",
 )
 
 
@@ -280,6 +309,11 @@ class CanonicalStore:
         self._tx_depth = 0
         try:
             self._migrate()
+            if os.name != "nt" and str(self.path) != ":memory:":
+                try:
+                    os.chmod(self.path, 0o600)
+                except OSError:
+                    pass
         except BaseException:
             self._conn.close()
             raise
@@ -337,6 +371,10 @@ class CanonicalStore:
         current = self._conn.execute("PRAGMA user_version").fetchone()[0]
         if current < SCHEMA_VERSION:
             self._conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+
+    @property
+    def connection(self):
+        return self._conn
 
     @property
     def schema_version(self) -> int:
@@ -431,6 +469,11 @@ class CanonicalStore:
                 (state.kind, state.scope, _dumps(dict(state.payload)),
                  format_instant(state.calculated_at), state.generation),
             )
+            # Derivado é retrato, não histórico: mantém só as últimas
+            # gerações por (kind, scope) para o banco não crescer a cada coleta.
+            self._conn.execute(
+                "DELETE FROM derived_state WHERE kind = ? AND scope = ? "
+                "AND generation <= ? - 3", (kind, scope, state.generation))
         return state
 
     def get_derived_state(self, kind: str, scope: str = "") -> Optional[DerivedState]:
@@ -444,13 +487,14 @@ class CanonicalStore:
                             calculated_at=parse_instant(row[2]), generation=row[3])
 
     # -- profile / printer / credential / catalog --------------------------
-    def upsert_profile(self, profile: Profile) -> Profile:
+    def upsert_profile(self, profile: Profile, extra: Optional[dict] = None) -> Profile:
         with self.transaction():
             self._conn.execute(
-                "INSERT INTO profile (id, name, selectors_json) VALUES (?, ?, ?) "
+                "INSERT INTO profile (id, name, selectors_json, extra_json) VALUES (?, ?, ?, ?) "
                 "ON CONFLICT(id) DO UPDATE SET name=excluded.name, "
-                "selectors_json=excluded.selectors_json",
-                (profile.id, profile.name, _dumps(dict(profile.selectors))),
+                "selectors_json=excluded.selectors_json, extra_json=excluded.extra_json",
+                (profile.id, profile.name, _dumps(dict(profile.selectors)),
+                 _dumps(extra or {})),
             )
         return profile
 
@@ -459,6 +503,29 @@ class CanonicalStore:
             Profile(id=row[0], name=row[1], selectors=json.loads(row[2]))
             for row in self._conn.execute("SELECT id, name, selectors_json FROM profile ORDER BY id")
         ]
+
+    def list_profile_records(self) -> list:
+        """Perfis no formato legado (dict completo do fabricante)."""
+        records = []
+        for row in self._conn.execute(
+                "SELECT id, name, selectors_json, extra_json FROM profile ORDER BY id"):
+            extra = json.loads(row[3] or "{}")
+            if isinstance(extra, dict) and extra.get("id"):
+                records.append(extra)
+            else:
+                records.append({"id": row[0], "name": row[1],
+                                "selectors": json.loads(row[2])})
+        return records
+
+    def replace_profile_records(self, records: list) -> None:
+        with self.transaction():
+            self._conn.execute("DELETE FROM profile")
+            for item in records:
+                self._conn.execute(
+                    "INSERT INTO profile (id, name, selectors_json, extra_json) "
+                    "VALUES (?, ?, ?, ?)",
+                    (str(item.get("id") or ""), str(item.get("name") or ""),
+                     _dumps(item.get("selectors") or {}), _dumps(item)))
 
     def upsert_printer(self, printer: Printer) -> Printer:
         """Insere/atualiza preservando o id interno (identidade imutável)."""
@@ -801,6 +868,413 @@ class CanonicalStore:
                 "source_fingerprint=excluded.source_fingerprint, "
                 "completed_at=excluded.completed_at, report_json=excluded.report_json",
                 (source_fingerprint, _now_iso(), _dumps(report)))
+
+    # -- registros legados (dict) sobre as tabelas canônicas ----------------
+    # A v5 lê/grava só no banco; os dicts são o formato de domínio que as
+    # telas e regras já conhecem, reconstruídos das colunas + extra_json.
+
+    def list_printer_records(self, active_only: bool = False) -> list:
+        records = []
+        for printer in self.list_printers(active_only=active_only):
+            record = dict(printer.extra) if isinstance(printer.extra, dict) else {}
+            record.update({
+                "id": printer.id, "serial": printer.serial,
+                "name": printer.name or record.get("name") or printer.serial,
+                "model": printer.model or record.get("model") or "",
+                "location": printer.location or record.get("location") or "",
+                "printerPoolId": printer.printer_pool_id or record.get("printerPoolId") or "",
+                "printerPoolName": printer.printer_pool_name or record.get("printerPoolName") or "",
+                "active": printer.active,
+            })
+            if printer.profile_id and not record.get("manufacturer"):
+                record["manufacturer"] = printer.profile_id
+            records.append(record)
+        return records
+
+    def upsert_printer_record(self, record: dict, active: Optional[bool] = None):
+        serial = str(record.get("serial") or "").strip()
+        if not serial:
+            raise DomainError("Impressora sem serial não entra no banco.")
+        existing = self.get_printer_by_serial(serial)
+        manufacturer = str(record.get("manufacturer") or "").strip().casefold()
+        printer = Printer(
+            id=record.get("id") if isinstance(record.get("id"), int) else None,
+            serial=serial,
+            name=str(record.get("name") or serial),
+            short_name=str(record.get("shortName") or ""),
+            model=str(record.get("model") or ""),
+            profile_id=manufacturer or (existing.profile_id if existing else ""),
+            location=str(record.get("location") or ""),
+            node_name=str(record.get("nodeName") or ""),
+            asset_tag=str(record.get("assetTag") or ""),
+            mac_address=str(record.get("macAddress") or ""),
+            ip=str(record.get("ip") or ""),
+            base_url=str(record.get("baseUrl") or ""),
+            maintenance_path=str(record.get("maintenancePath") or ""),
+            maintenance_auth_required=bool(record.get("maintenanceAuthRequired")),
+            printer_pool_id=str(record.get("printerPoolId") or ""),
+            printer_pool_name=str(record.get("printerPoolName") or ""),
+            active=(existing.active if existing else False) if active is None else bool(active),
+            extra=dict(record),
+        )
+        return self.upsert_printer(printer)
+
+    def sync_printer_registry(self, records: list) -> None:
+        """Cadastro ativo = exatamente estes seriais; histórico é preservado."""
+        with self.transaction():
+            active_serials = set()
+            for record in records:
+                saved = self.upsert_printer_record(record, active=True)
+                active_serials.add(saved.serial.casefold())
+            for printer in self.list_printers():
+                if printer.active and printer.serial.casefold() not in active_serials:
+                    self._conn.execute(
+                        "UPDATE printer SET active = 0 WHERE id = ?", (printer.id,))
+
+    def set_printer_active(self, serial: str, active: bool) -> None:
+        with self.transaction():
+            self._conn.execute(
+                "UPDATE printer SET active = ? WHERE serial = ? COLLATE NOCASE",
+                (int(active), str(serial)))
+
+    def ensure_printer(self, serial: str, name: str = "", model: str = "",
+                       location: str = "", printer_id=None):
+        existing = self.get_printer_by_serial(serial)
+        if existing is not None:
+            return existing
+        return self.upsert_printer_record(
+            {"id": printer_id, "serial": serial, "name": name or serial,
+             "model": model or "", "location": location or ""}, active=False)
+
+    # observações / contador / trocas em dict
+    def insert_observation_dict(self, printer_id: int, observation: dict):
+        from .domain_types import parse_legacy_instant
+        collected = parse_legacy_instant(observation.get("collectedAt"), "collectedAt")
+        return self.add_observation(Observation(
+            printer_id=printer_id,
+            consumable_key=str(observation.get("key") or observation.get("consumableKey") or ""),
+            collected_at=collected, level=observation.get("level"),
+            page_counter=observation.get("pageCounter"),
+            run_id=str(observation.get("runId") or ""),
+            source=str(observation.get("source") or ""), extra=dict(observation)))
+
+    def observations_for(self, printer_id: int, consumable_key: Optional[str] = None) -> list:
+        sql = "SELECT extra_json FROM observation WHERE printer_id = ?"
+        params: list = [printer_id]
+        if consumable_key:
+            sql += " AND consumable_key = ?"
+            params.append(consumable_key)
+        sql += " ORDER BY collected_at, id"
+        return [json.loads(row[0]) for row in self._conn.execute(sql, params)]
+
+    def latest_observation(self, printer_id: int, consumable_key: str):
+        row = self._conn.execute(
+            "SELECT extra_json FROM observation WHERE printer_id = ? "
+            "AND consumable_key = ? ORDER BY collected_at DESC, id DESC LIMIT 1",
+            (printer_id, consumable_key)).fetchone()
+        return None if row is None else json.loads(row[0])
+
+    def insert_counter_dict(self, printer_id: int, observation: dict):
+        from .domain_types import parse_legacy_instant
+        collected = parse_legacy_instant(observation.get("collectedAt"), "collectedAt")
+        with self.transaction():
+            cur = self._conn.execute(
+                "INSERT OR IGNORE INTO counter_observation "
+                "(printer_id, collected_at, page_counter, run_id, extra_json) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (printer_id, format_instant(collected),
+                 int(observation["pageCounter"]),
+                 str(observation.get("runId") or ""), _dumps(dict(observation))))
+            return int(cur.lastrowid) if cur.rowcount else None
+
+    def counter_observations_for(self, printer_id: int) -> list:
+        return [json.loads(row[0]) for row in self._conn.execute(
+            "SELECT extra_json FROM counter_observation WHERE printer_id = ? "
+            "ORDER BY collected_at, id", (printer_id,))]
+
+    def latest_counter_observation(self, printer_id: int):
+        row = self._conn.execute(
+            "SELECT extra_json FROM counter_observation WHERE printer_id = ? "
+            "ORDER BY collected_at DESC, id DESC LIMIT 1", (printer_id,)).fetchone()
+        return None if row is None else json.loads(row[0])
+
+    def insert_event_dict(self, printer_id: int, event: dict):
+        from .domain_types import parse_legacy_instant
+        detected = parse_legacy_instant(event.get("detectedAt"), "detectedAt")
+        date_status = str(event.get("dateStatus") or ("known" if detected else "unknown"))
+        if date_status == "unknown":
+            detected = None
+        return self.add_replacement_event(ReplacementEvent(
+            event_id=str(event.get("eventId") or ""), printer_id=printer_id,
+            consumable_key=str(event.get("consumableKey") or ""),
+            type=str(event.get("type") or "replacement_detected"),
+            detected_at=detected,
+            registered_at=parse_legacy_instant(event.get("registeredAt"), "registeredAt"),
+            date_status=date_status,
+            manual_entry=bool(event.get("manualEntry")
+                              or event.get("type") == "replacement_registered"),
+            previous_level=event.get("previousLevel"),
+            current_level=event.get("currentLevel"),
+            page_counter=event.get("pageCounter"),
+            pages_since_previous=event.get("pagesSincePreviousReplacement"),
+            pages_cycle_status=str(event.get("pagesCycleStatus") or "unknown"),
+            pages_calculation_source=str(event.get("pagesCalculationSource")
+                                         or "no_counter_baseline"),
+            previous_event_id=event.get("previousReplacementEventId") or None,
+            counter_reset_suspected=bool(event.get("counterResetSuspected")),
+            extra=dict(event)))
+
+    def events_for(self, printer_id: Optional[int] = None,
+                   consumable_key: Optional[str] = None) -> list:
+        sql = "SELECT extra_json FROM replacement_event WHERE 1 = 1"
+        params: list = []
+        if printer_id is not None:
+            sql += " AND printer_id = ?"
+            params.append(printer_id)
+        if consumable_key:
+            sql += " AND consumable_key = ?"
+            params.append(consumable_key)
+        sql += " ORDER BY COALESCE(detected_at, registered_at, ''), id"
+        return [json.loads(row[0]) for row in self._conn.execute(sql, params)]
+
+    def get_event_dict(self, event_id: str):
+        row = self._conn.execute(
+            "SELECT printer_id, extra_json FROM replacement_event WHERE event_id = ?",
+            (str(event_id),)).fetchone()
+        return None if row is None else (int(row[0]), json.loads(row[1]))
+
+    def update_event_dict(self, printer_id: int, event: dict) -> None:
+        with self.transaction():
+            self._conn.execute("DELETE FROM replacement_event WHERE event_id = ?",
+                               (str(event.get("eventId") or ""),))
+            self.insert_event_dict(printer_id, event)
+
+    def delete_event(self, event_id: str) -> bool:
+        with self.transaction():
+            cur = self._conn.execute(
+                "DELETE FROM replacement_event WHERE event_id = ?", (str(event_id),))
+            return bool(cur.rowcount)
+
+    # derivado / idempotência
+    def latest_derived_by_scope(self, kind: str) -> dict:
+        result = {}
+        for row in self._conn.execute(
+                "SELECT scope, payload_json FROM derived_state WHERE kind = ? "
+                "ORDER BY scope, generation", (kind,)):
+            result[row[0]] = json.loads(row[1])
+        return result
+
+    def delete_derived_state(self, kind: str, scope: str = "") -> None:
+        with self.transaction():
+            self._conn.execute(
+                "DELETE FROM derived_state WHERE kind = ? AND scope = ?", (kind, scope))
+
+    def get_idempotency(self, operation: str, key: str):
+        row = self._conn.execute(
+            "SELECT fingerprint, result_json FROM idempotency_record "
+            "WHERE operation = ? AND idempotency_key = ?", (operation, key)).fetchone()
+        return None if row is None else (row[0], json.loads(row[1]))
+
+    def put_idempotency(self, operation: str, key: str, fingerprint: str,
+                        result: Any) -> None:
+        with self.transaction():
+            self._conn.execute(
+                "INSERT OR REPLACE INTO idempotency_record "
+                "(operation, idempotency_key, fingerprint, result_json, created_at) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (operation, key, fingerprint, _dumps(result), _now_iso()))
+            self._conn.execute(
+                "DELETE FROM idempotency_record WHERE rowid IN "
+                "(SELECT rowid FROM idempotency_record "
+                "ORDER BY created_at DESC, rowid DESC LIMIT -1 OFFSET 500)")
+
+    # estoque em dict (pool com purchases), como as regras já consomem
+    def load_pool_records(self, consumable_key: Optional[str] = None) -> list:
+        pools = []
+        for pool in self.list_stock_pools():
+            if consumable_key and pool.consumable_key != consumable_key:
+                continue
+            record = dict(pool.extra) if isinstance(pool.extra, dict) else {}
+            record.update({
+                "schemaVersion": 1, "poolId": pool.legacy_pool_id or f"pool-{pool.id}",
+                "consumableKey": pool.consumable_key,
+                "consumableName": record.get("consumableName") or pool.consumable_key,
+                "brand": pool.brand, "model": pool.model,
+                "allocationType": pool.scope_type, "stockScopeType": pool.scope_type,
+                "targetPrinterPoolId": pool.target_printer_pool_id,
+                "targetPrinterPoolName": pool.target_printer_pool_name,
+                "targetPrinterSerial": pool.target_printer_serial,
+                "targetPrinterModel": pool.target_printer_model,
+                "referencePrinterModel": pool.reference_printer_model,
+                "compatiblePrinterModels": list(pool.compatible_printer_models),
+                "path": f"db://stock_pool/{pool.legacy_pool_id or pool.id}",
+                "purchases": [],
+            })
+            for unit in self.list_stock_units(pool.id):
+                item = dict(unit.extra) if isinstance(unit.extra, dict) else {}
+                item.update({
+                    "id": unit.unit_id, "brand": unit.brand, "model": unit.model,
+                    "amountPaid": unit.amount_paid_cents / 100,
+                    "purchaseDate": unit.purchase_date.isoformat(),
+                    "stockStatus": unit.status,
+                })
+                if unit.used_at:
+                    item["usedAt"] = unit.used_at.isoformat()
+                if unit.used_by_serial:
+                    item["usedByPrinterSerial"] = unit.used_by_serial
+                if unit.replacement_event_id:
+                    item["replacementEventId"] = unit.replacement_event_id
+                if unit.discarded_at:
+                    item["discardedAt"] = unit.discarded_at.isoformat()
+                if unit.discard_reason:
+                    item["discardReason"] = unit.discard_reason
+                if unit.movement_source:
+                    item["stockMovementSource"] = unit.movement_source
+                record["purchases"].append(item)
+            pools.append(record)
+        return pools
+
+    def save_pool_records(self, pools: list) -> None:
+        """Substitui pools/unidades numa transação (conjuntos pequenos)."""
+        from .domain_types import parse_date, price_to_cents
+        with self.transaction():
+            self._conn.execute("DELETE FROM stock_unit")
+            self._conn.execute("DELETE FROM stock_pool")
+            for record in pools:
+                scope = str(record.get("stockScopeType")
+                            or record.get("allocationType") or "shared")
+                if scope not in ("shared", "model_specific",
+                                 "printer_pool", "printer_specific"):
+                    scope = "shared"
+                target_serial = str(record.get("targetPrinterSerial") or "")
+                target = self.get_printer_by_serial(target_serial) if target_serial else None
+                extra = {k: v for k, v in record.items()
+                         if k not in ("purchases", "path")}
+                saved = self.upsert_stock_pool(StockPool(
+                    consumable_key=str(record.get("consumableKey") or ""),
+                    brand=str(record.get("brand") or ""),
+                    model=str(record.get("model") or ""), scope_type=scope,
+                    target_printer_pool_id=str(record.get("targetPrinterPoolId") or ""),
+                    target_printer_pool_name=str(record.get("targetPrinterPoolName") or ""),
+                    target_printer_id=target.id if target else None,
+                    target_printer_serial=target_serial,
+                    target_printer_model=str(record.get("targetPrinterModel") or ""),
+                    reference_printer_model=str(record.get("referencePrinterModel") or ""),
+                    compatible_printer_models=tuple(
+                        record.get("compatiblePrinterModels") or ()),
+                    legacy_pool_id=str(record.get("poolId") or ""),
+                    extra=extra))
+                for unit in record.get("purchases") or []:
+                    used_serial = str(unit.get("usedByPrinterSerial") or "")
+                    used_printer = (self.get_printer_by_serial(used_serial)
+                                    if used_serial else None)
+                    unit_id = str(unit.get("id") or "")
+                    if not unit_id:
+                        import uuid
+                        unit_id = uuid.uuid4().hex[:16]
+                        unit = {**unit, "id": unit_id}
+                    self.add_stock_unit(StockUnit(
+                        unit_id=unit_id, pool_id=saved.id,
+                        brand=str(unit.get("brand") or record.get("brand") or ""),
+                        model=str(unit.get("model") or record.get("model") or ""),
+                        amount_paid_cents=price_to_cents(unit.get("amountPaid") or 0),
+                        purchase_date=parse_date(unit.get("purchaseDate")),
+                        status=str(unit.get("stockStatus") or "available"),
+                        used_at=parse_date(unit["usedAt"]) if unit.get("usedAt") else None,
+                        used_by_printer_id=used_printer.id if used_printer else None,
+                        used_by_serial=used_serial,
+                        replacement_event_id=unit.get("replacementEventId") or None,
+                        discarded_at=(parse_date(unit["discardedAt"])
+                                      if unit.get("discardedAt") else None),
+                        discard_reason=str(unit.get("discardReason") or ""),
+                        movement_source=str(unit.get("stockMovementSource") or ""),
+                        extra=dict(unit)))
+
+
+    # consultas do caminho quente (v5)
+    def tracked_consumables(self, printer_id: int) -> list:
+        catalog = {entry.key: entry for entry in self.list_catalog()}
+        result = []
+        for row in self._conn.execute(
+                "SELECT consumable_key, MAX(collected_at) AS latest_at "
+                "FROM observation WHERE printer_id = ? "
+                "GROUP BY consumable_key ORDER BY consumable_key", (printer_id,)):
+            key = row[0]
+            latest = self.latest_observation(printer_id, key) or {}
+            entry = catalog.get(key)
+            item = {"key": key,
+                    "name": latest.get("name") or (entry.name if entry else key),
+                    "_latestAt": row[1] or ""}
+            type_ = latest.get("type") or (entry.type if entry else None)
+            color = latest.get("color") or (entry.color if entry else None)
+            if type_:
+                item["type"] = type_
+            if color:
+                item["color"] = color
+            result.append(item)
+        return result
+
+    def observation_rows(self, printer_id: int, consumable_key=None) -> list:
+        sql = ("SELECT consumable_key, collected_at, level, page_counter, "
+               "run_id, source, extra_json FROM observation "
+               "WHERE printer_id = ?")
+        params = [printer_id]
+        if consumable_key:
+            sql += " AND consumable_key = ?"
+            params.append(consumable_key)
+        sql += " ORDER BY collected_at, id"
+        rows = []
+        for row in self._conn.execute(sql, params):
+            extra = json.loads(row[6] or "{}")
+            rows.append({
+                "key": row[0], "consumableKey": row[0],
+                "name": extra.get("name") or row[0],
+                "type": extra.get("type"), "color": extra.get("color"),
+                "collectedAt": row[1], "level": row[2],
+                "pageCounter": row[3], "runId": row[4], "source": row[5],
+                "serial": extra.get("serial"), "printerName": extra.get("printerName"),
+            })
+        return rows
+
+    def counter_points(self, printer_ids=None) -> list:
+        """Pontos de contador (observações + contador próprio), com serial."""
+        where = ""
+        params = []
+        if printer_ids is not None:
+            ids = [int(item) for item in printer_ids]
+            if not ids:
+                return []
+            where = f"WHERE o.printer_id IN ({','.join('?' * len(ids))})"
+            params = ids
+        sql = f"""
+            SELECT p.serial, o.collected_at, o.page_counter
+            FROM observation o JOIN printer p ON p.id = o.printer_id
+            {where} {'AND' if where else 'WHERE'} o.page_counter IS NOT NULL
+            UNION
+            SELECT p.serial, c.collected_at, c.page_counter
+            FROM counter_observation c JOIN printer p ON p.id = c.printer_id
+            {where.replace('o.printer_id', 'c.printer_id')}
+            ORDER BY 1, 2
+        """
+        return [{"serial": row[0], "collectedAt": row[1], "pageCounter": row[2]}
+                for row in self._conn.execute(sql, (*params, *params))]
+
+    def report_catalogs(self) -> dict:
+        printers = []
+        for record in self.list_printer_records():
+            printers.append({"serial": record.get("serial"),
+                             "name": record.get("name") or record.get("serial"),
+                             "active": bool(record.get("active", True))})
+        supplies = {}
+        for entry in self.list_catalog():
+            supplies[entry.key] = entry.name
+        for row in self._conn.execute(
+                "SELECT DISTINCT consumable_key FROM observation "
+                "UNION SELECT DISTINCT consumable_key FROM replacement_event"):
+            supplies.setdefault(row[0], row[0])
+        return {"printers": printers,
+                "supplies": [{"key": key, "name": supplies[key]}
+                             for key in sorted(supplies)]}
 
     def counts(self) -> dict:
         return {

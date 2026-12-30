@@ -24,6 +24,8 @@ def make_http_server(root=None, host=None, port=None):
     from .authentication import AuthenticationManager
 
     project_root = root or app_root()
+    from .storage import ensure_storage
+    ensure_storage(project_root)
     # Leitura única, já com os padrões de settings_defaults(): sem webHost
     # no arquivo, vale o loopback padrão, não 0.0.0.0.
     service_config = load_settings(project_root)["service"]
@@ -104,7 +106,7 @@ try:
 
         def SvcDoRun(self):
             configure_logging()
-            servicemanager.LogInfoMsg("Printers4.4 iniciado")
+            servicemanager.LogInfoMsg("Printers v5 iniciado")
             self.http = make_http_server()
             threading.Thread(target=self.http.serve_forever, daemon=True).start()
             stop = threading.Event()
@@ -122,7 +124,7 @@ except ImportError:
 def main(argv=None):
     import argparse
     import sys
-    parser = argparse.ArgumentParser(description="Serviço local Printers4.4")
+    parser = argparse.ArgumentParser(description="Serviço local Printers v5")
     parser.add_argument("--console", action="store_true", help="inicia painel e coleta no terminal")
     parser.add_argument("--web-only", action="store_true", help="inicia apenas o servidor web para validação local")
     parser.add_argument("--install-service", action="store_true", help="instala o serviço Windows (requer administrador)")
@@ -150,7 +152,7 @@ def main(argv=None):
         print("Serviço disponível:", PrintersCollectorService._svc_name_)
         return 0
     if PrintersCollectorService is None:
-        raise SystemExit("Suporte a serviço Windows indisponível. Reinstale o pacote completo do Printers4.4.")
+        raise SystemExit("Suporte a serviço Windows indisponível. Reinstale o pacote completo do Printers v5.")
     if args.service:
         import servicemanager
         servicemanager.Initialize()

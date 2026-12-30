@@ -1,7 +1,7 @@
-"""Configuração, tema e caminhos da aplicação (Fase 5).
+"""Configuração, tema e caminhos da aplicação (v5: tudo no SQLite).
 
-Extraído do god module printers_app: constantes, leitura/escrita JSON,
-validação de tema/settings e logging. Sem regra de rota nem de coleta.
+Settings/tema moram na tabela settings do banco canônico; nenhum JSON
+de configuração é lido ou escrito em runtime.
 """
 import json
 import logging
@@ -16,7 +16,7 @@ from urllib.parse import urlparse
 
 PORT = 8964
 # Sem webHost configurado, o painel escuta só neste computador. Expor na rede
-# é decisão explícita em config/service_config.json, nunca omissão.
+# é decisão explícita nas configurações (banco), nunca omissão.
 HOST = "127.0.0.1"
 DEFAULT_INTERVAL_MINUTES = 60
 
@@ -48,43 +48,6 @@ def app_root():
 
 def static_root():
     return os.path.join(getattr(sys, "_MEIPASS", app_root()), "web")
-
-
-def read_json(path, fallback):
-    try:
-        with open(path, "r", encoding="utf-8") as source:
-            return json.load(source)
-    except FileNotFoundError:
-        return fallback
-    except (json.JSONDecodeError, UnicodeDecodeError, OSError):
-        # Arquivo derivado corrompido/ilegível não derruba a API inteira:
-        # quem chama decide reconstruir ou mostrar indisponível.
-        return fallback
-
-
-def write_json_atomic(path, value):
-    import tempfile
-    directory = os.path.dirname(path)
-    os.makedirs(directory, exist_ok=True)
-    fd, temporary = tempfile.mkstemp(prefix=".service_", suffix=".tmp", dir=directory)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as output:
-            json.dump(value, output, ensure_ascii=False, indent=2)
-            output.write("\n")
-            output.flush()
-            os.fsync(output.fileno())
-        os.replace(temporary, path)
-        if os.path.basename(directory) == "config":
-            # A troca atômica perde a ACL específica; arquivos de config/
-            # voltam à ACL restrita (serviço + SYSTEM + Administradores).
-            try:
-                from .secret_storage import restrict_sensitive_file
-                restrict_sensitive_file(path)
-            except (OSError, RuntimeError):
-                logging.exception("Falha ao restringir a ACL de %s", os.path.basename(path))
-    finally:
-        if os.path.exists(temporary):
-            os.remove(temporary)
 
 
 THEME_CONTRAST_PAIRS = (
@@ -180,9 +143,19 @@ def validate_theme(payload):
     return {"preset": "custom", "mode": mode, "colors": cleaned}
 
 
+def _document(root, key, default=None):
+    from .storage import get_document
+    return get_document(root or app_root(), key, default)
+
+
+def _save_document(root, key, value):
+    from .storage import set_document
+    set_document(root or app_root(), key, value)
+
+
 def load_theme(root=None):
     root = root or app_root()
-    raw = read_json(os.path.join(root, "config", "theme_config.json"), THEME_DEFAULT)
+    raw = _document(root, "theme", THEME_DEFAULT)
     # Migra o antigo preset sem descartar as cores de identidade já salvas.
     if isinstance(raw, dict) and raw.get("preset") == "viva":
         raw = {**raw, "preset": "custom"}
@@ -192,15 +165,11 @@ def load_theme(root=None):
         return THEME_DEFAULT
 
 
-def _user_themes_path(root):
-    return os.path.join(root, "config", "user_themes.json")
-
-
 def load_user_theme(root, username):
     """Tema pessoal do usuário (local ou LDAP, pela identidade da sessão)."""
     if not username:
         return None
-    raw = read_json(_user_themes_path(root), {})
+    raw = _document(root, "userThemes", {})
     if not isinstance(raw, dict):
         return None
     theme = raw.get(str(username).strip().casefold())
@@ -215,15 +184,14 @@ def load_user_theme(root, username):
 
 def save_user_theme(root, username, theme):
     """Grava (theme) ou limpa (None) o tema pessoal, preservando os demais."""
-    path = _user_themes_path(root)
-    raw = read_json(path, {})
+    raw = _document(root, "userThemes", {})
     themes = raw if isinstance(raw, dict) else {}
     key = str(username).strip().casefold()
     if theme is None:
         themes.pop(key, None)
     else:
         themes[key] = validate_theme(theme)
-    write_json_atomic(path, themes)
+    _save_document(root, "userThemes", themes)
 
 
 def load_effective_theme(root, username=None):
@@ -315,8 +283,8 @@ def settings_defaults():
 def load_settings(root=None):
     root = root or app_root()
     defaults = settings_defaults()
-    service_config = read_json(os.path.join(root, "config", "service_config.json"), {})
-    access_config = read_json(os.path.join(root, "config", "access_config.json"), {})
+    service_config = _document(root, "service", {})
+    access_config = _document(root, "access", {})
     if not isinstance(service_config, dict):
         service_config = {}
     if not isinstance(access_config, dict):
@@ -340,6 +308,17 @@ def load_settings(root=None):
     if access.get("defaultRole") not in ("viewer", "technician"):
         access["defaultRole"] = "viewer"
     return {"service": service, "access": access}
+
+
+def save_settings(root, settings):
+    """Grava service/access no banco (única fonte da v5)."""
+    root = root or app_root()
+    _save_document(root, "service", settings["service"])
+    _save_document(root, "access", settings["access"])
+
+
+def save_theme(root, theme):
+    _save_document(root or app_root(), "theme", theme)
 
 
 def validate_settings(payload, root=None):

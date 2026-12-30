@@ -26,28 +26,6 @@ class AuthenticationError(ValueError):
     """Falha de login com mensagem segura para exibição ao usuário."""
 
 
-def _write_json_atomic(path, value):
-    directory = os.path.dirname(path)
-    os.makedirs(directory, exist_ok=True)
-    descriptor, temporary = tempfile.mkstemp(prefix=".users_", suffix=".tmp", dir=directory)
-    try:
-        with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as stream:
-            json.dump(value, stream, ensure_ascii=False, indent=2)
-            stream.write("\n")
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(temporary, path)
-        # A troca atômica perde a ACL específica do arquivo anterior.
-        try:
-            from .secret_storage import restrict_sensitive_file
-            restrict_sensitive_file(path)
-        except (OSError, RuntimeError):
-            logging.exception("Falha ao restringir a ACL de %s", os.path.basename(path))
-    finally:
-        if os.path.exists(temporary):
-            os.remove(temporary)
-
-
 def _username_key(value):
     return str(value or "").strip().casefold()
 
@@ -265,20 +243,21 @@ def test_ldap_connection(access, bind_password, sample_username=""):
 
 class AuthenticationManager:
     def __init__(self, root):
-        self.users_path = os.path.join(root, "config", "local_users.json")
+        self.root = root
         self._lock = threading.RLock()
         self._sessions = {}
         self._failures = defaultdict(deque)
 
     def _read_users(self):
-        try:
-            with open(self.users_path, "r", encoding="utf-8") as source:
-                users = json.load(source)
-        except FileNotFoundError:
-            return []
+        from .storage import get_document
+        users = get_document(self.root, "localUsers", [])
         if not isinstance(users, list) or any(not isinstance(user, dict) for user in users):
-            raise RuntimeError("O arquivo local de usuários está inválido; autenticação negada.")
+            raise RuntimeError("Os usuários locais no banco estão inválidos; autenticação negada.")
         return users
+
+    def _write_users(self, users):
+        from .storage import set_document
+        set_document(self.root, "localUsers", users)
 
     def local_admin_exists(self):
         with self._lock:
@@ -299,7 +278,7 @@ class AuthenticationManager:
                 raise AuthenticationError("Esse nome de usuário já está em uso.")
             users.append({"username": username, "provider": "local", "role": "admin", "enabled": True,
                           **_password_record(password)})
-            _write_json_atomic(self.users_path, users)
+            self._write_users(users)
         return {"username": username, "displayName": username, "role": "admin", "provider": "local"}
 
     def _check_rate_limit(self, remote_ip):

@@ -13,7 +13,6 @@ import json
 import os
 import re
 
-from .app_config import write_json_atomic
 from .history_storage import project_path
 
 
@@ -101,35 +100,28 @@ def matches_any(selector, tag):
 
 
 def profile_path(root=None):
-    return os.path.join(project_path(root), "config", "printer_selectors.json")
-
-
-def _atomic_write(path, value):
-    write_json_atomic(path, value)
+    """Compatibilidade: perfis moram no banco (v5), não em arquivo."""
+    return os.path.join(project_path(root), "data", "printers.sqlite3")
 
 
 def load_profiles(root=None):
-    path = profile_path(root)
-    if not os.path.isfile(path):
-        # Primeira execução: semeia o perfil inicial como dado editável,
-        # sem beco sem saída na UI. Depois disso o arquivo manda.
+    from .storage import open_store
+    with open_store(root) as store:
+        records = store.list_profile_records()
+    if not records:
+        # Primeira execução: semeia o perfil inicial como dado editável
+        # no banco, sem beco sem saída na UI.
         from .seeds import initial_profile_seed
         seed = initial_profile_seed()
         if not seed:
-            raise ValueError("Arquivo config/printer_selectors.json não encontrado.")
+            raise ValueError("Nenhum perfil de fabricante configurado.")
         payload = {"schemaVersion": 1, "manufacturers": [seed]}
         validate_profiles(payload)
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        _atomic_write(path, payload)
+        with open_store(root) as store:
+            store.replace_profile_records(payload["manufacturers"])
         return payload["manufacturers"]
-    with open(path, "r", encoding="utf-8") as handle:
-        data = json.load(handle)
-    validate_profiles(data)
-    return data["manufacturers"]
-
-
-_BOOL_STRINGS = {"true": True, "1": True, "sim": True,
-                 "false": False, "0": False, "não": False, "nao": False}
+    validate_profiles({"schemaVersion": 1, "manufacturers": records})
+    return records
 
 
 def _coerce_bool(value, aliases=False):
@@ -384,39 +376,27 @@ def validate_profiles(payload):
 PROFILE_BACKUP_KEEP = 20
 
 
-def _backup_profiles_file(path):
-    """Copia datada do printer_selectors.json atual antes de sobrescrever.
-
-    Import CSV com overwrite e salvamento pela tela passam por aqui:
-    sobrescrever perfil nunca pode ser irreversível (incidente
-    2026-12-22). Retenção: últimas PROFILE_BACKUP_KEEP cópias em
-    config/backups/. Falha de backup aborta o salvamento.
-    """
-    if not os.path.isfile(path):
-        return None
-    import shutil
-    from datetime import datetime
-    backup_dir = os.path.join(os.path.dirname(path), "backups")
-    os.makedirs(backup_dir, exist_ok=True)
-    stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-    target = os.path.join(backup_dir, f"printer_selectors-{stamp}.json")
-    shutil.copy2(path, target)
-    copies = sorted(
-        os.path.join(backup_dir, name) for name in os.listdir(backup_dir)
-        if name.startswith("printer_selectors-") and name.endswith(".json"))
-    for old in copies[:-PROFILE_BACKUP_KEEP]:
-        try:
-            os.remove(old)
-        except OSError:
-            pass
-    return target
-
-
 def save_profiles(payload, root=None):
+    """Grava perfis no banco guardando as últimas versões anteriores.
+
+    Sobrescrever perfil nunca pode ser irreversível (incidente
+    2026-12-22): as últimas PROFILE_BACKUP_KEEP versões ficam no
+    próprio banco (settings.profileBackups).
+    """
     validate_profiles(payload)
-    path = profile_path(root)
-    _backup_profiles_file(path)
-    _atomic_write(path, payload)
+    from .storage import get_document, open_store, set_document
+    try:
+        current = load_profiles(root)
+    except ValueError:
+        current = []
+    if current and current != payload["manufacturers"]:
+        backups = get_document(root, "profileBackups", [])
+        if not isinstance(backups, list):
+            backups = []
+        backups.append(current)
+        set_document(root, "profileBackups", backups[-PROFILE_BACKUP_KEEP:])
+    with open_store(root) as store:
+        store.replace_profile_records(payload["manufacturers"])
     return payload["manufacturers"]
 
 
@@ -443,19 +423,17 @@ def manufacturer_display_name(manufacturer_id, root=None):
     raw = str(manufacturer_id or "").strip()
     if not raw:
         return ""
-    path = profile_path(root)
-    if os.path.isfile(path):
-        try:
-            with open(path, "r", encoding="utf-8") as handle:
-                data = json.load(handle)
-            for profile in data.get("manufacturers") or []:
-                if (isinstance(profile, dict)
-                        and str(profile.get("id") or "").casefold()
-                        == raw.casefold()
-                        and str(profile.get("name") or "").strip()):
-                    return str(profile["name"]).strip()
-        except (OSError, ValueError):
-            pass
+    try:
+        from .storage import open_store
+        with open_store(root) as store:
+            records = store.list_profile_records()
+        for profile in records:
+            if (isinstance(profile, dict)
+                    and str(profile.get("id") or "").casefold() == raw.casefold()
+                    and str(profile.get("name") or "").strip()):
+                return str(profile["name"]).strip()
+    except Exception:
+        pass
     if any(char.isspace() or char.isupper() for char in raw):
         return raw
     return _generic_manufacturer_name(raw)
@@ -482,23 +460,15 @@ def manufacturer_model_subtitle(manufacturer_id, model, root=None):
 
 
 def load_profiles_isolated(root=None):
-    """Perfis válidos + erros por id: um fabricante inválido não derruba a frota.
-
-    Retorna ``(validos, erros)`` onde ``erros`` mapeia id (ou posição) para a
-    mensagem de validação. Arquivo ausente/ilegível continua sendo erro
-    geral (``load_profiles`` semeia/levanta), não isolamento silencioso.
-    """
-    path = profile_path(root)
-    if not os.path.isfile(path):
+    """Perfis válidos + erros por id: um fabricante inválido não derruba a frota."""
+    from .storage import open_store
+    with open_store(root) as store:
+        records = store.list_profile_records()
+    if not records:
         return load_profiles(root), {}
-    with open(path, "r", encoding="utf-8") as handle:
-        data = json.load(handle)
-    if not isinstance(data, dict) or data.get("schemaVersion") != 1 \
-            or not isinstance(data.get("manufacturers"), list):
-        raise ValueError("Estrutura de perfis inválida: schemaVersion deve ser 1.")
     valid, errors = [], {}
     seen_ids, seen_names = set(), set()
-    for position, profile in enumerate(data["manufacturers"]):
+    for position, profile in enumerate(records):
         label = str(profile.get("id") or f"#{position}").strip().casefold() \
             if isinstance(profile, dict) else f"#{position}"
         try:

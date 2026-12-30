@@ -3,7 +3,8 @@
 import re
 import unicodedata
 
-from .history_storage import _read_json, _write_json, project_path
+from .history_storage import project_path
+from .storage import get_document, set_document
 
 
 def _slug(value):
@@ -13,10 +14,8 @@ def _slug(value):
 
 def read_printer_pools(root=None):
     root = project_path(root)
-    path = f"{root}/data/inventory/printer_pools.json"
-    data = _read_json(path, {"schemaVersion": 1, "pools": []})
-    pools = data.get("pools", []) if isinstance(data, dict) else []
-    return [dict(pool) for pool in pools if isinstance(pool, dict)]
+    pools = get_document(root, "printer_pools", [])
+    return [dict(pool) for pool in pools if isinstance(pool, dict)] if isinstance(pools, list) else []
 
 
 def prepare_printer_pool_assignment(root, inventory, printer, pool_id=None, new_pool_name=None):
@@ -57,10 +56,7 @@ def prepare_printer_pool_assignment(root, inventory, printer, pool_id=None, new_
 
 def write_printer_pools(root, pools):
     root = project_path(root)
-    _write_json(f"{root}/data/inventory/printer_pools.json", {
-        "schemaVersion": 1,
-        "pools": pools,
-    })
+    set_document(root, "printer_pools", pools)
 
 
 def refresh_pool_members(root, inventory):

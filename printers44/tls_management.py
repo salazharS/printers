@@ -1,7 +1,6 @@
 """Criação segura de CSR e instalação de certificado de servidor HTTPS."""
 
 import ipaddress
-import json
 import os
 import re
 import secrets
@@ -32,20 +31,29 @@ def _protect_private_key(path):
         raise ValueError("Não foi possível restringir a chave privada ao serviço e aos administradores.") from exc
 
 
+def _requests(root):
+    from .storage import get_document
+    data = get_document(root, "tlsRequests", {})
+    return data if isinstance(data, dict) else {}
+
+
+def _save_requests(root, data):
+    from .storage import set_document
+    set_document(root, "tlsRequests", data)
+
+
 def _safe_request(root, request_id):
     if not re.fullmatch(r"[a-f0-9]{32}", str(request_id or "")):
         raise ValueError("Solicitação de certificado inválida.")
     folder = (Path(root) / "certs" / "requests").resolve()
-    metadata = (folder / f"{request_id}.json").resolve()
     private_key = (folder / f"{request_id}.key.pem").resolve()
-    if folder not in metadata.parents or folder not in private_key.parents:
+    if folder not in private_key.parents:
         raise ValueError("Solicitação de certificado inválida.")
-    try:
-        info = json.loads(metadata.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        raise ValueError("A solicitação expirou ou não foi encontrada neste servidor.") from exc
-    if info.get("requestId") != request_id or not private_key.is_file():
-        raise ValueError("A chave privada da solicitação não está disponível.")
+    info = _requests(root).get(request_id)
+    if not isinstance(info, dict) or info.get("requestId") != request_id \
+            or not private_key.is_file():
+        raise ValueError(
+            "A solicitação expirou ou não foi encontrada neste servidor.")
     return info, private_key
 
 
@@ -74,21 +82,23 @@ def generate_csr(root, server_name, organization=""):
     folder = Path(root) / "certs" / "requests"
     folder.mkdir(parents=True, exist_ok=True)
     cutoff = datetime.now(timezone.utc).timestamp() - 30 * 24 * 60 * 60
-    for metadata in folder.glob("*.json"):
+    requests = _requests(root)
+    for old_id, old_info in list(requests.items()):
         try:
-            if metadata.stat().st_mtime < cutoff:
-                old_id = metadata.stem
-                metadata.unlink(missing_ok=True)
+            created = datetime.fromisoformat(str(old_info.get("createdAt")))
+            if created.timestamp() < cutoff:
+                requests.pop(old_id, None)
                 for suffix in (".key.pem", ".csr.pem"):
                     (folder / f"{old_id}{suffix}").unlink(missing_ok=True)
-        except OSError:
+        except (TypeError, ValueError, OSError):
             continue
     key_path = folder / f"{request_id}.key.pem"
     key_path.write_bytes(key.private_bytes(serialization.Encoding.PEM,
         serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
     _protect_private_key(key_path)
     info = {"requestId": request_id, "serverName": server_name, "createdAt": datetime.now(timezone.utc).isoformat()}
-    (folder / f"{request_id}.json").write_text(json.dumps(info, indent=2), encoding="utf-8")
+    requests[request_id] = info
+    _save_requests(root, requests)
     (folder / f"{request_id}.csr.pem").write_bytes(csr.public_bytes(serialization.Encoding.PEM))
     return {**info, "csr": csr.public_bytes(serialization.Encoding.PEM).decode("ascii")}
 
@@ -150,8 +160,10 @@ def install_certificate(root, request_id, certificate_pem):
     os.replace(key_path, private_key_path)
     _protect_private_key(private_key_path)
     request_folder = Path(root) / "certs" / "requests"
-    for suffix in (".json", ".csr.pem"):
-        (request_folder / f"{request_id}{suffix}").unlink(missing_ok=True)
+    (request_folder / f"{request_id}.csr.pem").unlink(missing_ok=True)
+    requests = _requests(root)
+    requests.pop(request_id, None)
+    _save_requests(root, requests)
     return {"certificatePath": str(cert_path.resolve()), "privateKeyPath": str(private_key_path.resolve()),
             "serverName": info["serverName"], "expiresAt": not_after.isoformat(),
             "certificateCount": len(certs)}

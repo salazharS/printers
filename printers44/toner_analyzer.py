@@ -1,8 +1,5 @@
 """Calculate the same stock and lifetime metrics for every monitored consumable."""
 
-import json
-import os
-import tempfile
 from datetime import date, datetime, timedelta
 
 from .consumable_catalog import is_toner  # noqa: F401  (type do catálogo; nome só fallback legado)
@@ -12,32 +9,9 @@ from .register_toner import monitored_consumables
 from .inventory_storage import migrate_legacy_purchases, purchases_for_printer
 
 
-def read_json(path, fallback):
-    if not os.path.exists(path):
-        return fallback
-    with open(path, "r", encoding="utf-8") as handle:
-        return json.load(handle)
-
-
-def write_json(path, data):
-    directory = os.path.dirname(path)
-    os.makedirs(directory, exist_ok=True)
-    fd, temporary = tempfile.mkstemp(prefix=".consumables_analysis_", suffix=".tmp", dir=directory)
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
-            json.dump(data, handle, indent=2, ensure_ascii=False)
-            handle.write("\n")
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temporary, path)
-    finally:
-        if os.path.exists(temporary):
-            os.remove(temporary)
-
-
 def printer_folder(root, serial):
-    safe_serial = "".join(char if char.isalnum() or char in "-_" else "_" for char in str(serial))
-    return os.path.join(root, "data", "history", "printers", safe_serial)
+    """Compatibilidade virtual; análise vive no banco."""
+    return f"db://printer/{serial}"
 
 
 def parse_date(value):
@@ -168,10 +142,19 @@ def _purchase_key(item, legacy_key):
 
 
 def calculate_consumable(root, printer, consumable, replacements, purchases, policy=None):
-    folder = printer_folder(root, printer.get("serial", ""))
     key = consumable["key"]
-    reading_path = os.path.join(folder, "readings", "".join(char if char.isalnum() or char in "-_" else "_" for char in key) + ".json")
-    observations = read_json(reading_path, {}).get("observations", [])
+    from .storage import open_store
+    observations = []
+    with open_store(root) as store:
+        row = store.get_printer_by_serial(str(printer.get("serial") or ""))
+        if row is not None:
+            # Mesma identidade pode ter alias de fonte; junta as chaves.
+            from .consumable_catalog import consumable_identity as _identity
+            identity = _identity(consumable)
+            for tracked in store.tracked_consumables(row.id):
+                if _identity(tracked) == identity:
+                    observations.extend(store.observation_rows(row.id, tracked["key"]))
+            observations.sort(key=lambda item: str(item.get("collectedAt") or ""))
     from .consumable_catalog import consumable_identity
     identity = consumable_identity(consumable)
     # Eventos/compras podem estar na chave alias da outra fonte
@@ -278,8 +261,12 @@ def calculate_consumable(root, printer, consumable, replacements, purchases, pol
 
 
 def calculate_printer(root, printer, policy=None):
-    folder = printer_folder(root, printer.get("serial", ""))
-    events = read_json(os.path.join(folder, "replacements.json"), {}).get("events", [])
+    from .storage import open_store
+    events = []
+    with open_store(root) as store:
+        row = store.get_printer_by_serial(str(printer.get("serial") or ""))
+        if row is not None:
+            events = store.events_for(row.id)
     consumables = monitored_consumables(root, printer)
     purchases = purchases_for_printer(root, printer, consumables)
     metrics = [calculate_consumable(root, printer, item, events, purchases, policy) for item in consumables]
@@ -294,9 +281,10 @@ def calculate_printer(root, printer, policy=None):
 
 def analyze_root(root=None, print_summary=True):
     root = project_path(root)
-    printers = read_json(os.path.join(root, "config", "printer_data.json"), [])
-    if not isinstance(printers, list):
-        raise ValueError("printer_data.json precisa conter uma lista de impressoras.")
+    from .storage import open_store
+    with open_store(root) as store:
+        printers = [item for item in store.list_printer_records()
+                    if item.get("active", True)]
     migration = migrate_legacy_purchases(root)
     if migration["purchasesImported"] and print_summary:
         print(f"Estoque compartilhado: {migration['purchasesImported']} unidade(s) importada(s) de cadastros antigos.")
@@ -312,8 +300,11 @@ def analyze_root(root=None, print_summary=True):
     policy = load_policy(root)
     for printer in printers:
         result = calculate_printer(root, printer, policy)
-        output_path = os.path.join(printer_folder(root, printer.get("serial", "")), "consumables_analysis.json")
-        write_json(output_path, result)
+        from .storage import open_store
+        with open_store(root) as store:
+            store.put_derived_state(
+                "consumables_analysis", result,
+                scope=str(printer.get("serial") or ""))
         for item in result["consumables"]:
             total += 1
             if not print_summary:
@@ -342,6 +333,6 @@ def main():
 if __name__ == "__main__":
     try:
         raise SystemExit(main())
-    except (OSError, ValueError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError) as exc:
         print(f"Erro na análise de consumíveis: {exc}")
         raise SystemExit(1)

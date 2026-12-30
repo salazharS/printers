@@ -279,6 +279,7 @@ class DetailServiceTests(unittest.TestCase):
         index = json.loads(index_path.read_text(encoding="utf-8"))
         index["printers"][0]["consumables"] = []
         write_json(index_path, index)
+        (printer_dir / "readings" / "black.json").unlink()
         payload = self.detail()
         levels = {item["name"]: item["percentage"]
                   for item in payload["consumables"]}
@@ -313,6 +314,7 @@ class DetailServiceTests(unittest.TestCase):
         index = json.loads(index_path.read_text(encoding="utf-8"))
         index["printers"][0]["consumables"] = []
         write_json(index_path, index)
+        (printer_dir / "readings" / "black.json").unlink()
         payload = self.detail()
         self.assertEqual([], payload["consumables"])
         self.assertEqual(500, payload["kpis"]["pagesThisMonth"])

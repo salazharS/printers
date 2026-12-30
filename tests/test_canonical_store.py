@@ -213,18 +213,13 @@ class CanonicalStoreTests(unittest.TestCase):
         root = Path(self.tmp.name) / "raiz"
         (root / "data").mkdir(parents=True)
         output = write_summary(root)
-        self.assertTrue(output.is_file())
-        self.assertFalse((root / "data" / "printers.sqlite3").exists())
-        summary_before = json.loads(output.read_text(encoding="utf-8"))
-        with CanonicalStore.open_for_root(root):
-            pass
-        write_summary(root)
+        self.assertEqual(output, "db://derived_state/home_summary")
+        self.assertTrue((root / "data" / "printers.sqlite3").exists())
+        self.assertFalse((root / "data" / "home_summary.json").exists())
         with CanonicalStore.open_for_root(root) as store:
             derived = store.get_derived_state("home_summary")
             self.assertIsNotNone(derived)
-            self.assertEqual(derived.generation, 1)
-            self.assertEqual(derived.payload["printerCount"],
-                             summary_before["printerCount"])
+            self.assertEqual(derived.payload["printerCount"], 0)
 
 
 if __name__ == "__main__":

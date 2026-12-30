@@ -75,8 +75,9 @@ class ConfigTests(unittest.TestCase):
             loaded = load_config(root)
             self.assertEqual(loaded["companyLabel"], "Matriz")
             self.assertTrue(loaded["enabled"])
-            raw = (root / "config" / "notifications_config.json").read_text(
-                encoding="utf-8")
+            self.assertFalse((root / "config" / "notifications_config.json").exists())
+            from printers44.storage import get_document
+            raw = json.dumps(get_document(root, "notifications.chatseguro"))
             self.assertNotIn("password", raw)
 
 

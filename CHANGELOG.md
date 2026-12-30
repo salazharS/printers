@@ -1,5 +1,12 @@
 # Registro de alterações
 
+## Printers 5.0.0
+- SQLite vira a fonte única do caminho quente e abandona os JSONs de runtime: observações, contador, trocas, estoque/compras, configurações/settings, perfis, impressoras, política, estado derivado, notificações (configuração e estado), usuários locais (hashes), pipeline e idempotência vão para `data/printers.sqlite3`. Sem dual-write e sem fallback JSON; segredos seguem em DPAPI fora do banco.
+- Migração automática na primeira subida: backup datado, transação, conferência de contagens, quarentena com falha fechada e arquivamento dos JSONs legados fora do caminho quente para rollback manual. JSON reaparecido após migração real é arquivado sem leitura.
+- Consumíveis sem baixar o histórico inteiro: relatório/agregados e tabela de leituras paginada/filtrada no servidor (`LIMIT/OFFSET` + total), ECO e estoque/compras/análise via API do backend; rota `data/*.json` retorna 404.
+- Gravação enxuta: observação só quando o nível muda ou heartbeat de 1×/dia por consumível; contador quando muda, no primeiro registro ou na virada do dia, preservando delta mensal telescópico. Histórico migrado não é compactado.
+- Health expõe versão 5.0.0, backend SQLite, schema e contagens resumidas. CSV de consumíveis é gerado no backend; em `cyclePages`, gasto estimado não é mais preço × páginas.
+
 ## Printers 4.5.0-dev (não lançado; gate em `docs/gate-4.5.md`)
 - Template da mensagem de notificação editável em Configurações → Notificações, com placeholders {empresa} {eventos} {impressora} {local} {estado} {detalhe} {icone} {data} {hora}; com {eventos} agrupa o ciclo numa mensagem, sem ele repete por evento; o Enviar teste usa o template com evento sintético.
 - Notificações pelo ChatSeguro (Configurações → Notificações): integração genérica por instalação com a API de envio do ChatSeguro (token Bearer de 24h + `POST /chat/mensagem/{jid}`), remetente/destinatários/eventos configuráveis, senha protegida por DPAPI fora do JSON, botão de teste e disparo só na transição de estado ao fim da coleta (crítico, erro de coleta e offline com sequência mínima são eventos próprios; recuperação opcional; linha de base silenciosa ao ativar; falha de envio vira pendência e tenta de novo no próximo ciclo).

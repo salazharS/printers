@@ -2,7 +2,7 @@
 
 Etapas: coletar → registrar → reconciliar estoque → analisar → resumir
 (+ retenção opcional). Cada etapa tem resultado próprio persistido em
-``data/pipeline_state.json``; falha em reconciliar/analisar/resumir vira
+tabela settings do banco; falha em reconciliar/analisar/resumir vira
 pendência registrada e o resultado geral é ``partial`` — nunca sucesso
 silencioso. Reexecutar o mesmo ``run_id`` pula etapas já concluídas
 (retomável) e tenta de novo só as pendentes/falhas; as escritas em si
@@ -317,34 +317,15 @@ def _jsonable(value):
         return str(value)
 
 
-def _state_path(root):
-    return os.path.join(str(root), "data", "pipeline_state.json")
-
-
 def _load_state(root):
-    try:
-        with open(_state_path(root), encoding="utf-8") as handle:
-            data = json.load(handle)
-        return data if isinstance(data, dict) else {}
-    except (OSError, json.JSONDecodeError):
-        return {}
+    from .storage import get_document
+    data = get_document(str(root), "pipelineState", {})
+    return data if isinstance(data, dict) else {}
 
 
 def _save_state(root, state):
-    path = _state_path(root)
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    fd, temporary = tempfile.mkstemp(prefix=".pipeline_", suffix=".tmp",
-                                     dir=os.path.dirname(path))
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
-            json.dump(state, handle, indent=2, ensure_ascii=False)
-            handle.write("\n")
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(temporary, path)
-    finally:
-        if os.path.exists(temporary):
-            os.remove(temporary)
+    from .storage import set_document
+    set_document(str(root), "pipelineState", state)
 
 
 def run_pipeline(root, run_id, stage_functions, context=None):
@@ -389,7 +370,7 @@ def run_pipeline(root, run_id, stage_functions, context=None):
              "lastRunId": run_id, "pendencies": result.pendencies}
     try:
         _save_state(root, state)
-    except OSError:
+    except Exception:
         pass  # estado é diagnóstico; não derruba o ciclo já executado
     result.context = context
     return result
@@ -405,54 +386,49 @@ def pending_stages(root):
 # ---------------------------------------------------------------- retenção
 
 def apply_retention(root, retention_days, now=None):
-    """Compacta observações antigas com segurança (desligada por padrão).
+    """Compacta observações antigas no banco (desligada por padrão).
 
-    Remove só observações anteriores ao corte, preservando: a mais recente
-    anterior ao corte (baseline), qualquer observação referenciada por um
-    evento de troca (``eventId`` começa com o ``runId``) e a última de cada
-    arquivo. Nada é apagado sem ``retention_days`` positivo explícito.
+    Remove só observações anteriores ao corte, preservando por
+    impressora+consumível: a mais recente anterior ao corte (baseline),
+    qualquer observação de um run referenciado por evento de troca e a
+    última observação. Nada é apagado sem ``retention_days`` positivo
+    explícito. O histórico migrado não é compactado nesta etapa sem
+    essa configuração.
     """
     if not retention_days or int(retention_days) <= 0:
         return {"enabled": False, "removed": 0, "files": 0}
-    from .history_storage import _read_json, _storage_lock, _storage_path, _write_json
-
+    from .storage import open_store
     now = now or datetime.now().astimezone()
     cutoff = (now - timedelta(days=int(retention_days))).isoformat(timespec="seconds")
-    storage = _storage_path(str(root))
-    printers_root = os.path.join(storage, "printers")
-    removed = files = 0
-    if not os.path.isdir(printers_root):
-        return {"enabled": True, "removed": 0, "files": 0, "cutoff": cutoff}
-    with _storage_lock(storage):
-        for folder in sorted(os.listdir(printers_root)):
-            directory = os.path.join(printers_root, folder)
-            readings = os.path.join(directory, "readings")
-            if not os.path.isdir(readings):
+    with open_store(root) as store:
+        conn = store.connection
+        protected = {str(row[0]).split("|")[0] for row in conn.execute(
+            "SELECT event_id FROM replacement_event")}
+        rows = conn.execute(
+            "SELECT id, printer_id, consumable_key, collected_at, run_id"
+            " FROM observation ORDER BY printer_id, consumable_key, collected_at, id"
+        ).fetchall()
+        groups = {}
+        for row in rows:
+            groups.setdefault((row[1], row[2]), []).append(row)
+        remove_ids = []
+        for group in groups.values():
+            if len(group) <= 1:
                 continue
-            events = _read_json(os.path.join(directory, "replacements.json"),
-                                {"events": []}).get("events", [])
-            protected_runs = {str(e.get("eventId", "")).split("|")[0] for e in events}
-            for name in sorted(os.listdir(readings)):
-                if not name.endswith(".json"):
+            old = [r for r in group if str(r[3]) < cutoff]
+            if len(old) <= 1:
+                continue
+            baseline_id = old[-1][0]
+            last_id = group[-1][0]
+            for row in old:
+                if row[0] in (baseline_id, last_id):
                     continue
-                path = os.path.join(readings, name)
-                data = _read_json(path, {"observations": []})
-                observations = data.get("observations", [])
-                if len(observations) <= 1:
+                if str(row[4] or "") in protected:
                     continue
-                ordered = sorted(observations,
-                                   key=lambda o: str(o.get("collectedAt", "")))
-                old = [o for o in ordered if str(o.get("collectedAt", "")) < cutoff]
-                if len(old) <= 1:
-                    continue
-                baseline = old[-1]
-                keep = [o for o in ordered
-                        if str(o.get("collectedAt", "")) >= cutoff
-                        or o is baseline
-                        or str(o.get("runId", "")) in protected_runs]
-                if len(keep) < len(ordered):
-                    data["observations"] = keep
-                    _write_json(path, data)
-                    removed += len(ordered) - len(keep)
-                    files += 1
-    return {"enabled": True, "removed": removed, "files": files, "cutoff": cutoff}
+                remove_ids.append(row[0])
+        if remove_ids:
+            with conn:
+                conn.executemany("DELETE FROM observation WHERE id = ?",
+                                 [(i,) for i in remove_ids])
+    return {"enabled": True, "removed": len(remove_ids), "files": 0,
+            "cutoff": cutoff}

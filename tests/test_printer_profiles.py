@@ -194,14 +194,16 @@ class PrinterProfileTests(unittest.TestCase):
             changed = copy.deepcopy(self.payload)
             changed["manufacturers"][0]["name"] = "Brother Alterado"
             save_profiles(changed, root)
-            backups = sorted((config / "backups").glob("printer_selectors-*.json"))
+            from printers44.storage import get_document
+            backups = get_document(root, "profileBackups", [])
             self.assertEqual(1, len(backups))
-            self.assertEqual(original, backups[0].read_bytes())
+            self.assertEqual(backups[0][0]["id"], "brother")
+            self.assertEqual(backups[0][0]["name"], "Brother")
             # Import com overwrite também preserva o estado anterior.
             import_profiles_csv(profile_to_csv(self.profile), root, overwrite=True)
-            backups = sorted((config / "backups").glob("printer_selectors-*.json"))
+            backups = get_document(root, "profileBackups", [])
             self.assertEqual(2, len(backups))
-            self.assertIn("Brother Alterado", backups[1].read_text(encoding="utf-8"))
+            self.assertIn("Brother Alterado", json.dumps(backups[1]))
             self.assertEqual("Brother", load_profiles(root)[0]["name"])
 
 

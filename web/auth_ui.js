@@ -40,7 +40,7 @@
     onCleanup: registerCleanup,
     fetch: (...args) => nativeFetch(...args).then(response => {
       const requestUrl = typeof args[0] === 'string' ? args[0] : args[0]?.url || '';
-      if (response.status === 401 && (requestUrl.includes('/api/') || requestUrl.includes('/data/')) && !requestUrl.includes('/api/auth/')) {
+      if (response.status === 401 && (requestUrl.includes('/api/')) && !requestUrl.includes('/api/auth/')) {
         const next = encodeURIComponent(location.pathname + location.search);
         location.replace(`/login.html?next=${next}`);
       }

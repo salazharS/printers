@@ -1,4 +1,4 @@
-"""Migração dos JSONs legados para a fonte canônica SQLite (Fase 2).
+"""Migração única dos JSONs legados para o SQLite (v5: fonte única).
 
 Uso:
     python -m printers44.migrate_json --root <raiz> --dry-run
@@ -68,6 +68,9 @@ class _Scan:
         self.settings: dict = {}
         self.credentials: list = []
         self.derived: list = []               # (kind, scope, payload)
+        self.counter_observations: list = []  # (serial, dict)
+        self.policy_values = None
+        self.idempotency: list = []           # (operation, key, fingerprint, result)
         self.printer_pools: list = []
         self.orphans: list = []
         self.collisions: list = []
@@ -102,7 +105,7 @@ class _Scan:
 def _read_json(scan: _Scan, path: Path, rel: str) -> Any:
     scan.source_files.append((rel, path, True))
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        return json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         scan.quarantine_file(rel, exc)
         return None
@@ -124,14 +127,15 @@ def _scan_profiles(scan: _Scan) -> set:
         try:
             profile = Profile(id=str(item.get("id") or ""), name=str(item.get("name") or ""),
                               selectors=item.get("selectors") or {})
+            profile = (profile, dict(item))
         except (DomainError, AttributeError) as exc:
             scan.quarantine_file("config/printer_selectors.json", exc)
             continue
-        if profile.id in ids:
-            scan.collisions.append({"kind": "profile", "id": profile.id,
+        if profile[0].id in ids:
+            scan.collisions.append({"kind": "profile", "id": profile[0].id,
                                     "reason": "id de perfil duplicado; mantido o primeiro"})
             continue
-        ids.add(profile.id)
+        ids.add(profile[0].id)
         scan.profiles.append(profile)
     return ids
 
@@ -149,10 +153,91 @@ def _scan_settings_and_credentials(scan: _Scan) -> None:
                                   if k not in _SECRET_SETTING_FIELDS}
         elif data is not None:
             scan.quarantine_file(f"config/{filename}", DomainError("esperado objeto JSON"))
+    # Demais documentos de configuração/estado da v5: tudo vai ao banco.
+    def _doc(filename, key, rel_prefix="config"):
+        path = scan.root / rel_prefix / filename
+        if not path.is_file():
+            return None
+        data = _read_json(scan, path, f"{rel_prefix}/{filename}")
+        if isinstance(data, dict):
+            scan.settings[key] = data
+            return data
+        if data is not None:
+            scan.quarantine_file(f"{rel_prefix}/{filename}",
+                                 DomainError("esperado objeto JSON"))
+        return None
+
+    notifications = _doc("notifications_config.json", "_notifications_raw")
+    if isinstance(notifications, dict):
+        inner = notifications.get("chatseguro")
+        scan.settings["notifications.chatseguro"] = (
+            {k: v for k, v in inner.items() if k not in _SECRET_SETTING_FIELDS}
+            if isinstance(inner, dict) else {})
+        scan.settings.pop("_notifications_raw", None)
+    _doc("user_themes.json", "userThemes")
+    users_path = scan.root / "config" / "local_users.json"
+    if users_path.is_file():
+        data = _read_json(scan, users_path, "config/local_users.json")
+        if isinstance(data, list):
+            scan.settings["localUsers"] = data
+        elif data is not None:
+            scan.quarantine_file("config/local_users.json",
+                                 DomainError("esperado lista de usuários"))
+    legacy_config = _doc("config.json", "_legacy_config_raw")
+    if isinstance(legacy_config, dict):
+        clean = {k: v for k, v in legacy_config.items() if k != "auth"}
+        auth = legacy_config.get("auth")
+        if isinstance(auth, dict):
+            clean["auth"] = {k: v for k, v in auth.items()
+                             if k not in ("username", "password")}
+        scan.settings["legacyConfig"] = clean
+        scan.settings.pop("_legacy_config_raw", None)
+    policy_path = scan.root / "config" / "policy.json"
+    if policy_path.is_file():
+        data = _read_json(scan, policy_path, "config/policy.json")
+        if isinstance(data, dict):
+            values = data.get("values") if isinstance(data.get("values"), dict) else data
+            scan.policy_values = values
+        elif data is not None:
+            scan.quarantine_file("config/policy.json",
+                                 DomainError("esperado objeto JSON"))
+    # Estado operacional em data/: notificações, pipeline e idempotência.
+    state_path = scan.root / "data" / "notifications_state.json"
+    if state_path.is_file():
+        data = _read_json(scan, state_path, "data/notifications_state.json")
+        if isinstance(data, dict):
+            scan.derived.append(("notifications_state", "global", data))
+        elif data is not None:
+            scan.quarantine_file("data/notifications_state.json",
+                                 DomainError("esperado objeto JSON"))
+    pipeline_path = scan.root / "data" / "pipeline_state.json"
+    if pipeline_path.is_file():
+        data = _read_json(scan, pipeline_path, "data/pipeline_state.json")
+        if isinstance(data, dict):
+            scan.settings["pipelineState"] = data
+        elif data is not None:
+            scan.quarantine_file("data/pipeline_state.json",
+                                 DomainError("esperado objeto JSON"))
+    idem_path = scan.root / "data" / "idempotency.json"
+    if idem_path.is_file():
+        data = _read_json(scan, idem_path, "data/idempotency.json")
+        records = data if isinstance(data, dict) else None
+        if isinstance(records, dict):
+            for compound, record in records.items():
+                if not isinstance(record, dict):
+                    continue
+                operation, _, key = str(compound).partition(":")
+                scan.idempotency.append((
+                    operation, key, str(record.get("fingerprint") or ""),
+                    record.get("result")))
+        elif data is not None:
+            scan.quarantine_file("data/idempotency.json",
+                                 DomainError("esperado objeto JSON"))
     # Credenciais: só existência vira referência; conteúdo nunca é lido.
     for filename, scope, ref in (
             ("printer_credentials.txt", "global", "dpapi:config/printer_credentials.txt"),
-            ("ldap-bind.dpapi", "global", "dpapi:config/ldap-bind.dpapi")):
+            ("ldap-bind.dpapi", "global", "dpapi:config/ldap-bind.dpapi"),
+            ("chatseguro.dpapi", "global", "dpapi:config/chatseguro.dpapi")):
         path = scan.root / "config" / filename
         if path.is_file():
             scan.source_files.append((f"config/{filename}", path, False))
@@ -227,6 +312,37 @@ def _scan_inventory(scan: _Scan, profile_ids: set) -> None:
         scan._printer_by_serial[printer.serial.casefold()] = printer
 
 
+def _scan_history_index(scan: _Scan) -> None:
+    path = scan.root / "data" / "history" / "index.json"
+    if not path.is_file():
+        return
+    data = _read_json(scan, path, "data/history/index.json")
+    printers = data.get("printers") if isinstance(data, dict) else None
+    if not isinstance(printers, list):
+        return
+    for meta in printers:
+        if not isinstance(meta, dict):
+            continue
+        serial = str(meta.get("serial") or "")
+        if not serial:
+            continue
+        existing = scan._printer_by_serial.get(serial.casefold())
+        if existing is None:
+            printer = Printer(id=None, serial=serial,
+                              name=str(meta.get("name") or serial),
+                              model=str(meta.get("model") or ""),
+                              location=str(meta.get("location") or ""),
+                              active=True, extra=dict(meta))
+            scan.printers.append(printer)
+            scan._printer_by_serial[serial.casefold()] = printer
+        elif not existing.active and not any(
+                item.serial.casefold() == serial.casefold() and item.active
+                for item in scan.printers):
+            idx = scan.printers.index(existing)
+            scan.printers[idx] = Printer(**{**existing.__dict__, "active": True})
+            scan._printer_by_serial[serial.casefold()] = scan.printers[idx]
+
+
 def _scan_history(scan: _Scan) -> None:
     base = scan.root / "data" / "history" / "printers"
     if not base.is_dir():
@@ -251,10 +367,11 @@ def _scan_history(scan: _Scan) -> None:
                         **{**printer.__dict__, "model": str(meta.get("model") or ""),
                            "location": str(meta.get("location") or ""), "extra": dict(meta)})
                     scan._printer_by_serial[serial.casefold()] = scan.printers[idx]
-        readings = directory / "readings"
-        if readings.is_dir():
+        for readings_name in ("readings", "consumables"):
+         readings = directory / readings_name
+         if readings.is_dir():
             for path in sorted(readings.glob("*.json")):
-                rel = f"{rel_dir}/readings/{path.name}"
+                rel = f"{rel_dir}/{readings_name}/{path.name}"
                 data = _read_json(scan, path, rel)
                 if not isinstance(data, dict) or not isinstance(data.get("observations"), list):
                     if data is not None:
@@ -265,8 +382,8 @@ def _scan_history(scan: _Scan) -> None:
                     if not isinstance(obs, dict):
                         scan.quarantine_file(rel, DomainError(f"observação não-objeto: {obs!r}"))
                         continue
-                    obs_serial = str(obs.get("serial") or serial or (data.get("printer") or {}).get("serial") or "")
-                    key = str(obs.get("key") or obs.get("consumableKey") or consumable.get("key") or "")
+                    obs_serial = str(obs.get("serial") or serial or (data.get("printer") or {}).get("serial") or directory.name)
+                    key = str(obs.get("key") or obs.get("consumableKey") or consumable.get("key") or path.stem)
                     if not obs_serial or not key:
                         scan.orphans.append({"kind": "observation", "source": rel,
                                              "reason": "sem serial ou chave de consumível"})
@@ -279,6 +396,14 @@ def _scan_history(scan: _Scan) -> None:
                     if run_id and marker in seen_runs:
                         scan.duplicates.append({"kind": "observation", "serial": obs_serial,
                                                 "consumableKey": key, "runId": run_id})
+                        continue
+                    if obs.get("level") is None and obs.get("pageCounter") is not None:
+                        counter_obs = dict(obs)
+                        try:
+                            counter_obs["pageCounter"] = int(str(counter_obs["pageCounter"]).replace(".", "").replace(",", ""))
+                        except ValueError:
+                            pass
+                        scan.counter_observations.append((obs_serial, counter_obs))
                         continue
                     try:
                         collected = parse_legacy_instant(obs.get("collectedAt"), "collectedAt")
@@ -351,6 +476,31 @@ def _scan_history(scan: _Scan) -> None:
                         continue
                     seen_events.add(event_id)
                     scan.events.append((event_serial, parsed))
+        counter_path = directory / "counter_observations.json"
+        if counter_path.is_file():
+            rel = f"{rel_dir}/counter_observations.json"
+            data = _read_json(scan, counter_path, rel)
+            rows = data.get("observations") if isinstance(data, dict) else None
+            if isinstance(rows, list):
+                for obs in rows:
+                    if not isinstance(obs, dict) or obs.get("pageCounter") is None:
+                        continue
+                    obs_serial = str(obs.get("serial") or serial or directory.name)
+                    if not obs_serial:
+                        continue
+                    scan.ensure_printer(obs_serial,
+                                        str(obs.get("printerName") or obs_serial),
+                                        "contador de impressora fora do inventário")
+                    try:
+                        parse_legacy_instant(obs.get("collectedAt"), "collectedAt")
+                        int(obs["pageCounter"])
+                    except (DomainError, TypeError, ValueError) as exc:
+                        scan.quarantine.append({"source": rel, "error": str(exc),
+                                                "record": {"runId": obs.get("runId")}})
+                        continue
+                    scan.counter_observations.append((obs_serial, dict(obs)))
+            elif data is not None:
+                scan.quarantine_file(rel, DomainError("esperado objeto com 'observations'"))
         for filename, kind in (("latest.json", "printer_snapshot"),
                                ("consumables_analysis.json", "consumables_analysis")):
             path = directory / filename
@@ -442,7 +592,16 @@ def _scan_inventory_stock(scan: _Scan) -> None:
                     scan.quarantine_file(rel, DomainError("esperado pool com lista 'purchases'"))
                 continue
             add_pool(data, rel, legacy_id=f"file:{rel}")
-    # Compras legadas por impressora (origem de migração antiga).
+    # Compras legadas por impressora (origem de migração antiga). Unidade já
+    # importada para um pool (migration.sourceId) não entra de novo.
+    imported_source_ids = set()
+    for _pool, units in scan.pools:
+        for unit in units:
+            migration = unit.get("migration") or {}
+            if migration.get("sourceId"):
+                imported_source_ids.add(str(migration["sourceId"]))
+            if unit.get("id"):
+                imported_source_ids.add(str(unit["id"]))
     history = scan.root / "data" / "history" / "printers"
     if history.is_dir():
         for directory in sorted(p for p in history.iterdir() if p.is_dir()):
@@ -459,10 +618,19 @@ def _scan_inventory_stock(scan: _Scan) -> None:
                     continue
                 by_key: dict = {}
                 for unit in purchases:
-                    if isinstance(unit, dict):
+                    if isinstance(unit, dict) and str(unit.get("id") or "") not in imported_source_ids:
                         by_key.setdefault(str(unit.get("consumableKey") or "toner"), []).append(unit)
                 for key, units in by_key.items():
-                    add_pool({"consumableKey": key, "purchases": units}, rel,
+                    first = units[0] if units else {}
+                    owner = scan._printer_by_serial.get(directory.name.casefold())
+                    models = first.get("compatiblePrinterModels") or ([owner.model] if owner is not None and owner.model else [])
+                    add_pool({"consumableKey": key,
+                              "consumableName": first.get("consumableName") or key,
+                              "brand": first.get("brand") or "",
+                              "model": first.get("model") or "",
+                              "compatiblePrinterModels": models,
+                              "referencePrinterModel": owner.model if owner is not None else "",
+                              "purchases": [{**unit, "migration": {"sourceId": str(unit.get("id") or "")}} for unit in units]}, rel,
                              legacy_id=f"legacy:{directory.name}:{filename}:{key}")
 
 
@@ -474,14 +642,107 @@ def _scan_home_summary(scan: _Scan) -> None:
             scan.derived.append(("home_summary", "", data))
 
 
+def _scan_root_legacy(scan: _Scan) -> None:
+    """Arquivos legados na raiz: retrato combinado e histórico v1."""
+    collected = scan.root / "collected_data.json"
+    if collected.is_file():
+        data = _read_json(scan, collected, "collected_data.json")
+        if isinstance(data, list):
+            known = {scope for kind, scope, _ in scan.derived
+                     if kind == "printer_snapshot"}
+            for record in data:
+                if not isinstance(record, dict) or not record.get("serial"):
+                    continue
+                serial = str(record["serial"])
+                scan.ensure_printer(serial, str(record.get("name") or serial),
+                                    "retrato legado fora do inventário")
+                if serial not in known:
+                    scan.derived.append(("printer_snapshot", serial, record))
+        elif data is not None:
+            scan.quarantine_file("collected_data.json",
+                                 DomainError("esperado lista de retratos"))
+    legacy = scan.root / "consumable_history.json"
+    if legacy.is_file():
+        data = _read_json(scan, legacy, "consumable_history.json")
+        if isinstance(data, dict):
+            seen = {(serial.casefold(), obs.consumable_key, obs.run_id)
+                    for serial, obs in scan.observations if obs.run_id}
+            for obs in data.get("observations") or []:
+                if not isinstance(obs, dict):
+                    continue
+                serial = str(obs.get("serial") or "")
+                key = str(obs.get("key") or obs.get("consumableKey") or "")
+                run_id = str(obs.get("runId") or "")
+                if not serial or not key or (serial.casefold(), key, run_id) in seen:
+                    continue
+                scan.ensure_printer(serial, str(obs.get("printerName") or serial),
+                                    "histórico v1 fora do inventário")
+                scan.add_catalog(key, str(obs.get("name") or key))
+                try:
+                    observation = Observation(
+                        printer_id=0, consumable_key=key,
+                        collected_at=parse_legacy_instant(
+                            obs.get("collectedAt"), "collectedAt"),
+                        level=obs.get("level"), run_id=run_id,
+                        page_counter=obs.get("pageCounter"), extra=dict(obs))
+                except DomainError as exc:
+                    scan.quarantine.append({"source": "consumable_history.json",
+                                            "error": str(exc),
+                                            "record": {"runId": run_id, "key": key}})
+                    continue
+                seen.add((serial.casefold(), key, run_id))
+                scan.observations.append((serial, observation))
+            seen_events = {event.event_id for _, event in scan.events}
+            for event in data.get("events") or []:
+                if not isinstance(event, dict):
+                    continue
+                serial = str(event.get("serial") or "")
+                key = str(event.get("consumableKey") or "")
+                event_id = str(event.get("eventId") or "")
+                if not serial or not key or not event_id or event_id in seen_events:
+                    continue
+                scan.ensure_printer(serial, str(event.get("printerName") or serial),
+                                    "troca v1 fora do inventário")
+                scan.add_catalog(key, str(event.get("consumableName") or key))
+                detected = parse_legacy_instant(event.get("detectedAt"), "detectedAt")
+                date_status = str(event.get("dateStatus")
+                                  or ("known" if detected else "unknown"))
+                if date_status == "unknown":
+                    detected = None
+                scan.events.append((serial, ReplacementEvent(
+                    event_id=event_id, printer_id=0, consumable_key=key,
+                    type=str(event.get("type") or "replacement_detected"),
+                    detected_at=detected,
+                    registered_at=parse_legacy_instant(
+                        event.get("registeredAt"), "registeredAt"),
+                    date_status=date_status,
+                    manual_entry=bool(event.get("manualEntry")),
+                    previous_level=event.get("previousLevel"),
+                    current_level=event.get("currentLevel"),
+                    page_counter=event.get("pageCounter"),
+                    pages_since_previous=event.get("pagesSincePreviousReplacement"),
+                    pages_cycle_status=str(event.get("pagesCycleStatus") or "unknown"),
+                    pages_calculation_source=str(
+                        event.get("pagesCalculationSource") or "no_counter_baseline"),
+                    previous_event_id=event.get("previousReplacementEventId") or None,
+                    counter_reset_suspected=bool(event.get("counterResetSuspected")),
+                    extra=dict(event))))
+                seen_events.add(event_id)
+        elif data is not None:
+            scan.quarantine_file("consumable_history.json",
+                                 DomainError("esperado objeto JSON"))
+
+
 def scan_legacy(root) -> _Scan:
     scan = _Scan(Path(root))
     profile_ids = _scan_profiles(scan)
     _scan_settings_and_credentials(scan)
     _scan_inventory(scan, profile_ids)
+    _scan_history_index(scan)
     _scan_history(scan)
     _scan_inventory_stock(scan)
     _scan_home_summary(scan)
+    _scan_root_legacy(scan)
     return scan
 
 
@@ -496,6 +757,7 @@ def _expected_counts(scan: _Scan) -> dict:
         "stock_pool": len(scan.pools),
         "stock_unit": sum(len(units) for _, units in scan.pools),
         "derived_state": len(scan.derived),
+        "counter_observation": len(scan.counter_observations),
         "quarantine": len(scan.quarantine),
     }
 
@@ -587,8 +849,8 @@ def migrate(root, db_path=None, backup_dir=None, force: bool = False) -> dict:
     expected = _expected_counts(scan)
     with CanonicalStore(db_path) as store:
         with store.transaction():
-            for profile in scan.profiles:
-                store.upsert_profile(profile)
+            for profile, extra in scan.profiles:
+                store.upsert_profile(profile, extra=extra)
             printer_ids: dict = {}
             for printer in scan.printers:
                 saved = store.upsert_printer(printer)
@@ -597,7 +859,9 @@ def migrate(root, db_path=None, backup_dir=None, force: bool = False) -> dict:
                 store.set_setting(key, value)
             if scan.printer_pools:
                 store.set_setting("printer_pools", scan.printer_pools)
-            if store.get_policy("default") is None:
+            if scan.policy_values is not None:
+                store.set_policy(Policy(name="default", values=dict(scan.policy_values)))
+            elif store.get_policy("default") is None:
                 store.set_policy(Policy(name="default", values=dict(_LEGACY_POLICY_SEED)))
             for credential in scan.credentials:
                 store.add_credential_ref(credential)
@@ -631,11 +895,16 @@ def migrate(root, db_path=None, backup_dir=None, force: bool = False) -> dict:
                         discard_reason=str(unit.get("discardReason") or ""),
                         movement_source=str(unit.get("stockMovementSource") or ""),
                         extra=dict(unit)))
+            for serial, counter in scan.counter_observations:
+                store.insert_counter_dict(printer_ids[serial.casefold()], counter)
+            for operation, key, fingerprint, result in scan.idempotency:
+                store.put_idempotency(operation, key, fingerprint, result)
             for kind, scope, payload in scan.derived:
                 calculated = parse_legacy_instant(
                     payload.get("calculatedAt") or payload.get("updatedAt")
                     or payload.get("lastUpdate")) or datetime.now().astimezone()
                 store.put_derived_state(kind, payload, scope=scope, calculated_at=calculated)
+            store._conn.execute("DELETE FROM quarantine")
             for item in scan.quarantine:
                 store.record_quarantine(item["source"], item["error"],
                                         {"record": item.get("record")})
@@ -703,15 +972,19 @@ def export_json(store: CanonicalStore, out_root) -> dict:
     _write_json(out / "config" / "printer_data.json", inventory)
     _write_json(out / "config" / "printer_selectors.json", {
         "schemaVersion": 1,
-        "manufacturers": [{"id": p.id, "name": p.name, "selectors": dict(p.selectors)}
-                          for p in store.list_profiles()],
+        "manufacturers": store.list_profile_records(),
     })
     settings = store.all_settings()
     for key, filename in (("service", "service_config.json"),
                           ("access", "access_config.json"),
-                          ("theme", "theme_config.json")):
+                          ("theme", "theme_config.json"),
+                          ("userThemes", "user_themes.json"),
+                          ("localUsers", "local_users.json")):
         if key in settings:
             _write_json(out / "config" / filename, settings[key])
+    if "notifications.chatseguro" in settings:
+        _write_json(out / "config" / "notifications_config.json",
+                    {"chatseguro": settings["notifications.chatseguro"]})
 
     observations = store.list_observations()
     events = store.list_replacement_events()

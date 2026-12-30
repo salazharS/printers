@@ -15,7 +15,6 @@ from printers44.app_config import (
     THEME_CONTRAST_PAIRS, THEME_DARK_TOKENS, THEME_FIXED_STATUS_COLORS,
     THEME_PRESETS, contrast_ratio, dark_palette, theme_stylesheet,
 )
-from printers44.app_routes import _empty_derived_payload
 from printers44.app_services import get_catalog
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -297,16 +296,15 @@ class PosicoesEConsistenciaTests(unittest.TestCase):
 
 class EstadosExtremosTests(unittest.TestCase):
     def test_derivado_ausente_vira_vazio_conhecido(self):
-        self.assertEqual(_empty_derived_payload("inventory/index.json"),
-                         {"schemaVersion": 1, "pools": []})
-        self.assertEqual(_empty_derived_payload("history/index.json"),
-                         {"schemaVersion": 2, "printers": []})
-        self.assertEqual(
-            _empty_derived_payload("history/printers/SYN-1/replacements.json"),
-            {"schemaVersion": 1, "events": []})
-        self.assertIsNone(
-            _empty_derived_payload("history/printers/SYN-1/latest.json"))
-
+        # v5: derivado ausente é estado vazio da API; nenhum JSON de
+        # data/ é servido para a página.
+        from printers44.app_services import get_consumables_report, get_eco_payload, get_stock_detail
+        with tempfile.TemporaryDirectory() as tmp:
+            report = get_consumables_report(tmp)
+            self.assertEqual(report["observationCount"], 0)
+            self.assertEqual(report["events"], [])
+            self.assertEqual(get_eco_payload(tmp)["printers"], [])
+            self.assertEqual(get_stock_detail(tmp)["purchases"], [])
     def test_catalogo_vazio_sem_impressora(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

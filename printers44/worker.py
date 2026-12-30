@@ -30,6 +30,8 @@ def run_collection_once(collector=None, sink=None, logger=None):
 def collector_loop(stop_event, interval_minutes=DEFAULT_INTERVAL_MINUTES,
                    root=None, collector=None, logger=None):
     logger = logger or logging.getLogger(__name__)
+    from .storage import ensure_storage
+    ensure_storage(root or app_root())
     interval_config = load_settings(root or app_root())["service"]
     try:
         interval_minutes = max(5, int(interval_config.get("collectionIntervalMinutes", interval_minutes)))

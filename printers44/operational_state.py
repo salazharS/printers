@@ -33,10 +33,6 @@ def normal_pattern_for(root, profile_id):
     profile_id = str(profile_id or "").strip()
     if not profile_id or root is None:
         return None
-    from pathlib import Path
-
-    if not (Path(root) / "config" / "printer_selectors.json").is_file():
-        return None
     try:
         from .printer_profiles import get_profile
 
