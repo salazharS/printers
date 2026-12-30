@@ -13,9 +13,7 @@ import copy
 import hashlib
 import json
 import os
-import tempfile
 import threading
-from contextlib import contextmanager
 from datetime import datetime
 
 _thread_lock = threading.Lock()

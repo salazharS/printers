@@ -130,7 +130,7 @@ def main():
     """Faz uma única leitura de suprimentos/manutenção; o agendador fica fora."""
     from datetime import datetime
 
-    from .consumable_history import record_collection
+    from .history_storage import record_collection
     from .printer_collector import collect_printer_data, get_app_path, load_collected_data, load_config, load_printer_data, save_collected_data
 
     app_path = get_app_path()

@@ -1,5 +1,8 @@
 # Registro de alterações
 
+## Printers 5.0.1
+- Polida pós-v5, sem mudar comportamento: removidos módulos mortos do caminho antigo (`pool_migration`, `portal_proxy`, `initialize_history` e o shim `consumable_history`, com os coletores chamando `history_storage` direto) e imports mortos. O importador de migração JSON→SQLite continua para instalações antigas; banco e dados não são tocados.
+
 ## Printers 5.0.0
 - SQLite vira a fonte única do caminho quente e abandona os JSONs de runtime: observações, contador, trocas, estoque/compras, configurações/settings, perfis, impressoras, política, estado derivado, notificações (configuração e estado), usuários locais (hashes), pipeline e idempotência vão para `data/printers.sqlite3`. Sem dual-write e sem fallback JSON; segredos seguem em DPAPI fora do banco.
 - Migração automática na primeira subida: backup datado, transação, conferência de contagens, quarentena com falha fechada e arquivamento dos JSONs legados fora do caminho quente para rollback manual. JSON reaparecido após migração real é arquivado sem leitura.

@@ -3,7 +3,6 @@
 Settings/tema moram na tabela settings do banco canônico; nenhum JSON
 de configuração é lido ou escrito em runtime.
 """
-import json
 import logging
 from logging.handlers import RotatingFileHandler
 import os

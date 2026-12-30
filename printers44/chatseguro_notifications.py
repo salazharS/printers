@@ -31,7 +31,6 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
-from pathlib import Path
 
 logger = logging.getLogger(__name__)
 

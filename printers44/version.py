@@ -8,7 +8,7 @@ carrega os valores reais. /api/health expoe os quatro campos para o
 operador conferir o que esta rodando sem abrir o servidor.
 """
 
-APP_VERSION = "5.0.0"
+APP_VERSION = "5.0.1"
 BUILD_COMMIT = "dev"
 BUILD_DATE = ""
 BUILD_PYTHON = ""

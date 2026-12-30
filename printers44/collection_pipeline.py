@@ -20,9 +20,8 @@ from __future__ import annotations
 
 import json
 import os
-import tempfile
 import time
-from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
@@ -48,7 +47,7 @@ class CollectionSettings:
 
     @classmethod
     def from_sources(cls, policy=None, config=None):
-        """Política (``values.collection``) + ``config.json`` (``collection``).
+        """Política (``values.collection``) + settings do banco (``collection``).
 
         ``config`` vence a política; valores fora de faixa são limitados a
         faixas seguras em vez de derrubar a coleta.

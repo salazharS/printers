@@ -9,7 +9,6 @@ modelo/firmware que o perfil cobre (opcionais, compatíveis com perfis
 antigos que só têm id/name).
 """
 
-import json
 import os
 import re
 

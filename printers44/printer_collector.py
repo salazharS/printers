@@ -1,7 +1,6 @@
 
 import requests
 from bs4 import BeautifulSoup
-import json
 import os
 import re
 from datetime import datetime
@@ -13,7 +12,7 @@ import threading
 from urllib.parse import urljoin
 from .ping_checker import monitor_status_is_alert, probe_reachability
 from .printer_profiles import select_all as profile_select_all, select_one as profile_select_one
-from .consumable_history import record_collection
+from .history_storage import record_collection
 from .printer_connection import (printer_base_url, resolve_auth_scheme,
                                  resolve_tls_verify, sanitized_base_url)
 from .collection_pipeline import (
