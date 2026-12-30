@@ -174,6 +174,27 @@ class DisplayStateTests(unittest.TestCase):
         self.assertEqual(enriched["operationalState"]["emptySupplies"], [])
         self.assertEqual(enriched["operationalState"]["lowSupplies"], [])
 
+    def test_empty_supply_is_critico_fresh_not_error(self):
+        # Caso PCP (Felipe, 2026-12-30): toner em 0% com coleta
+        # bem-sucedida é CRITICO com dado fresco — nao ERRO, nao
+        # stale, sem "dados desatualizados".
+        enriched = enrich_snapshot({
+            "status": "alerta", "monitorStatus": "Pronta",
+            "lastSuccessAt": "2026-12-30 10:00:00",
+            "toners": [{"name": "Black", "level": 0}],
+            "maintenance": {"sections": [{
+                "title": "Remaining Life",
+                "items": [{"name": "Drum Unit", "value": "82%"}]}]}})
+        self.assertEqual(enriched["displayStatus"], "critico")
+        self.assertEqual(enriched["tone"], "danger")
+        self.assertFalse(enriched["consumablesStale"])
+        self.assertIsNone(enriched["consumablesStaleSince"])
+        self.assertEqual(
+            [item["name"] for item in
+             enriched["operationalState"]["emptySupplies"]], ["Black"])
+        self.assertTrue(all(not item["stale"]
+                            for item in enriched["displayConsumables"]))
+
     def test_online_is_not_stale(self):
         enriched = enrich_snapshot({
             "status": "online", "monitorStatus": "Pronta",
@@ -358,7 +379,13 @@ class RenderingTests(unittest.TestCase):
         self.assertNotIn("dados desatualizados desde", detail)
         # Cards KPI abrem o modal (inclusive Com Problemas/Offline) e
         # getPrinterAlertMessages nao referencia root inexistente.
-        self.assertIn("data-status-filter=\"error\"", dashboard)
+        # Com Problemas é guarda-chuva: erro de coleta + critico.
+        self.assertIn("data-status-filter=\"problemas\"", dashboard)
+        self.assertIn("['error', 'critico'].includes(getStatusColor(p))",
+                      dashboard)
+        self.assertIn('<option value="critico">Crítico</option>', dashboard)
+        self.assertIn('<option value="error">Erro de coleta</option>',
+                      dashboard)
         self.assertIn("data-status-filter=\"offline\"", dashboard)
         self.assertIn("showPrintersByStatus(card.dataset.statusFilter)",
                       dashboard)

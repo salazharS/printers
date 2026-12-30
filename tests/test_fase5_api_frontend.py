@@ -170,8 +170,12 @@ class AggregateTests(unittest.TestCase):
         self.assertEqual("error", display_status(
             {"status": "online", "errorMessage": "falha"}))
         self.assertEqual("offline", display_status({"status": "offline"}))
+        # Esgotado com coleta boa é critico; erro é só coleta falhada.
+        self.assertEqual("critico", display_status(
+            {"status": "alerta", "toners": [{"name": "Black", "level": 0}]}))
         self.assertEqual("error", display_status(
-            {"status": "online", "toners": [{"name": "Black", "level": 0}]}))
+            {"status": "error", "errorMessage": "falha",
+             "toners": [{"name": "Black", "level": 0}]}))
         self.assertEqual("online", display_status(
             {"status": "online", "toners": [{"name": "Black", "level": 80}]}))
 

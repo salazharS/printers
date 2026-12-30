@@ -274,7 +274,7 @@ body.has-sidebar .sidebar-link[aria-current=page]{box-shadow:inset 2px 0 var(--t
 body:not(.auth-page) :is(.settings-category,.settings-card,.app-card,.stat-card,.filter-card,.chart-card,.data-card,.filters-section,.data-table th,.data-table td){border-color:var(--theme-border)}
 body.printer-dashboard .status-online{background:var(--status-success-bg)!important;color:var(--status-success-fg)!important}
 body.printer-dashboard .status-alerta{background:var(--status-warning-bg)!important;color:var(--status-warning-fg)!important}
-body.printer-dashboard :is(.status-error,.status-critical){background:var(--status-danger-bg)!important;color:var(--status-danger-fg)!important}
+body.printer-dashboard :is(.status-error,.status-critico,.status-critical){background:var(--status-danger-bg)!important;color:var(--status-danger-fg)!important}
 body.printer-dashboard .status-offline{background:var(--status-offline-bg)!important;color:var(--status-offline-fg)!important}
 body:not(.auth-page) .home-dashboard :is(.home-panel-count.critical,.home-row-icon.critical){background:var(--status-danger-bg)!important;color:var(--status-danger-fg)!important}
 body:not(.auth-page) .home-dashboard :is(.home-panel-count.alert,.home-row-icon.alert){background:var(--status-warning-bg)!important;color:var(--status-warning-fg)!important}

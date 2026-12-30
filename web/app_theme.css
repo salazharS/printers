@@ -606,7 +606,7 @@ body.printer-dashboard > :not(.app-sidebar) *){
             color: var(--theme-warning,var(--theme-warning,var(--theme-warning,var(--theme-warning,var(--theme-warning,var(--theme-warning,var(--theme-warning,#f39c12)))))));
         }
 
-        .status-error{
+        .status-error,.status-critico{
             background: color-mix(in srgb,var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,#c43d3d))))))) 16%,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,var(--theme-surface,#ffffff))))))));
             color: var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,var(--theme-danger,#c43d3d)))))));
         }
@@ -1516,7 +1516,7 @@ body .btn.btn-back:hover{border-color:var(--theme-accent,var(--theme-accent,var(
 .notice{color:var(--theme-text,#24364b)!important;border-left:4px solid var(--theme-warning,#f39c12)!important}
 .status-badge.status-online,.status-badge.status-conectada{background:var(--status-success-bg)!important;color:var(--status-success-fg)!important}
 .status-badge.status-alerta{background:var(--status-warning-bg)!important;color:var(--status-warning-fg)!important}
-.status-badge.status-error,.status-badge.status-critical,.status-badge.status-critica{background:var(--status-danger-bg)!important;color:var(--status-danger-fg)!important}
+.status-badge.status-error,.status-badge.status-critico,.status-badge.status-critical,.status-badge.status-critica{background:var(--status-danger-bg)!important;color:var(--status-danger-fg)!important}
 .status-badge.status-offline,.status-badge.status-desconectada{background:var(--status-offline-bg,#e2e8f0)!important;color:var(--status-offline-fg,#475569)!important}
 /* Dado desatualizado (erro/offline): barras/dots/percentuais acinzentados, sem cor individual. */
 .consumables-stale .consumable-fill,.consumables-stale .detail-meter-fill{background:var(--stale-meter,#94a3b8)!important}

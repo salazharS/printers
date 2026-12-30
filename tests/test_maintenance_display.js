@@ -43,6 +43,8 @@ test('tradução, percentual, cor e status compartilhados', () => {
   assert.equal(display.consumableColor('Unidade do fusor'), '#e67e22');
   assert.equal(display.statusText('online'), 'Saudável');
   assert.equal(display.statusText('offline'), 'Offline');
+  assert.equal(display.statusText('critico'), 'Crítico');
+  assert.equal(display.statusText('error'), 'Erro');
 });
 
 test('abrir página da impressora só aceita http/https com host', () => {

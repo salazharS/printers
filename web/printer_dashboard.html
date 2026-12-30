@@ -56,7 +56,7 @@
                 </div>
                 <div class="stat-value" id="alertPrinters">—</div>
             </button>
-            <button class="stat-card" type="button" data-status-filter="error" aria-haspopup="dialog" aria-controls="statusModal">
+            <button class="stat-card" type="button" data-status-filter="problemas" aria-haspopup="dialog" aria-controls="statusModal">
                 <div class="stat-header">
                     <div class="stat-title">Com Problemas</div>
                     <div class="stat-icon error">
@@ -89,8 +89,9 @@
                         <option value="">Todos os Status</option>
                         <option value="online">Saudável</option>
                         <option value="alerta">Alerta</option>
+                        <option value="critico">Crítico</option>
+                        <option value="error">Erro de coleta</option>
                         <option value="offline">Offline</option>
-                        <option value="error">Com Problemas</option>
                     </select>
                 </div>
                 <div class="filter-group">
@@ -433,7 +434,7 @@
             if (printer.status === 'offline') return 'offline';
 
             const consumables = getConsumables(printer);
-            if (consumables.some(item => item.percentage <= 0)) return 'error';
+            if (consumables.some(item => item.percentage <= 0)) return 'critico';
             if (printer.status === 'alerta' || hasPrinterAlert(printer)) return 'alerta';
             return 'online';
         }
@@ -534,9 +535,17 @@
                     filteredPrinters = printersData.filter(p => getStatusColor(p) === 'online');
                     title = 'Impressoras saudáveis';
                     break;
+                case 'problemas':
+                    filteredPrinters = printersData.filter(p => ['error', 'critico'].includes(getStatusColor(p)));
+                    title = 'Impressoras com Problemas';
+                    break;
+                case 'critico':
+                    filteredPrinters = printersData.filter(p => getStatusColor(p) === 'critico');
+                    title = 'Impressoras em estado crítico';
+                    break;
                 case 'error':
                     filteredPrinters = printersData.filter(p => getStatusColor(p) === 'error');
-                    title = 'Impressoras com Problemas';
+                    title = 'Impressoras com erro de coleta';
                     break;
                 case 'offline':
                     filteredPrinters = printersData.filter(p => getStatusColor(p) === 'offline');
@@ -592,7 +601,8 @@
 
         function getStatusColorHex(status) {
             switch(status) {
-                case 'error': return 'var(--theme-danger,#c43d3d)';
+                case 'error':
+                case 'critico': return 'var(--theme-danger,#c43d3d)';
                 case 'alerta': return 'var(--theme-warning,#f39c12)';
                 case 'online': return 'var(--theme-success,#16845b)';
                 case 'offline': return 'var(--status-offline-fg,#475569)';
@@ -612,7 +622,7 @@
             }
             const total = printersData.length;
             const online = printersData.filter(p => getStatusColor(p) === 'online').length;
-            const error = printersData.filter(p => getStatusColor(p) === 'error').length;
+            const error = printersData.filter(p => ['error', 'critico'].includes(getStatusColor(p))).length;
             const alertPrinters = printersData.filter(p => getStatusColor(p) === 'alerta');
 
             document.getElementById('totalPrinters').textContent = total;

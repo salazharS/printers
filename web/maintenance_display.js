@@ -104,6 +104,7 @@
     switch (status) {
       case 'online': return 'Saudável';
       case 'alerta': return 'Alerta';
+      case 'critico': return 'Crítico';
       case 'error': return 'Erro';
       case 'offline': return 'Offline';
       default: return status;

@@ -428,11 +428,13 @@ def _supply_levels(snapshot):
 
 
 def display_status(snapshot):
-    """Estado de exibição único (online|alerta|error|offline).
+    """Estado de exibição único (online|alerta|critico|error|offline).
 
-    Mesma semântica que a tela calculava: erro de coleta ou consumível
-    esgotado é error; monitor/alerta de nível é alerta. Calculado uma
-    vez aqui; o frontend só renderiza ``displayStatus``/``tone``.
+    Taxonomia do Felipe (2026-12-30): ``error`` é só erro de coleta
+    (web respondeu, coleta falhou); consumível esgotado com coleta
+    bem-sucedida é ``critico`` — dado fresco, não stale. Offline é a
+    web não conectar. Calculado uma vez aqui; o frontend só
+    renderiza ``displayStatus``/``tone``.
     """
     snapshot = snapshot if isinstance(snapshot, dict) else {}
     status = str(snapshot.get("status") or "").strip().casefold()
@@ -449,15 +451,15 @@ def display_status(snapshot):
     if empty is None:
         empty = [name for name, level in _supply_levels(snapshot) if level <= 0]
     if empty:
-        return "error"
+        return "critico"
     monitor_alert = state.get("monitorAlert", snapshot.get("monitorAlert"))
     if status == "alerta" or monitor_alert or state.get("lowSupplies"):
         return "alerta"
     return "online"
 
 
-_DISPLAY_TONES = {"online": "ok", "alerta": "alert", "error": "danger",
-                  "offline": "muted"}
+_DISPLAY_TONES = {"online": "ok", "alerta": "alert", "critico": "danger",
+                  "error": "danger", "offline": "muted"}
 
 
 def enrich_snapshot(snapshot, policy=None, normal_status_pattern=None, root=None):
@@ -583,7 +585,7 @@ def get_printer_status(root=None):
             manufacturer, root)
         printers.append(enriched)
     counts = {"total": len(printers), "online": 0, "alerta": 0,
-              "error": 0, "offline": 0}
+              "critico": 0, "error": 0, "offline": 0}
     for printer in printers:
         counts[printer["displayStatus"]] += 1
     return {"printers": printers, "counts": counts}
