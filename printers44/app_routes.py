@@ -268,7 +268,20 @@ class PrintersRequestHandler(BaseHTTPRequestHandler):
                 counts = storage.get("counts") or {}
             except Exception:
                 backend, schema, counts = "sqlite", None, {}
+            try:
+                from .collection_schedule import schedule_status
+                agenda = schedule_status(load_settings(
+                    self.server.project_root)["service"].get("collectionSchedule"))
+                collection_agenda = {
+                    "enabled": agenda["enabled"],
+                    "activeNow": agenda["activeNow"],
+                    "nextWindowStart": agenda["nextWindowStart"],
+                }
+            except Exception:
+                collection_agenda = {"enabled": False, "activeNow": True,
+                                     "nextWindowStart": None}
             self.send_json(200, {"status": "ok",
+                                 "collectionSchedule": collection_agenda,
                                  "port": self.server.server_address[1],
                                  "storageBackend": backend,
                                  "storageSchemaVersion": schema,
@@ -352,6 +365,9 @@ class PrintersRequestHandler(BaseHTTPRequestHandler):
             settings["notifications"] = {"chatseguro": notifications}
             from .database_backup import backup_status
             settings["backup"] = backup_status(self.server.project_root)
+            from .collection_schedule import schedule_status
+            settings["service"]["collectionScheduleStatus"] = schedule_status(
+                settings["service"].get("collectionSchedule"))
             self.send_json(200, settings)
             return
         if parsed.path in ("/api/settings/printer-profiles/template.csv",

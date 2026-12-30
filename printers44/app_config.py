@@ -274,7 +274,7 @@ body:not(.auth-page) .home-badge{background:color-mix(in srgb,var(--theme-accent
 
 def settings_defaults():
     return {
-        "service": {"collectionIntervalMinutes": DEFAULT_INTERVAL_MINUTES, "webHost": "127.0.0.1", "webPort": PORT, "tlsEnabled": False, "tlsCertificatePath": "", "tlsPrivateKeyPath": "", "tlsServerName": ""},
+        "service": {"collectionIntervalMinutes": DEFAULT_INTERVAL_MINUTES, "collectionSchedule": {"enabled": False, "weekdays": [0, 1, 2, 3, 4, 5, 6], "startTime": "00:00", "endTime": "23:59", "holidays": [], "useBrazilHolidays": False, "collectOnWindowStart": True}, "webHost": "127.0.0.1", "webPort": PORT, "tlsEnabled": False, "tlsCertificatePath": "", "tlsPrivateKeyPath": "", "tlsServerName": ""},
         "access": {"ldapEnabled": False, "isActiveDirectory": False, "ldapsUrl": "", "baseDn": "", "caCertificatePath": "", "userDomain": "", "ldapBindUsername": "", "authenticationQuery": "sAMAccountName=", "userFilter": "&(objectClass=person)", "displayNameAttribute": "displayname", "emailAttribute": "mail", "defaultRole": "viewer", "viewerMembers": [], "technicianMembers": [], "adminMembers": []},
     }
 
@@ -289,6 +289,8 @@ def load_settings(root=None):
     if not isinstance(access_config, dict):
         access_config = {}
     service = {**defaults["service"], **service_config}
+    from .collection_schedule import normalize_schedule
+    service["collectionSchedule"] = normalize_schedule(service.get("collectionSchedule"))
     access = {**defaults["access"], **access_config}
     for key in ("ldapEnabled", "isActiveDirectory"):
         value = access.get(key)
@@ -328,7 +330,7 @@ def validate_settings(payload, root=None):
         raise ValueError("Os grupos de configuração enviados são inválidos.")
     service = dict(current["service"])
     access = dict(current["access"])
-    service_fields = ("webHost", "webPort", "collectionIntervalMinutes", "tlsEnabled", "tlsCertificatePath", "tlsPrivateKeyPath", "tlsServerName")
+    service_fields = ("webHost", "webPort", "collectionIntervalMinutes", "collectionSchedule", "tlsEnabled", "tlsCertificatePath", "tlsPrivateKeyPath", "tlsServerName")
     access_fields = ("ldapEnabled", "isActiveDirectory", "ldapsUrl", "baseDn", "caCertificatePath", "userDomain", "ldapBindUsername", "authenticationQuery", "userFilter", "displayNameAttribute", "emailAttribute", "defaultRole")
     role_member_fields = ("viewerMembers", "technicianMembers", "adminMembers")
     for key in service_fields:
@@ -381,6 +383,8 @@ def validate_settings(payload, root=None):
     tls_server_name = str(service.get("tlsServerName") or "").strip()
     if len(tls_server_name) > 253 or any(c.isspace() for c in tls_server_name):
         raise ValueError("O nome DNS do certificado é inválido.")
+    from .collection_schedule import normalize_schedule
+    service["collectionSchedule"] = normalize_schedule(service.get("collectionSchedule"), strict=True)
     service.update({"webHost": host, "webPort": port, "collectionIntervalMinutes": interval, "tlsCertificatePath": certificate, "tlsPrivateKeyPath": private_key, "tlsServerName": tls_server_name})
     if service["tlsEnabled"]:
         if not certificate or not private_key:

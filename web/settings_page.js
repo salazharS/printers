@@ -26,10 +26,11 @@
     for (const scope of Object.keys(fieldMap)) {
       for (const id of fieldMap[scope]) $(id).disabled = !enabled;
     }
-    for (const id of ['ldapBindPassword', 'clearLdapBindPassword', 'ldapConnectionTestPassword', 'ldapTestUsername', 'ldapTestPassword', 'ldapSampleUsername', 'chatseguroEnabled', 'companyLabel', 'baseUrl', 'senderJid', 'recipients', 'eventCritico', 'eventError', 'eventOffline', 'eventRecovery', 'offlineAfterCollections', 'chatseguroPassword', 'clearChatseguroPassword', 'messageTemplate', 'restoreTemplate', 'backupEnabled', 'backupIntervalHours', 'backupDestination', 'backupRetention']) {
+    for (const id of ['ldapBindPassword', 'clearLdapBindPassword', 'ldapConnectionTestPassword', 'ldapTestUsername', 'ldapTestPassword', 'ldapSampleUsername', 'chatseguroEnabled', 'companyLabel', 'baseUrl', 'senderJid', 'recipients', 'eventCritico', 'eventError', 'eventOffline', 'eventRecovery', 'offlineAfterCollections', 'chatseguroPassword', 'clearChatseguroPassword', 'messageTemplate', 'restoreTemplate', 'backupEnabled', 'backupIntervalHours', 'backupDestination', 'backupRetention', 'scheduleEnabled', 'scheduleCollectOnStart', 'scheduleStartTime', 'scheduleEndTime', 'scheduleHolidays', 'scheduleBrazilHolidays']) {
       if ($(id)) $(id).disabled = !enabled;
     }
     for (const id of actionIds) if ($(id)) $(id).disabled = !enabled;
+    document.querySelectorAll('#scheduleWeekdays input').forEach(el => { el.disabled = !enabled; });
   }
   function readValue(id) {
     const element = $(id);
@@ -46,6 +47,17 @@
     if (page === 'ldap') {
       payload.access.ldapBindPassword = $('ldapBindPassword').value;
       payload.access.clearLdapBindPassword = $('clearLdapBindPassword').checked;
+    }
+    if (page === 'service') {
+      payload.service.collectionSchedule = {
+        enabled: $('scheduleEnabled').checked,
+        weekdays: [...document.querySelectorAll('#scheduleWeekdays input:checked')].map(el => Number(el.value)),
+        startTime: $('scheduleStartTime').value,
+        endTime: $('scheduleEndTime').value,
+        holidays: $('scheduleHolidays').value.split(/\r?\n/).map(v => v.trim()).filter(Boolean),
+        useBrazilHolidays: $('scheduleBrazilHolidays').checked,
+        collectOnWindowStart: $('scheduleCollectOnStart').checked,
+      };
     }
     if (page === 'backup') {
       payload.backup = {
@@ -71,6 +83,11 @@
       }};
     }
     return payload;
+  }
+  if (page === 'service') {
+    const names = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+    $('scheduleWeekdays').innerHTML = names.map((name, day) =>
+      `<label class="settings-inline" style="min-height:34px"><input type="checkbox" value="${day}" style="width:18px;height:18px"/> ${name}</label>`).join('');
   }
   async function loadSettings() {
     setStatus('Carregando'); setFeedback(''); setEditable(false);
@@ -126,6 +143,23 @@
           : state.lastSuccessAt
             ? `Último backup: ${new Date(state.lastSuccessAt).toLocaleString('pt-BR')} · ${state.lastFile || ''} · ${Math.max(1, Math.round((state.lastSizeBytes || 0) / 1024))} KB`
             : 'Nenhum backup registrado ainda.';
+      }
+      if (page === 'service') {
+        const agenda = data.service.collectionSchedule || {};
+        $('scheduleEnabled').checked = Boolean(agenda.enabled);
+        $('scheduleCollectOnStart').checked = agenda.collectOnWindowStart !== false;
+        $('scheduleStartTime').value = agenda.startTime || '00:00';
+        $('scheduleEndTime').value = agenda.endTime || '23:59';
+        $('scheduleHolidays').value = (agenda.holidays || []).join('\n');
+        $('scheduleBrazilHolidays').checked = Boolean(agenda.useBrazilHolidays);
+        const days = new Set(agenda.weekdays || [0,1,2,3,4,5,6]);
+        document.querySelectorAll('#scheduleWeekdays input').forEach(el => { el.checked = days.has(Number(el.value)); });
+        const status = data.service.collectionScheduleStatus || {};
+        $('scheduleStatus').textContent = !status.enabled
+          ? 'Estado atual: agenda desligada — coleta automática ativa pelo intervalo.'
+          : status.activeNow
+            ? 'Estado atual: dentro da janela — coleta automática ativa.'
+            : `Estado atual: fora da janela — coleta automática pausada${status.nextWindowStart ? `, próxima janela em ${new Date(status.nextWindowStart).toLocaleString('pt-BR')}` : ''}.`;
       }
       if (page === 'groups') $('adminMembers').disabled = !data.access.adminMembersEditable;
       setEditable(true);

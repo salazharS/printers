@@ -2,7 +2,7 @@
 
 Painel local para monitoramento de impressoras de diferentes fabricantes, histórico de consumíveis e estoque compartilhado. Cada fabricante precisa de um perfil de seletores para o HTML do equipamento. Esta versão roda como um serviço Windows e hospeda o painel e os cadastros na porta `8964`; o endereço depende de `webHost` nas configurações gravadas no banco SQLite (loopback por padrão).
 
-## Estado: 5.2.0 — SQLite como fonte única, tabela arrastável e exclusão definitiva
+## Estado: 5.3.0 — SQLite como fonte única, tabela arrastável, exclusão definitiva e agenda de coleta
 
 Na tabela de Impressoras, arrastar o cabeçalho reordena as colunas (preferência do navegador, junto da visibilidade no modal de colunas) e arrastar a alça da linha define a ordem da frota salva no banco (`printer.display_order`, schema 4), válida para todo o painel; impressora nova entra no fim e, com busca/filtro/paginação, a reordenação é relativa às posições visíveis. Remover impressora oferece remover da frota (histórico preservado) ou excluir definitivamente (Administrador, digitando o serial; apaga os dados dela e preserva compras de estoque sem vínculo). O ECO considera só impressoras ativas.
 
@@ -15,6 +15,8 @@ Gravação enxuta: observação de consumível só entra quando o nível muda ou
 ## Serviço único
 
 O serviço `printers` executa a coleta completa e hospeda o servidor web. Na inicialização ele coleta uma vez; depois repete no intervalo definido por `collectionIntervalMinutes` nas configurações do banco (padrão de 60 minutos; mínimo de 5). O estado e o horário da última coleta continuam no detalhe da impressora. Não há serviço nem página separados para Availability: o resultado de conexão vem da solicitação HTTP feita pela própria coleta. O instalador migra identidades anteriores (`printerss` e `printers-collector`) somente quando apontam para este executável.
+
+Em **Configurações → Serviço e coleta** dá para personalizar quando a coleta automática roda: ativar a agenda, escolher dias da semana, janela de início/fim (inclusive atravessando a meia-noite), datas próprias sem coleta (feriados locais da empresa, um por linha em AAAA-MM-DD), pausar também em feriados nacionais brasileiros calculados no próprio serviço, sem rede (inclui Carnaval e Corpus Christi, pontos facultativos federais; feriados estaduais/municipais entram na lista própria) e decidir se coleta ao entrar na janela ou só depois do intervalo. O padrão é agenda desligada — coleta pelo intervalo o tempo todo, como antes; nenhum dia ou horário é regra do sistema. Fora da janela, a coleta automática fica pausada (a tela mostra o estado e a próxima janela, e o `/api/health` expõe `collectionSchedule`); o botão **Coletar agora** funciona em qualquer horário e o backup periódico do banco não é afetado pela agenda. Mudar a agenda não exige reiniciar o serviço. Na primeira coleta após uma pausa, mudanças de estado ocorridas no período notificam uma única vez pelo ChatSeguro, sem repetir o que já tinha sido notificado.
 
 O serviço inicia automaticamente com o Windows depois de instalado. A interface (`webHost`) pode ser configurada para loopback ou para um endereço da rede local; a porta padrão é `8964`.
 

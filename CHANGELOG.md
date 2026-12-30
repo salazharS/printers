@@ -1,5 +1,8 @@
 # Registro de alterações
 
+## Printers 5.3.0
+- Agenda de coleta automática personalizável em Configurações → Serviço e coleta: dias da semana, janela de horário (pode atravessar a meia-noite), lista própria de feriados sem coleta, opção de feriados nacionais brasileiros calculados localmente (inclui Carnaval e Corpus Christi, pontos facultativos federais) e escolha de coletar ao entrar na janela ou esperar o intervalo. Tudo é configuração da instalação; o padrão é agenda desligada, mantendo o comportamento anterior. Fora da janela a coleta automática pausa (estado e próxima janela aparecem na tela e no health); "Coletar agora" manual funciona sempre e o backup periódico não é afetado. Na retomada, transições ocorridas durante a pausa notificam uma única vez, sem repetir estado já notificado.
+
 ## Printers 5.2.0
 - Tabela de Impressoras arrastável: arrastar o cabeçalho reordena colunas (ordem/visibilidade por navegador, modal de colunas redesenhado com lista arrastável) e arrastar a alça da linha define a ordem da frota, salva no banco (schema 4, `display_order`) e válida para todo o painel; impressora nova entra no fim. Com busca/filtro/paginação a reordenação é relativa às posições visíveis. Alt+setas também reordenam.
 - ECO só mostra impressoras ativas da frota atual (removidas não aparecem mais).

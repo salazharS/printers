@@ -7,7 +7,7 @@ Quem chama injeta coletor/logger para teste.
 
 import logging
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from .app_config import DEFAULT_INTERVAL_MINUTES, app_root, load_settings
 
@@ -92,24 +92,64 @@ def request_collection(collector=None, logger=None):
             "lastError": None}
 
 
+def should_collect(schedule, now, last_run, was_active, started_at,
+                   interval_minutes):
+    """Decisão da coleta automática neste tick (agenda + intervalo)."""
+    from .collection_schedule import is_active, normalize_schedule
+    schedule = normalize_schedule(schedule)
+    interval = timedelta(minutes=max(5, interval_minutes))
+    if not schedule["enabled"]:
+        return last_run is None or now - last_run >= interval
+    if not is_active(schedule, now):
+        return False
+    if schedule["collectOnWindowStart"] and not was_active:
+        return True
+    if last_run is None:
+        return now - started_at >= interval
+    return now - last_run >= interval
+
+
 def collector_loop(stop_event, interval_minutes=DEFAULT_INTERVAL_MINUTES,
                    root=None, collector=None, logger=None):
+    """Coleta automática no intervalo, respeitando a agenda configurada.
+
+    A configuração é relida do banco a cada tick (mudar a agenda não
+    exige reiniciar o serviço). Fora da janela, a coleta automática
+    pausa; a manual ("Coletar agora") não passa por aqui e funciona
+    sempre. Backup periódico é verificado em todo tick, independente
+    da agenda de coleta.
+    """
     logger = logger or logging.getLogger(__name__)
+    from .collection_schedule import is_active
     from .storage import ensure_storage
-    ensure_storage(root or app_root())
-    interval_config = load_settings(root or app_root())["service"]
-    try:
-        interval_minutes = max(5, int(interval_config.get("collectionIntervalMinutes", interval_minutes)))
-    except (TypeError, ValueError):
-        interval_minutes = DEFAULT_INTERVAL_MINUTES
+    root = root or app_root()
+    ensure_storage(root)
+    started_at = datetime.now().astimezone()
+    last_run = None
+    was_active = False
     while not stop_event.is_set():
+        now = datetime.now().astimezone()
         try:
-            run_collection_once(collector=collector, logger=logger)
+            service = load_settings(root)["service"]
+            interval = max(5, int(service.get(
+                "collectionIntervalMinutes", interval_minutes)))
         except Exception:
-            logger.exception("Erro na coleta recorrente")
+            logger.exception("Erro ao ler configurações da coleta")
+            service, interval = {}, max(5, interval_minutes)
+        schedule = service.get("collectionSchedule") or {}
+        active = is_active(schedule, now)
+        if should_collect(schedule, now, last_run, was_active,
+                          started_at, interval):
+            try:
+                if run_collection_once(collector=collector, logger=logger):
+                    last_run = datetime.now().astimezone()
+            except Exception:
+                logger.exception("Erro na coleta recorrente")
+                last_run = datetime.now().astimezone()
+        was_active = active
         try:
             from .database_backup import maybe_run_scheduled_backup
-            maybe_run_scheduled_backup(root or app_root())
+            maybe_run_scheduled_backup(root)
         except Exception:
             logger.exception("Erro no backup agendado do banco")
-        stop_event.wait(max(5, interval_minutes) * 60)
+        stop_event.wait(30)
