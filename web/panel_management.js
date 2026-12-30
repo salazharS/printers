@@ -21,10 +21,70 @@
   const printerDetailPage=document.body.classList.contains('printer-detail');
   if((document.body.classList.contains('printer-dashboard')||printerDetailPage) && !document.body.classList.contains('toner-dashboard')){
     if(!printerDetailPage){const row=document.createElement('div');row.className='button-row';row.innerHTML=button('openAddPrinter','fa-plus','Adicionar impressora');document.querySelector('.page-heading').append(row);}
-    const remove=createModal('printerRemoveModal','Remover impressora',`<form class="manage-form"><p class="remove-printer-name"></p><label class="check-field"><input type="checkbox" required> Confirmo a remoção da impressora</label><div class="form-actions"><button class="btn btn-primary" type="submit">Remover impressora</button></div><p role="status" class="form-message"></p></form>`);
+    const remove=createModal('printerRemoveModal','Remover impressora',`
+      <form class="manage-form">
+        <p class="remove-printer-name"></p>
+        <fieldset class="remove-mode">
+          <legend>Como remover?</legend>
+          <label class="check-field remove-option">
+            <input type="radio" name="removeMode" value="soft" checked>
+            <span><strong>Remover da frota</strong><br>
+            Sai das telas e da coleta; o histórico é preservado e ela pode voltar ao ser recadastrada.</span>
+          </label>
+          <label class="check-field remove-option remove-option-danger">
+            <input type="radio" name="removeMode" value="permanent">
+            <span><strong>Excluir definitivamente</strong><br>
+            Apaga a impressora e todos os dados dela (leituras, contador, trocas). Compras de estoque são mantidas, só perdem o vínculo. <strong>Irreversível, sem recuperação.</strong> Só Administrador. Faça um backup antes em Configurações → Backup.</span>
+          </label>
+        </fieldset>
+        <label class="form-field remove-confirm-field" hidden>Digite o número de série para confirmar a exclusão definitiva
+          <input name="confirmSerial" autocomplete="off" placeholder="Número de série">
+        </label>
+        <label class="check-field"><input type="checkbox" name="confirmRemove" required> Confirmo a remoção da impressora</label>
+        <div class="form-actions"><button class="btn btn-primary" type="submit">Remover impressora</button></div>
+        <p role="status" class="form-message"></p>
+      </form>`);
     const openAddPrinter=$('#openAddPrinter');if(openAddPrinter)openAddPrinter.onclick=()=>location.assign('printer_add.html');
-    (document.getElementById('printersTableBody')||document.getElementById('printerActions')).addEventListener('click',e=>{const removeButton=e.target.closest('.printer-remove');if(!removeButton)return;const serial=removeButton.dataset.serial,row=removeButton.closest('tr'),name=removeButton.dataset.name||row?.querySelector('.printer-name')?.textContent?.trim()||document.getElementById('printerName')?.textContent?.trim()||serial;remove.m.querySelector('.remove-printer-name').textContent=`Remover ${name}? O histórico será preservado.`;remove.m.querySelector('form').dataset.serial=serial;remove.m.querySelector('input[type=checkbox]').checked=false;remove.open()});
-    remove.m.querySelector('form').onsubmit=async e=>{e.preventDefault();const f=e.currentTarget;try{const r=await api('/api/printers/remove',{serial:f.dataset.serial});alertMsg(f,`${r.name} removida; histórico preservado.`);setTimeout(()=>{if(printerDetailPage)location.assign('printer_dashboard.html');else location.reload()},500)}catch(x){alertMsg(f,x.message)}};
+    const removeForm=remove.m.querySelector('form');
+    const syncRemoveMode=()=>{
+      const permanent=removeForm.elements.removeMode.value==='permanent';
+      removeForm.querySelector('.remove-confirm-field').hidden=!permanent;
+      removeForm.elements.confirmSerial.required=permanent;
+      const submit=removeForm.querySelector('button[type=submit]');
+      submit.textContent=permanent?'Excluir definitivamente':'Remover impressora';
+      submit.classList.toggle('btn-danger',permanent);
+    };
+    removeForm.addEventListener('change',event=>{
+      if(event.target.name==='removeMode')syncRemoveMode();
+    });
+    (document.getElementById('printersTableBody')||document.getElementById('printerActions')).addEventListener('click',e=>{
+      const removeButton=e.target.closest('.printer-remove');if(!removeButton)return;
+      const serial=removeButton.dataset.serial,row=removeButton.closest('tr'),
+        name=removeButton.dataset.name||row?.querySelector('.printer-name')?.textContent?.trim()
+          ||document.getElementById('printerName')?.textContent?.trim()||serial;
+      remove.m.querySelector('.remove-printer-name').textContent=`Remover ${name} (${serial})?`;
+      removeForm.dataset.serial=serial;
+      removeForm.elements.removeMode.value='soft';
+      removeForm.elements.confirmSerial.value='';
+      removeForm.elements.confirmRemove.checked=false;
+      syncRemoveMode();
+      remove.open();
+    });
+    removeForm.onsubmit=async e=>{
+      e.preventDefault();
+      const f=e.currentTarget;
+      try{
+        if(f.elements.removeMode.value==='permanent'){
+          const r=await api('/api/printers/delete-permanent',
+            {serial:f.dataset.serial,confirmSerial:f.elements.confirmSerial.value});
+          alertMsg(f,`${r.name} excluída definitivamente, com todos os dados.`);
+        }else{
+          const r=await api('/api/printers/remove',{serial:f.dataset.serial});
+          alertMsg(f,`${r.name} removida; histórico preservado.`);
+        }
+        setTimeout(()=>{if(printerDetailPage)location.assign('printer_dashboard.html');else location.reload()},700);
+      }catch(x){alertMsg(f,x.message)}
+    };
   }
   if(document.body.classList.contains('toner-dashboard')){
     const row=document.createElement('div');row.className='button-row';row.innerHTML=button('openAddConsumable','fa-plus','Adicionar consumível');document.querySelector('.page-heading').append(row);

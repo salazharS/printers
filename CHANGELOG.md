@@ -1,5 +1,11 @@
 # Registro de alterações
 
+## Printers 5.2.0
+- Tabela de Impressoras arrastável: arrastar o cabeçalho reordena colunas (ordem/visibilidade por navegador, modal de colunas redesenhado com lista arrastável) e arrastar a alça da linha define a ordem da frota, salva no banco (schema 4, `display_order`) e válida para todo o painel; impressora nova entra no fim. Com busca/filtro/paginação a reordenação é relativa às posições visíveis. Alt+setas também reordenam.
+- ECO só mostra impressoras ativas da frota atual (removidas não aparecem mais).
+- Remover impressora ganha duas opções: remover da frota (histórico preservado, padrão) ou excluir definitivamente (apaga impressora e todos os dados dela, compras de estoque preservadas sem vínculo; só Administrador, exige digitar o serial, irreversível).
+- ChatSeguro: habilitar o evento Offline com a impressora já offline há várias coletas agora dispara uma vez (antes nunca disparava, pois a regra exigia cruzar o limiar naquele ciclo); falha de envio fica registrada no log do serviço.
+
 ## Printers 5.1.1
 - Botão "Coletar agora" em Configurações → Serviço e coleta (administrador): dispara coleta completa imediata em segundo plano, sem esperar o intervalo e sem duplicar se já houver coleta em andamento.
 

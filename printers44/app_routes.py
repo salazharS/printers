@@ -24,6 +24,7 @@ from .app_services import (
     get_eco_payload, get_home_payload, get_printer_detail,
     get_printer_status, get_stock_detail, internal_error_payload,
     move_stock, register_consumable_purchase, remove_printer,
+    delete_printer_permanently, reorder_printers,
     update_stock_unit, validation_error_payload,
 )
 from .version import APP_VERSION, build_info
@@ -691,6 +692,18 @@ class PrintersRequestHandler(BaseHTTPRequestHandler):
                 from .register_printer import update_printer
                 record = update_printer(payload, self.server.project_root)
                 self.send_json(200, {"printer": record})
+            elif path == "/api/printers/reorder":
+                self.send_json(200, reorder_printers(payload.get("serials"),
+                                                     self.server.project_root))
+            elif path == "/api/printers/delete-permanent":
+                if session["role"] != "admin":
+                    self.send_json(403, error_payload(
+                        "Exclusão definitiva disponível somente para Administradores.",
+                        kind="forbidden", code="forbidden"))
+                    return
+                self.send_json(200, delete_printer_permanently(
+                    payload.get("serial"), payload.get("confirmSerial"),
+                    self.server.project_root))
             elif path == "/api/printers/remove":
                 self.send_json(200, remove_printer(payload.get("serial"), self.server.project_root))
             elif path == "/api/consumables":

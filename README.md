@@ -2,7 +2,9 @@
 
 Painel local para monitoramento de impressoras de diferentes fabricantes, histórico de consumíveis e estoque compartilhado. Cada fabricante precisa de um perfil de seletores para o HTML do equipamento. Esta versão roda como um serviço Windows e hospeda o painel e os cadastros na porta `8964`; o endereço depende de `webHost` nas configurações gravadas no banco SQLite (loopback por padrão).
 
-## Estado: 5.1.1 — SQLite como fonte única, com backup configurável e coleta manual
+## Estado: 5.2.0 — SQLite como fonte única, tabela arrastável e exclusão definitiva
+
+Na tabela de Impressoras, arrastar o cabeçalho reordena as colunas (preferência do navegador, junto da visibilidade no modal de colunas) e arrastar a alça da linha define a ordem da frota salva no banco (`printer.display_order`, schema 4), válida para todo o painel; impressora nova entra no fim e, com busca/filtro/paginação, a reordenação é relativa às posições visíveis. Remover impressora oferece remover da frota (histórico preservado) ou excluir definitivamente (Administrador, digitando o serial; apaga os dados dela e preserva compras de estoque sem vínculo). O ECO considera só impressoras ativas.
 
 A v5 abandona os JSONs de runtime. Coleta, histórico, contador, trocas, estoque/compras, configurações, perfis, impressoras, política, estado derivado, notificações (configuração e estado), usuários locais (somente hashes), pipeline e idempotência vivem em `data/printers.sqlite3` (SQLite WAL, schema versionado). Não há dual-write nem fallback JSON: as páginas leem APIs do backend; a tabela de leituras é paginada/filtrada no servidor e gráficos usam agregados calculados no backend.
 

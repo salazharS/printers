@@ -467,7 +467,7 @@ class EnsaioCompletoTests(unittest.TestCase):
             status, health = get("/api/health")
             self.assertEqual(200, status)
             self.assertEqual("ok", health["status"])
-            self.assertEqual("5.1.1", health["version"])
+            self.assertEqual("5.2.0", health["version"])
             self.assertEqual("sqlite", health["storageBackend"])
 
             status, catalog = get("/api/catalog")
@@ -590,9 +590,9 @@ class GateDocsTests(unittest.TestCase):
         self.assertIn("NÃO", gate)
         self.assertIn("cutover", gate.lower())
         changelog = (PROJECT_ROOT / "CHANGELOG.md").read_text("utf-8")
-        self.assertIn("5.1.1", changelog)
+        self.assertIn("5.2.0", changelog)
         readme = (PROJECT_ROOT / "README.md").read_text("utf-8")
-        self.assertIn("5.1.1", readme)
+        self.assertIn("5.2.0", readme)
         self.assertIn("fonte única", readme.lower())
         self.assertIn("rollback", readme.lower())
 

@@ -41,7 +41,7 @@ from .domain_types import (
     parse_instant,
 )
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 DB_FILENAME = "printers.sqlite3"
 
 
@@ -237,7 +237,15 @@ CREATE INDEX IF NOT EXISTS observation_key_time
     ON observation (consumable_key, collected_at);
 """
 
-MIGRATIONS = ((1, _MIGRATION_1), (2, _MIGRATION_2), (3, _MIGRATION_3))
+_MIGRATION_4 = """
+ALTER TABLE printer ADD COLUMN display_order INTEGER NOT NULL DEFAULT 0;
+UPDATE printer SET display_order = id;
+CREATE INDEX IF NOT EXISTS printer_display_order
+    ON printer (active, display_order, id);
+"""
+
+MIGRATIONS = ((1, _MIGRATION_1), (2, _MIGRATION_2), (3, _MIGRATION_3),
+              (4, _MIGRATION_4))
 
 _ENTITY_TABLES = (
     "settings", "profile", "printer", "credential", "consumable_catalog",
@@ -606,16 +614,18 @@ class CanonicalStore:
                     "INSERT INTO printer (id, serial, name, short_name, model, profile_id, "
                     "location, node_name, asset_tag, mac_address, ip, base_url, "
                     "maintenance_path, maintenance_auth_required, printer_pool_id, "
-                    "printer_pool_name, active, extra_json) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "printer_pool_name, active, extra_json, display_order) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
+                    "(SELECT COALESCE(MAX(display_order), 0) + 1 FROM printer))",
                     (printer_id, *values))
             else:
                 cur = self._conn.execute(
                     "INSERT INTO printer (serial, name, short_name, model, profile_id, "
                     "location, node_name, asset_tag, mac_address, ip, base_url, "
                     "maintenance_path, maintenance_auth_required, printer_pool_id, "
-                    "printer_pool_name, active, extra_json) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", values)
+                    "printer_pool_name, active, extra_json, display_order) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
+                    "(SELECT COALESCE(MAX(display_order), 0) + 1 FROM printer))", values)
                 printer_id = int(cur.lastrowid)
         return self.get_printer(printer_id)
 
@@ -630,7 +640,9 @@ class CanonicalStore:
             maintenance_auth_required=bool(row["maintenance_auth_required"]),
             printer_pool_id=row["printer_pool_id"],
             printer_pool_name=row["printer_pool_name"],
-            active=bool(row["active"]), extra=json.loads(row["extra_json"]),
+            active=bool(row["active"]),
+            display_order=int(row["display_order"] or 0),
+            extra=json.loads(row["extra_json"]),
         )
 
     def get_printer(self, printer_id: int) -> Optional[Printer]:
@@ -643,8 +655,82 @@ class CanonicalStore:
         return None if row is None else self._printer_from_row(row)
 
     def list_printers(self, active_only: bool = False) -> list:
-        sql = "SELECT * FROM printer" + (" WHERE active = 1" if active_only else "") + " ORDER BY id"
+        sql = ("SELECT * FROM printer" + (" WHERE active = 1" if active_only else "")
+               + " ORDER BY display_order, id")
         return [self._printer_from_row(row) for row in self._conn.execute(sql)]
+
+    def reorder_printers(self, serials) -> list:
+        """Grava a ordem de exibição da frota (display_order sequencial).
+
+        Recebe os seriais na ordem desejada; impressora fora da lista
+        (nova/inativa) vai para o fim preservando a ordem atual entre
+        elas. Serial desconhecido ou duplicado é erro, sem gravar nada.
+        """
+        wanted = [str(item or "").strip() for item in (serials or [])]
+        if any(not item for item in wanted):
+            raise DomainError("Ordem de impressoras com serial vazio.")
+        folded = [item.casefold() for item in wanted]
+        if len(set(folded)) != len(folded):
+            raise DomainError("Ordem de impressoras com serial duplicado.")
+        with self.transaction():
+            rows = self._conn.execute(
+                "SELECT id, serial FROM printer ORDER BY display_order, id"
+            ).fetchall()
+            by_serial = {row[1].casefold(): row[0] for row in rows}
+            unknown = [item for item in wanted if item.casefold() not in by_serial]
+            if unknown:
+                raise DomainError(
+                    "Ordem de impressoras com serial desconhecido: "
+                    + ", ".join(unknown))
+            ordered_ids = [by_serial[key] for key in folded]
+            ordered_ids += [row[0] for row in rows if row[0] not in set(ordered_ids)]
+            for position, printer_id in enumerate(ordered_ids, start=1):
+                self._conn.execute(
+                    "UPDATE printer SET display_order = ? WHERE id = ?",
+                    (position, printer_id))
+        return [printer.serial for printer in self.list_printers()]
+
+    def delete_printer_permanently(self, serial: str):
+        """Apaga a impressora e todos os dados dela, numa transação.
+
+        Observações, contador, trocas e credenciais referenciadas saem
+        por CASCADE; estado derivado do serial é apagado. Estoque:
+        unidades compradas NÃO são apagadas — as usadas por ela perdem
+        o vínculo (status e compra preservados); pools específicos
+        perdem o alvo. Retorna contagens do que saiu, ou None se o
+        serial não existe.
+        """
+        with self.transaction():
+            row = self._conn.execute(
+                "SELECT id, serial, name FROM printer WHERE serial = ? COLLATE NOCASE",
+                (str(serial),)).fetchone()
+            if row is None:
+                return None
+            printer_id, real_serial, name = row[0], row[1], row[2]
+            counts = {}
+            for table in ("observation", "counter_observation",
+                          "replacement_event", "credential"):
+                counts[table] = self._conn.execute(
+                    f"SELECT COUNT(*) FROM {table} WHERE printer_id = ?",
+                    (printer_id,)).fetchone()[0]
+            counts["derived_state"] = self._conn.execute(
+                "SELECT COUNT(*) FROM derived_state WHERE scope = ?",
+                (real_serial,)).fetchone()[0]
+            counts["stock_units_unlinked"] = self._conn.execute(
+                "SELECT COUNT(*) FROM stock_unit WHERE used_by_printer_id = ?",
+                (printer_id,)).fetchone()[0]
+            self._conn.execute(
+                "UPDATE stock_unit SET used_by_printer_id = NULL, "
+                "used_by_serial = '' WHERE used_by_printer_id = ?",
+                (printer_id,))
+            self._conn.execute(
+                "UPDATE stock_pool SET target_printer_id = NULL, "
+                "target_printer_serial = '' WHERE target_printer_id = ?",
+                (printer_id,))
+            self._conn.execute(
+                "DELETE FROM derived_state WHERE scope = ?", (real_serial,))
+            self._conn.execute("DELETE FROM printer WHERE id = ?", (printer_id,))
+        return {"serial": real_serial, "name": name, "removed": counts}
 
     def add_credential_ref(self, credential: CredentialRef) -> CredentialRef:
         with self.transaction():
@@ -924,6 +1010,7 @@ class CanonicalStore:
                 "printerPoolName": printer.printer_pool_name or record.get("printerPoolName") or "",
                 "active": printer.active,
             })
+            record["displayOrder"] = getattr(printer, "display_order", 0)
             if printer.profile_id and not record.get("manufacturer"):
                 record["manufacturer"] = printer.profile_id
             records.append(record)

@@ -318,7 +318,7 @@ class GraficosEColunasTests(unittest.TestCase):
     def test_colunas_salvas_antigas_nao_escondem_tabela(self):
         js = (ROOT / "web/table_columns.js").read_text("utf-8")
         self.assertIn("migrate", js)
-        self.assertIn("if(!visible.size)visible=new Set(canonical)", js)
+        self.assertIn("if (!visible.size) visible = new Set(canonical)", js)
         self.assertNotIn("`${slug(th.innerText)||'coluna'}-${i+1}`", js)
 
     def test_modal_impressoras_com_layout_e_ranking_sem_hash(self):

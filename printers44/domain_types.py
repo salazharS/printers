@@ -254,6 +254,7 @@ class Printer:
     printer_pool_id: str = ""
     printer_pool_name: str = ""
     active: bool = True
+    display_order: int = 0
     extra: Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self):

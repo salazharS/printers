@@ -340,27 +340,38 @@ def detect_events(snapshots, state, config):
             "status": current,
             "offlineStreak": streak,
             "notifiedStatus": (previous or {}).get("notifiedStatus"),
+            **({"baseline": True} if (previous or {}).get("baseline")
+               and (previous or {}).get("status") == current else {}),
             "updatedAt": datetime.now().astimezone().isoformat(timespec="seconds"),
         }
         proposed[serial] = entry
         if previous is None:
-            continue  # linha de base silenciosa
-        last = previous.get("status")
+            # Linha de base silenciosa só na primeira observação real:
+            # estado já presente não dispara, mas fica marcado como
+            # "já visto" apenas se o evento estava habilitado. Habilitar
+            # o evento depois dispara uma vez (não fica mudo para sempre).
+            if current in _EVENT_LABELS and config["events"].get(current):
+                entry["notifiedStatus"] = current
+                entry["baseline"] = True
+            continue
         detail = str((snapshot.get("operationalState") or {}).get("detail") or "")
         base = {"serial": serial,
                 "name": str(snapshot.get("name") or serial),
                 "location": str(snapshot.get("location") or ""),
                 "detail": detail, "status": current}
         if current in _EVENT_LABELS and config["events"].get(current):
-            crossed = current != last or (
-                current == "offline"
-                and streak == config["offlineAfterCollections"])
             ready = (current != "offline"
                      or streak >= config["offlineAfterCollections"])
-            if crossed and ready:
+            # Dispara uma vez por estado ainda não notificado — inclusive
+            # quando o evento foi habilitado com a impressora já offline
+            # há muitas coletas (streak acima do limiar), caso em que a
+            # regra antiga de "cruzou agora" nunca disparava.
+            if ready and previous.get("notifiedStatus") != current:
                 events.append(base)
                 entry["notifiedStatus"] = current
+                entry.pop("baseline", None)
         if (config["events"].get("recovery")
+                and not previous.get("baseline")
                 and previous.get("notifiedStatus") in _EVENT_LABELS
                 and current in ("online", "alerta")):
             events.append({**base, "status": "recovery"})
@@ -485,6 +496,9 @@ def notify_transitions(root, snapshots, client=None):
                 entry["status"] = previous.get("status")
                 entry["notifiedStatus"] = previous.get("notifiedStatus")
         _save_state(root, proposed)
+        logger.warning(
+            "ChatSeguro: falha ao notificar %d evento(s): %s",
+            len(events), "; ".join(failures))
         raise ChatSeguroError(
             "Falha ao notificar pelo ChatSeguro: " + "; ".join(failures))
     _save_state(root, proposed)

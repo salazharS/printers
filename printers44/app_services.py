@@ -298,6 +298,48 @@ def move_stock(payload, root=None):
     return {"changed": changed, "committed": True, "analysisUpdated": analysis_updated}
 
 
+def reorder_printers(serials, root=None):
+    """Salva a ordem de exibição da frota (arrastar linhas da tabela)."""
+    from .canonical_store import DomainError
+    from .history_storage import _storage_lock
+    from .storage import open_store
+    root = Path(root or app_root()).resolve()
+    if not isinstance(serials, list) or not serials:
+        raise ValueError("Informe a nova ordem das impressoras.")
+    with _storage_lock(str(root)):
+        with open_store(root) as store:
+            try:
+                order = store.reorder_printers(serials)
+            except DomainError as exc:
+                raise ValueError(str(exc)) from exc
+    return {"saved": True, "order": order}
+
+
+def delete_printer_permanently(serial, confirm_serial, root=None):
+    """Exclusão definitiva: apaga impressora e todos os dados dela.
+
+    Irreversível. Exige o serial digitado igual ao da impressora.
+    Compras de estoque NÃO são apagadas: unidades usadas por ela
+    perdem o vínculo (continuam no histórico de compras como usadas).
+    """
+    from .history_storage import _storage_lock
+    from .storage import open_store
+    root = Path(root or app_root()).resolve()
+    serial = str(serial or "").strip()
+    if not serial:
+        raise ValueError("Informe o número de série da impressora.")
+    if str(confirm_serial or "").strip().casefold() != serial.casefold():
+        raise ValueError(
+            "Confirmação não confere: digite o número de série exato "
+            "para excluir definitivamente.")
+    with _storage_lock(str(root)):
+        with open_store(root) as store:
+            result = store.delete_printer_permanently(serial)
+            if result is None:
+                raise ValueError("Impressora não encontrada no inventário.")
+    return {"deleted": True, **result}
+
+
 def remove_printer(serial, root=None):
     """Retira da frota ativa preservando histórico no banco."""
     from .history_storage import _storage_lock
@@ -1576,7 +1618,11 @@ def get_eco_payload(root=None):
         if serial and counter is not None:
             snapshot_counters[serial] = counter
     printers = []
+    # ECO é da frota atual: impressora removida (soft delete, histórico
+    # preservado) não aparece aqui, igual às outras telas.
     for item in catalogs["printers"]:
+        if not item.get("active", True):
+            continue
         serial = str(item.get("serial") or "")
         counter = snapshot_counters.get(serial)
         if counter is None and serial in latest:
