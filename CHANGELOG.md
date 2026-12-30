@@ -1,5 +1,8 @@
 # Registro de alterações
 
+## Printers 5.1.1
+- Botão "Coletar agora" em Configurações → Serviço e coleta (administrador): dispara coleta completa imediata em segundo plano, sem esperar o intervalo e sem duplicar se já houver coleta em andamento.
+
 ## Printers 5.1.0
 - Backup do banco configurável em Configurações → Backup (administrador): ativar/desativar, intervalo em horas, pasta de destino, retenção e botão "Fazer backup agora", com último resultado visível. Padrão ligado, a cada 24h, em `data/backups`, mantendo 7. Cópia consistente pela API online do SQLite, sem parar o serviço; segredos DPAPI e certificados não entram no backup.
 - Desempenho pós-v5: cache do bootstrap do banco, abertura de conexão sem revalidar schema, pontos de contador/perfis/agregações cacheados por carimbo do banco (invalida na escrita). No sintético de 19 mil observações, home ~676→~36 ms e catálogo ~106→~30 ms.

@@ -657,6 +657,10 @@ class PrintersRequestHandler(BaseHTTPRequestHandler):
                 except ChatSeguroError as exc:
                     raise ValueError(str(exc)) from exc
                 self.send_json(200, result)
+            elif path == "/api/settings/collection/run":
+                from .worker import request_collection
+                result = request_collection()
+                self.send_json(202 if result["started"] else 200, result)
             elif path == "/api/settings/backup/run":
                 from .database_backup import BackupError, run_backup
                 try:

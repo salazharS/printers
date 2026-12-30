@@ -12,7 +12,7 @@
   if (!fieldMap) return;
   const memberFields = new Set(['viewerMembers', 'technicianMembers', 'adminMembers']);
   const toggles = new Set(['tlsEnabled', 'ldapEnabled', 'isActiveDirectory']);
-  const actionIds = ['saveSettings', 'generateCsr', 'installCertificate', 'testLdap', 'testLdapConnection', 'testChatseguro', 'runBackup'];
+  const actionIds = ['saveSettings', 'generateCsr', 'installCertificate', 'testLdap', 'testLdapConnection', 'testChatseguro', 'runBackup', 'runCollection'];
   function setStatus(message, kind = '') {
     const dot = $('settingsStatusDot');
     $('settingsStatusText').textContent = message;
@@ -242,6 +242,21 @@
         const result = await response.json(); if (!response.ok) throw new Error(result.error || 'O teste de envio falhou.');
         $('chatseguroFeedback').textContent = `Teste enviado para ${result.sent.map(item => item.to).join(', ')}. Confira no ChatSeguro.`;
       } catch (error) { $('chatseguroFeedback').textContent = error.message; }
+    });
+  }
+  if (page === 'service') {
+    $('runCollection').addEventListener('click', async () => {
+      const button = $('runCollection');
+      button.disabled = true;
+      $('collectionFeedback').textContent = 'Disparando coleta...';
+      try {
+        const response = await (window.PrintersShell?.fetch||fetch)('/api/settings/collection/run', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
+        const result = await response.json(); if (!response.ok) throw new Error(result.error || 'Não foi possível disparar a coleta.');
+        $('collectionFeedback').textContent = result.started
+          ? 'Coleta iniciada. Os dados são atualizados ao concluir; acompanhe pelo painel.'
+          : 'Já existe uma coleta em andamento; nenhuma outra foi iniciada.';
+      } catch (error) { $('collectionFeedback').textContent = error.message; }
+      finally { button.disabled = false; }
     });
   }
   if (page === 'backup') {

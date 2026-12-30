@@ -2,7 +2,7 @@
 
 Painel local para monitoramento de impressoras de diferentes fabricantes, histórico de consumíveis e estoque compartilhado. Cada fabricante precisa de um perfil de seletores para o HTML do equipamento. Esta versão roda como um serviço Windows e hospeda o painel e os cadastros na porta `8964`; o endereço depende de `webHost` nas configurações gravadas no banco SQLite (loopback por padrão).
 
-## Estado: 5.1.0 — SQLite como fonte única, com backup configurável
+## Estado: 5.1.1 — SQLite como fonte única, com backup configurável e coleta manual
 
 A v5 abandona os JSONs de runtime. Coleta, histórico, contador, trocas, estoque/compras, configurações, perfis, impressoras, política, estado derivado, notificações (configuração e estado), usuários locais (somente hashes), pipeline e idempotência vivem em `data/printers.sqlite3` (SQLite WAL, schema versionado). Não há dual-write nem fallback JSON: as páginas leem APIs do backend; a tabela de leituras é paginada/filtrada no servidor e gráficos usam agregados calculados no backend.
 
