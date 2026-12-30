@@ -6,11 +6,12 @@
     https: {service: ['tlsEnabled', 'tlsServerName', 'tlsCertificatePath', 'tlsPrivateKeyPath']},
     ldap: {access: ['ldapEnabled', 'isActiveDirectory', 'ldapsUrl', 'caCertificatePath', 'userDomain', 'ldapBindUsername', 'authenticationQuery', 'userFilter', 'displayNameAttribute', 'emailAttribute', 'baseDn', 'defaultRole']},
     groups: {access: ['viewerMembers', 'technicianMembers', 'adminMembers']},
+    notifications: {notifications: []},
   }[page];
   if (!fieldMap) return;
   const memberFields = new Set(['viewerMembers', 'technicianMembers', 'adminMembers']);
   const toggles = new Set(['tlsEnabled', 'ldapEnabled', 'isActiveDirectory']);
-  const actionIds = ['saveSettings', 'generateCsr', 'installCertificate', 'testLdap', 'testLdapConnection'];
+  const actionIds = ['saveSettings', 'generateCsr', 'installCertificate', 'testLdap', 'testLdapConnection', 'testChatseguro'];
   function setStatus(message, kind = '') {
     const dot = $('settingsStatusDot');
     $('settingsStatusText').textContent = message;
@@ -24,7 +25,7 @@
     for (const scope of Object.keys(fieldMap)) {
       for (const id of fieldMap[scope]) $(id).disabled = !enabled;
     }
-    for (const id of ['ldapBindPassword', 'clearLdapBindPassword', 'ldapConnectionTestPassword', 'ldapTestUsername', 'ldapTestPassword', 'ldapSampleUsername']) {
+    for (const id of ['ldapBindPassword', 'clearLdapBindPassword', 'ldapConnectionTestPassword', 'ldapTestUsername', 'ldapTestPassword', 'ldapSampleUsername', 'chatseguroEnabled', 'companyLabel', 'baseUrl', 'senderJid', 'recipients', 'eventCritico', 'eventError', 'eventOffline', 'eventRecovery', 'offlineAfterCollections', 'chatseguroPassword', 'clearChatseguroPassword']) {
       if ($(id)) $(id).disabled = !enabled;
     }
     for (const id of actionIds) if ($(id)) $(id).disabled = !enabled;
@@ -44,6 +45,20 @@
     if (page === 'ldap') {
       payload.access.ldapBindPassword = $('ldapBindPassword').value;
       payload.access.clearLdapBindPassword = $('clearLdapBindPassword').checked;
+    }
+    if (page === 'notifications') {
+      payload.notifications = {chatseguro: {
+        enabled: $('chatseguroEnabled').checked,
+        companyLabel: $('companyLabel').value.trim(),
+        baseUrl: $('baseUrl').value.trim(),
+        senderJid: $('senderJid').value.trim(),
+        recipients: $('recipients').value.split(/\r?\n/).map(value => value.trim()).filter(Boolean),
+        events: {critico: $('eventCritico').checked, error: $('eventError').checked,
+                 offline: $('eventOffline').checked, recovery: $('eventRecovery').checked},
+        offlineAfterCollections: Number($('offlineAfterCollections').value),
+        password: $('chatseguroPassword').value,
+        clearPassword: $('clearChatseguroPassword').checked,
+      }};
     }
     return payload;
   }
@@ -67,6 +82,24 @@
         $('ldapBindPasswordStatus').textContent = data.access.ldapBindPasswordConfigured
           ? 'Há uma senha de bind protegida salva. Deixe vazio para mantê-la ou informe outra para substituir.'
           : 'Nenhuma senha de bind está salva. Ao salvar, ela fica protegida pelo Windows DPAPI.';
+      }
+      if (page === 'notifications') {
+        const chatseguro = data.notifications?.chatseguro || {};
+        $('chatseguroEnabled').checked = Boolean(chatseguro.enabled);
+        $('companyLabel').value = chatseguro.companyLabel || '';
+        $('baseUrl').value = chatseguro.baseUrl || '';
+        $('senderJid').value = chatseguro.senderJid || '';
+        $('recipients').value = (chatseguro.recipients || []).join('\n');
+        $('eventCritico').checked = chatseguro.events?.critico !== false;
+        $('eventError').checked = Boolean(chatseguro.events?.error);
+        $('eventOffline').checked = Boolean(chatseguro.events?.offline);
+        $('eventRecovery').checked = chatseguro.events?.recovery !== false;
+        $('offlineAfterCollections').value = chatseguro.offlineAfterCollections || 2;
+        $('chatseguroPassword').value = '';
+        $('clearChatseguroPassword').checked = false;
+        $('chatseguroPasswordStatus').textContent = chatseguro.passwordConfigured
+          ? 'Há uma senha protegida salva. Deixe vazio para mantê-la ou informe outra para substituir.'
+          : 'Nenhuma senha está salva. Ao salvar, ela fica protegida pelo Windows DPAPI.';
       }
       if (page === 'groups') $('adminMembers').disabled = !data.access.adminMembersEditable;
       setEditable(true);
@@ -151,6 +184,21 @@
       } catch (error) { $('ldapFeedback').textContent = error.message; }
     });
     for (const id of ['authenticationQuery', 'userFilter']) $(id).addEventListener('blur', () => validateLdap(false));
+  }
+  if (page === 'notifications') {
+    $('testChatseguro').addEventListener('click', async () => {
+      const chatseguro = makePayload().notifications.chatseguro;
+      if (!chatseguro.senderJid || !chatseguro.recipients.length) {
+        $('chatseguroFeedback').textContent = 'Informe remetente e ao menos um destinatário antes de testar.';
+        return;
+      }
+      $('chatseguroFeedback').textContent = 'Enviando mensagem de teste...';
+      try {
+        const response = await (window.PrintersShell?.fetch||fetch)('/api/settings/chatseguro/test', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({chatseguro})});
+        const result = await response.json(); if (!response.ok) throw new Error(result.error || 'O teste de envio falhou.');
+        $('chatseguroFeedback').textContent = `Teste enviado para ${result.sent.map(item => item.to).join(', ')}. Confira no ChatSeguro.`;
+      } catch (error) { $('chatseguroFeedback').textContent = error.message; }
+    });
   }
   loadSettings();
 })();

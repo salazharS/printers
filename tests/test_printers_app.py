@@ -71,7 +71,7 @@ class PrintersAppTests(unittest.TestCase):
             dashboard = response.read()
             self.assertIn(b"/api/catalog", dashboard)
             self.assertNotIn(b"printer_data.json", dashboard)
-        for page in ("home.html", "printer_dashboard.html", "consumables_dashboard.html", "toner_dashboard.html", "trocas_dashboard.html", "settings.html", "settings_servico.html", "settings_https.html", "settings_ldap.html", "settings_grupos.html", "settings_selectors.html", "settings_tema.html"):
+        for page in ("home.html", "printer_dashboard.html", "consumables_dashboard.html", "toner_dashboard.html", "trocas_dashboard.html", "settings.html", "settings_servico.html", "settings_https.html", "settings_ldap.html", "settings_grupos.html", "settings_selectors.html", "settings_tema.html", "settings_notificacoes.html"):
             with self.open_path("/" + page) as response:
                 html = response.read()
                 self.assertNotIn(b"Atualizar", html)
@@ -249,6 +249,46 @@ class PrintersAppTests(unittest.TestCase):
         self.assertEqual(403, ldap_page.exception.code)
         with urlopen(Request(self.base + "/settings_tema.html", headers={"Cookie": "printers_session=" + viewer}), timeout=5) as theme_page:
             self.assertEqual(200, theme_page.status)
+
+    def test_chatseguro_notifications_settings_roundtrip(self):
+        status, settings = self.request_json("/api/settings")
+        self.assertEqual(200, status)
+        chatseguro = settings["notifications"]["chatseguro"]
+        self.assertFalse(chatseguro["enabled"])
+        self.assertFalse(chatseguro["passwordConfigured"])
+        payload = {"notifications": {"chatseguro": {
+            "enabled": False, "companyLabel": "Matriz",
+            "baseUrl": "https://www.chatseguro.net/api2",
+            "senderJid": "printers@empresa.com",
+            "recipients": ["ti@empresa.com"],
+            "events": {"critico": True, "error": True,
+                       "offline": False, "recovery": True},
+            "offlineAfterCollections": 3, "password": "",
+            "clearPassword": False}}}
+        status, _ = self.request_json("/api/settings", payload)
+        self.assertEqual(200, status)
+        status, settings = self.request_json("/api/settings")
+        chatseguro = settings["notifications"]["chatseguro"]
+        self.assertEqual(chatseguro["companyLabel"], "Matriz")
+        self.assertEqual(chatseguro["recipients"], ["ti@empresa.com"])
+        self.assertNotIn("password", chatseguro)
+        # Ativar sem senha salva/digitada é recusado antes de gravar.
+        payload["notifications"]["chatseguro"]["enabled"] = True
+        status, result = self.request_json("/api/settings", payload)
+        self.assertEqual(400, status)
+        self.assertIn("senha do remetente", result["error"])
+        # Teste de envio usa a config da tela (envio mockado).
+        from unittest import mock
+        with mock.patch(
+                "printers44.chatseguro_notifications.send_test",
+                return_value={"tested": True,
+                              "sent": [{"to": "ti@empresa.com", "id": "1"}]}) as send:
+            status, result = self.request_json(
+                "/api/settings/chatseguro/test",
+                {"chatseguro": payload["notifications"]["chatseguro"]})
+        self.assertEqual(200, status)
+        self.assertTrue(result["tested"])
+        send.assert_called_once()
 
     def test_technician_cannot_open_or_change_settings(self):
         status, _ = self.request_json("/api/settings", {"access": {

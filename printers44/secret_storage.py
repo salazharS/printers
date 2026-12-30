@@ -123,8 +123,7 @@ def migrate_ldap_bind_credential(root):
         return "error"
 
 
-def write_ldap_bind_credential(root, secret):
-    path = credential_path(root)
+def _write_protected_secret(path, secret):
     path.parent.mkdir(parents=True, exist_ok=True)
     if not secret:
         try:
@@ -135,7 +134,7 @@ def write_ldap_bind_credential(root, secret):
     # Escopo de máquina: o serviço roda como conta virtual (NT SERVICE\printers),
     # que não tem perfil de usuário para o DPAPI de escopo de usuário.
     protected = protect_secret(secret, machine_scope=True)
-    descriptor, temporary = tempfile.mkstemp(prefix=".ldap-secret-", suffix=".tmp", dir=path.parent)
+    descriptor, temporary = tempfile.mkstemp(prefix=".secret-", suffix=".tmp", dir=path.parent)
     try:
         with os.fdopen(descriptor, "wb") as output:
             output.write(protected)
@@ -149,6 +148,32 @@ def write_ldap_bind_credential(root, secret):
     finally:
         if os.path.exists(temporary):
             os.remove(temporary)
+
+
+def write_ldap_bind_credential(root, secret):
+    _write_protected_secret(credential_path(root), secret)
+
+
+def chatseguro_credential_path(root):
+    return Path(root) / "config" / "chatseguro.dpapi"
+
+
+def has_chatseguro_credential(root):
+    return chatseguro_credential_path(root).is_file()
+
+
+def read_chatseguro_credential(root):
+    path = chatseguro_credential_path(root)
+    try:
+        return unprotect_secret(path.read_bytes())
+    except FileNotFoundError:
+        return ""
+    except Exception as exc:
+        raise RuntimeError("A credencial do ChatSeguro protegida não pôde ser lida por esta conta do serviço.") from exc
+
+
+def write_chatseguro_credential(root, secret):
+    _write_protected_secret(chatseguro_credential_path(root), secret)
 
 
 def printer_credential_path(root):

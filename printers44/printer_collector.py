@@ -773,9 +773,15 @@ def _main():
         from .home_summary import write_summary
         return {"summaryPath": str(write_summary(app_path))}
 
+    def stage_notify(context):
+        # Notificações ChatSeguro (opcional por instalação): falha de
+        # envio vira pendência do ciclo, nunca derruba a coleta.
+        from .chatseguro_notifications import notify_transitions
+        return notify_transitions(app_path, context["collect"])
+
     stages = {"collect": stage_collect, "record": stage_record,
               "reconcile": stage_reconcile, "analyze": stage_analyze,
-              "summarize": stage_summarize}
+              "summarize": stage_summarize, "notify": stage_notify}
     if settings.retention_days > 0:
         from .collection_pipeline import apply_retention
         stages["retention"] = lambda context: apply_retention(

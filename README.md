@@ -51,7 +51,7 @@ Para desenvolvimento sem instalar o serviço, execute `python -m printers44.prin
 - `printers44/`: módulos Python do serviço, coleta, histórico, estoque e análise.
 - `printers44/authentication.py`: contas locais, autenticação LDAPS, sessões e perfis.
 - `printers44/tls_management.py`: CSR e instalação validada de certificados PEM de servidor.
-- `web/settings.html`: índice de cards para as páginas `settings_servico.html`, `settings_https.html`, `settings_ldap.html`, `settings_grupos.html`, `settings_selectors.html` e `settings_tema.html`. A tela de seletores administra perfis por fabricante; LDAP mantém testes separados de bind/pesquisa e login/perfil.
+- `web/settings.html`: índice de cards para as páginas `settings_servico.html`, `settings_https.html`, `settings_ldap.html`, `settings_grupos.html`, `settings_selectors.html`, `settings_notificacoes.html` e `settings_tema.html`. A tela de seletores administra perfis por fabricante; LDAP mantém testes separados de bind/pesquisa e login/perfil.
 - `web/`: páginas HTML e estilos empacotados no executável.
 - `tools/`: build, instalação/remoção do serviço, especificação PyInstaller e dependências de build.
 - `config/`: inventário (`printer_data.json`), configurações locais e modelos `.example.json`.
@@ -123,6 +123,7 @@ Configuração de execução:
 - `config/printer_data.json`: inventário local. URLs `https://` são preservadas na consulta (sem rebaixamento silencioso para HTTP); validação de certificado é configurável por impressora/perfil/política.
 - `config/service_config.json`: intervalo periódico, interface (`webHost`), porta (`webPort`) e parâmetros TLS. Se TLS estiver ativo, o serviço exige certificado e chave em arquivos PEM, com leitura restrita ao serviço e aos administradores.
 - `config/access_config.json`: endereço LDAP/LDAPS, Base DN, mapeamento e listas locais de membros dos perfis; não contém senhas.
+- `config/notifications_config.json`: integração opcional com o ChatSeguro (remetente, destinatários e eventos de transição de estado); a senha do remetente fica cifrada em `config/chatseguro.dpapi` (DPAPI de máquina, recadastrar ao migrar), nunca no JSON. A conta remetente precisa da opção API liberada no admin do ChatSeguro.
 - `config/local_users.json`: hashes e salts das contas locais; criado pelo assistente de primeiro acesso e deve ter ACL NTFS restrita.
 
 Para cadastrar fabricante, abra **Configurações → Perfis de seletores**, crie um perfil baseado no perfil inicial e atualize os seletores CSS e padrões para as páginas do equipamento. Depois de salvo, o fabricante aparece no cadastro. A coleta usa somente o perfil associado; perfil ausente ou inválido gera erro explícito, sem aplicar regras de outro fabricante.

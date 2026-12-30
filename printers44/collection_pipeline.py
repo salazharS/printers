@@ -28,9 +28,9 @@ from datetime import datetime, timedelta, timezone
 
 import requests
 
-STAGES = ("collect", "record", "reconcile", "analyze", "summarize", "retention")
+STAGES = ("collect", "record", "reconcile", "analyze", "summarize", "notify", "retention")
 # Falha nestas etapas não invalida o que já commitou: vira pendência.
-PENDING_STAGES = ("reconcile", "analyze", "summarize", "retention")
+PENDING_STAGES = ("reconcile", "analyze", "summarize", "notify", "retention")
 
 
 @dataclass(frozen=True)

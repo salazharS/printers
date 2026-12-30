@@ -354,6 +354,12 @@ class PrintersRequestHandler(BaseHTTPRequestHandler):
             settings["access"]["adminMembersEditable"] = session["role"] == "admin"
             if session["role"] != "admin":
                 settings["access"].pop("adminMembers", None)
+            from .chatseguro_notifications import load_config as load_notifications
+            from .secret_storage import has_chatseguro_credential
+            notifications = load_notifications(self.server.project_root)
+            notifications["passwordConfigured"] = has_chatseguro_credential(
+                self.server.project_root)
+            settings["notifications"] = {"chatseguro": notifications}
             self.send_json(200, settings)
             return
         if parsed.path in ("/api/settings/printer-profiles/template.csv",
@@ -549,6 +555,31 @@ class PrintersRequestHandler(BaseHTTPRequestHandler):
                     write_ldap_bind_credential(self.server.project_root, access_input["ldapBindPassword"])
                 if settings["access"].get("ldapEnabled") and settings["access"].get("ldapBindUsername") and not has_ldap_bind_credential(self.server.project_root):
                     raise ValueError("Informe e salve a senha da conta de serviço LDAP antes de ativar a autenticação.")
+                notifications_input = payload.get("notifications", {})
+                if notifications_input:
+                    from .chatseguro_notifications import (
+                        load_config as load_notifications, save_config,
+                        validate_config)
+                    from .secret_storage import (
+                        has_chatseguro_credential, write_chatseguro_credential)
+                    chatseguro_input = notifications_input.get("chatseguro", {})
+                    if not isinstance(chatseguro_input, dict):
+                        raise ValueError("A configuração de notificações é inválida.")
+                    notifications = validate_config(
+                        chatseguro_input,
+                        load_notifications(self.server.project_root))
+                    password = str(chatseguro_input.get("password") or "")
+                    clear_password = bool(chatseguro_input.get("clearPassword"))
+                    if clear_password and notifications["enabled"]:
+                        raise ValueError("Desative as notificações antes de apagar a senha salva do ChatSeguro.")
+                    if notifications["enabled"] and not password \
+                            and not has_chatseguro_credential(self.server.project_root):
+                        raise ValueError("Informe a senha do remetente do ChatSeguro para ativar as notificações.")
+                    if clear_password:
+                        write_chatseguro_credential(self.server.project_root, "")
+                    elif password:
+                        write_chatseguro_credential(self.server.project_root, password)
+                    save_config(self.server.project_root, notifications)
                 write_json_atomic(os.path.join(config_root, "service_config.json"), settings["service"])
                 write_json_atomic(os.path.join(config_root, "access_config.json"), settings["access"])
                 self.send_json(200, {"saved": True, "restartRequired": True})
@@ -583,6 +614,23 @@ class PrintersRequestHandler(BaseHTTPRequestHandler):
                 identity = authenticate_ldap(payload.get("username"), payload.get("password"), access)
                 identity.pop("_authorizationIds", None)
                 self.send_json(200, {"tested": True, "user": identity})
+            elif path == "/api/settings/chatseguro/test":
+                from .chatseguro_notifications import (
+                    ChatSeguroError, load_config as load_notifications,
+                    send_test, validate_config)
+                chatseguro_input = payload.get("chatseguro", {})
+                if not isinstance(chatseguro_input, dict):
+                    raise ValueError("A configuração de notificações é inválida.")
+                notifications = validate_config(
+                    {**chatseguro_input, "enabled": True},
+                    load_notifications(self.server.project_root))
+                try:
+                    result = send_test(
+                        self.server.project_root, notifications,
+                        password=str(chatseguro_input.get("password") or "") or None)
+                except ChatSeguroError as exc:
+                    raise ValueError(str(exc)) from exc
+                self.send_json(200, result)
             elif path == "/api/settings/tls/csr":
                 from .tls_management import generate_csr
                 result = generate_csr(self.server.project_root, payload.get("serverName"), payload.get("organization", ""))

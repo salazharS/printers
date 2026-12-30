@@ -412,7 +412,8 @@ class EnsaioCompletoTests(unittest.TestCase):
         self.assertEqual([], pending_stages(self.root)["pendencies"])
         stages = {s.name: s.status for s in result.stages}
         self.assertEqual({"collect": "ok", "record": "ok", "reconcile": "ok",
-                          "analyze": "ok", "summarize": "ok"}, stages)
+                          "analyze": "ok", "summarize": "ok",
+                          "notify": "ok"}, stages)
         collected = {p["serial"]: p for p in result.context["collect"]}
         self.assertEqual({"SYN-101", "SYN-102", "SYN-103", "SYN-104"},
                          set(collected))
