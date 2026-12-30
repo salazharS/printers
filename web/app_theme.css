@@ -1591,7 +1591,7 @@ body.printer-dashboard .printers-table th{overflow:hidden;text-overflow:ellipsis
 
 /* Impressoras: larguras por coluna (não iguais), consumíveis largos para a
    esquerda, expansão inline ocupando a tabela toda e fill discreto. */
-body.printer-dashboard .printers-table{min-width:1620px}
+body.printer-dashboard .printers-table{min-width:1556px}
 body.printer-dashboard .printers-table th[data-column-key="nome-da-impressora"]{width:170px}
 body.printer-dashboard .printers-table th[data-column-key="patrimonio"]{width:110px}
 body.printer-dashboard .printers-table th[data-column-key="numero-de-serie"]{width:175px}
@@ -1601,7 +1601,11 @@ body.printer-dashboard .printers-table th[data-column-key="localizacao"]{width:1
 body.printer-dashboard .printers-table th[data-column-key="status"]{width:130px}
 body.printer-dashboard .printers-table th[data-column-key="pool-de-suprimentos"]{width:140px}
 body.printer-dashboard .printers-table th[data-column-key="consumiveis"]{width:285px}
-body.printer-dashboard .printers-table th[data-column-key="acoes"]{width:180px}
+body.printer-dashboard .printers-table th[data-column-key="acoes"]{width:116px}
+/* Acoes da tabela de impressoras em grade 2x2 (Felipe, 2026-12-30):
+   quatro quadradinhos de 38px + gap cabem em 84px; a coluna encolhe
+   de 180px para 116px e a tabela perde 64px de largura minima. */
+body.printer-dashboard .printers-table .action-buttons{display:grid;grid-template-columns:repeat(2,38px);gap:.5rem;width:max-content}
 body.printer-dashboard .printers-table td.printer-serial-cell,body.printer-dashboard .printers-table td.printer-manufacturer-cell,body.printer-dashboard .printers-table td.printer-model-cell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body.printer-dashboard .printers-table td.printer-name-cell{overflow:visible;text-overflow:clip}
 body.printer-dashboard .printers-table th[hidden],body.printer-dashboard .printers-table td[hidden]{display:none}

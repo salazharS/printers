@@ -344,7 +344,18 @@ class GraficosEColunasTests(unittest.TestCase):
         theme = (ROOT / "web/app_theme.css").read_text("utf-8")
         page = (ROOT / "web/printer_dashboard.html").read_text("utf-8")
         self.assertIn('th[data-column-key="consumiveis"]{width:285px}', theme)
-        self.assertIn('th[data-column-key="acoes"]{width:180px}', theme)
+        # Acoes em grade 2x2 (Felipe, 2026-12-30): coluna de 116px e
+        # tabela 64px mais estreita que o layout 1x4 anterior.
+        self.assertIn('th[data-column-key="acoes"]{width:116px}', theme)
+        self.assertIn(
+            "body.printer-dashboard .printers-table .action-buttons"
+            "{display:grid;grid-template-columns:repeat(2,38px)",
+            theme,
+        )
+        self.assertIn(
+            "body.printer-dashboard .printers-table{min-width:1556px}",
+            theme,
+        )
         self.assertNotIn(".printer-expansion-row", theme)
         self.assertIn("@keyframes printers-fill-grow", theme)
         # Fill só na abertura: animação restrita à classe temporária.
