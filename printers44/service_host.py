@@ -133,6 +133,8 @@ def main(argv=None):
     parser.add_argument("--migrate-secrets", action="store_true", help="re-cifra o segredo LDAP no escopo de máquina (executar como SYSTEM)")
     parser.add_argument("--service", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--check-service-support", action="store_true", help="confere suporte de serviço sem alterar o Windows")
+    parser.add_argument("--db-counts", metavar="ARQUIVO", help="imprime contagens de um banco SQLite em JSON (somente leitura)")
+    parser.add_argument("--backup-db", metavar="DESTINO", help="backup consistente do banco para o arquivo destino")
     args = parser.parse_args(argv)
     if args.console:
         run_console()
@@ -145,6 +147,41 @@ def main(argv=None):
         result = migrate_ldap_bind_credential(app_root())
         print(result)
         return 0 if result in ("ok", "skip") else 1
+    if args.db_counts:
+        import json as _json
+        import sqlite3 as _sqlite3
+        counts = {}
+        connection = _sqlite3.connect(f"file:{args.db_counts}?mode=ro", uri=True)
+        try:
+            for table in ("printer", "observation", "replacement_event",
+                          "stock_unit", "counter_observation"):
+                try:
+                    counts[table] = connection.execute(
+                        f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+                except _sqlite3.Error:
+                    counts[table] = 0
+        finally:
+            connection.close()
+        print(_json.dumps(counts))
+        return 0
+    if args.backup_db:
+        import sqlite3 as _sqlite3
+        from pathlib import Path as _Path
+        from .canonical_store import canonical_db_path
+        source_path = canonical_db_path(app_root())
+        destination = _Path(args.backup_db)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        source = _sqlite3.connect(f"file:{source_path}?mode=ro", uri=True)
+        try:
+            target = _sqlite3.connect(str(destination))
+            try:
+                source.backup(target)
+            finally:
+                target.close()
+        finally:
+            source.close()
+        print(destination)
+        return 0
     if args.check_service_support:
         if PrintersCollectorService is None:
             print("Suporte indisponível")

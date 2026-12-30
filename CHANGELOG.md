@@ -1,5 +1,10 @@
 # Registro de alterações
 
+## Printers 5.1.0
+- Backup do banco configurável em Configurações → Backup (administrador): ativar/desativar, intervalo em horas, pasta de destino, retenção e botão "Fazer backup agora", com último resultado visível. Padrão ligado, a cada 24h, em `data/backups`, mantendo 7. Cópia consistente pela API online do SQLite, sem parar o serviço; segredos DPAPI e certificados não entram no backup.
+- Desempenho pós-v5: cache do bootstrap do banco, abertura de conexão sem revalidar schema, pontos de contador/perfis/agregações cacheados por carimbo do banco (invalida na escrita). No sintético de 19 mil observações, home ~676→~36 ms e catálogo ~106→~30 ms.
+- Trava anti-perda no update/instalação: antes de trocar arquivos, backup consistente do banco existente em pasta datada; depois, o health precisa confirmar contagens não menores que as de antes — banco zerado sobre instalação com dados é falha e restaura o backup, nunca sucesso.
+
 ## Printers 5.0.1
 - Polida pós-v5, sem mudar comportamento: removidos módulos mortos do caminho antigo (`pool_migration`, `portal_proxy`, `initialize_history` e o shim `consumable_history`, com os coletores chamando `history_storage` direto) e imports mortos. O importador de migração JSON→SQLite continua para instalações antigas; banco e dados não são tocados.
 

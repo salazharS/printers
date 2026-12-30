@@ -124,6 +124,27 @@ def _db_state(db_path: Path):
             "JSONs arquivados em data/archive/.") from exc
 
 
+def _prior_install_evidence(root) -> bool:
+    archive_dir = root / "data" / "archive"
+    backups_dir = root / "data" / "backups"
+    return bool(
+        (archive_dir.is_dir() and any(archive_dir.iterdir()))
+        or (backups_dir.is_dir() and any(
+            backups_dir.glob("printers-backup-*.sqlite3"))))
+
+
+def _db_stamp(root, db_path):
+    # Inclui o WAL: escrita recente pode não tocar o arquivo principal.
+    parts = []
+    for suffix in ("", "-wal"):
+        try:
+            stat = Path(str(db_path) + suffix).stat()
+            parts.append((stat.st_mtime_ns, stat.st_size))
+        except OSError:
+            parts.append(None)
+    return (*parts, _prior_install_evidence(root))
+
+
 def ensure_storage(root=None) -> dict:
     """Garante o banco v5 pronto; migra+arquiva o legado na 1ª subida.
 
@@ -135,15 +156,30 @@ def ensure_storage(root=None) -> dict:
     cache_key = str(root)
     stamp = None
     if db_path.is_file():
-        stat = db_path.stat()
-        stamp = (stat.st_mtime_ns, stat.st_size)
+        stamp = _db_stamp(root, db_path)
     with _lock:
+        # Cache quente: banco inalterado desde a última verificação
+        # completa devolve o status guardado sem reabrir conexão, sem
+        # contar tabelas e sem varrer JSON legado. Era o gargalo pós-v5:
+        # cada open_store pagava ensure completo (dezenas por request).
+        cached = _ensured.get(cache_key)
+        if cached is not None and stamp is not None and cached[0] == stamp:
+            return dict(cached[1])
         legacy = legacy_json_paths(root)
-        if _ensured.get(cache_key) == stamp and stamp is not None and not legacy:
-            return storage_status(root, ensure=False)
         marker, quarantine_count, counts = _db_state(db_path)
         fresh = bool(marker) and marker.get("sourceFingerprint") == "fresh-install-v5"
         ready = bool(marker) and not (fresh and legacy)
+        if fresh and not legacy and _prior_install_evidence(root) and not any(
+                counts.get(table, 0) for table in
+                ("printer", "observation", "replacement_event",
+                 "stock_unit", "counter_observation")):
+            raise StorageMigrationError(
+                "O banco SQLite está vazio (instalação nova), mas há "
+                "backup de uma instalação anterior em data/archive/ ou "
+                "data/backups/. O serviço não vai operar com banco "
+                "zerado sobre uma instalação que tinha dados. Restaure "
+                "o backup mais recente como data/printers.sqlite3 "
+                "(serviço parado) ou remigre os JSONs de data/archive/.")
         if ready and not quarantine_count:
             if legacy:
                 # Banco já migrado e JSON legado reapareceu (restauração
@@ -197,15 +233,28 @@ def ensure_storage(root=None) -> dict:
                     "migração concluída e sem JSONs legados para conferir. "
                     "O serviço não vai presumir instalação nova. Restaure "
                     "o backup ou a versão anterior.")
+            # Banco ausente/vazio mas há evidência de instalação anterior
+            # (backup da migração arquivado ou backups do banco): falhar
+            # fechado. Sumir o SQLite pós-v5 nunca vira "instalação nova"
+            # silenciosa — foi assim que um banco zerado subiu em
+            # 2026-12-30 sem ninguém perceber na hora.
+            if _prior_install_evidence(root):
+                raise StorageMigrationError(
+                    "O banco SQLite (data/printers.sqlite3) está ausente "
+                    "ou vazio, mas há backup de uma instalação anterior "
+                    "em data/archive/ ou data/backups/. O serviço não "
+                    "vai subir com banco zerado. Restaure o backup mais "
+                    "recente como data/printers.sqlite3 (serviço parado) "
+                    "ou remigre os JSONs de data/archive/.")
             # Instalação nova: banco nasce vazio, sem JSON nenhum.
             with CanonicalStore(db_path) as store:
                 if store.migration_completed() is None:
                     store.mark_migration_completed(
                         "fresh-install-v5", {"counts": store.counts()})
+        status = storage_status(root, ensure=False)
         if db_path.is_file():
-            stat = db_path.stat()
-            _ensured[cache_key] = (stat.st_mtime_ns, stat.st_size)
-        return storage_status(root, ensure=False)
+            _ensured[cache_key] = (_db_stamp(root, db_path), status)
+        return dict(status)
 
 
 def storage_status(root=None, ensure: bool = True) -> dict:

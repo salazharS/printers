@@ -2,7 +2,7 @@
 
 Painel local para monitoramento de impressoras de diferentes fabricantes, histórico de consumíveis e estoque compartilhado. Cada fabricante precisa de um perfil de seletores para o HTML do equipamento. Esta versão roda como um serviço Windows e hospeda o painel e os cadastros na porta `8964`; o endereço depende de `webHost` nas configurações gravadas no banco SQLite (loopback por padrão).
 
-## Estado: 5.0.1 — SQLite como fonte única
+## Estado: 5.1.0 — SQLite como fonte única, com backup configurável
 
 A v5 abandona os JSONs de runtime. Coleta, histórico, contador, trocas, estoque/compras, configurações, perfis, impressoras, política, estado derivado, notificações (configuração e estado), usuários locais (somente hashes), pipeline e idempotência vivem em `data/printers.sqlite3` (SQLite WAL, schema versionado). Não há dual-write nem fallback JSON: as páginas leem APIs do backend; a tabela de leituras é paginada/filtrada no servidor e gráficos usam agregados calculados no backend.
 
@@ -15,6 +15,10 @@ Gravação enxuta: observação de consumível só entra quando o nível muda ou
 O serviço `printers` executa a coleta completa e hospeda o servidor web. Na inicialização ele coleta uma vez; depois repete no intervalo definido por `collectionIntervalMinutes` nas configurações do banco (padrão de 60 minutos; mínimo de 5). O estado e o horário da última coleta continuam no detalhe da impressora. Não há serviço nem página separados para Availability: o resultado de conexão vem da solicitação HTTP feita pela própria coleta. O instalador migra identidades anteriores (`printerss` e `printers-collector`) somente quando apontam para este executável.
 
 O serviço inicia automaticamente com o Windows depois de instalado. A interface (`webHost`) pode ser configurada para loopback ou para um endereço da rede local; a porta padrão é `8964`.
+
+## Backup do banco
+
+Em **Configurações → Backup** (administrador) dá para programar cópias do banco: ativar/desativar, intervalo em horas, pasta de destino, quantos backups manter e o botão **Fazer backup agora**, com o último resultado (quando, arquivo, tamanho ou erro) na própria tela. O padrão é ligado, a cada 24 horas, em `data/backups`, mantendo os 7 mais recentes; aponte a pasta para outra unidade ou rede para proteger contra perda do disco, garantindo permissão de escrita para a conta do serviço. A cópia usa a API online do SQLite e não para a coleta. Segredos protegidos pelo DPAPI e certificados/chaves não fazem parte do backup: numa máquina nova, restaure o arquivo `printers-backup-*.sqlite3` como `data/printers.sqlite3` com o serviço parado e recadastre segredos/certificados. Atualizações pelo instalador fazem backup do banco antes de trocar arquivos e só declaram sucesso se as contagens depois forem pelo menos as de antes.
 
 ## Instalação e execução
 

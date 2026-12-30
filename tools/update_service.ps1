@@ -136,6 +136,8 @@ $backedUpDirs = @()
 $exeExisted = Test-Path -LiteralPath $exe
 $replaced = $false
 $weStopped = $false
+$dbPath = Join-Path $Root 'data\printers.sqlite3'
+$dbBackupDir = ''
 
 try {
     # 1. Build em staging, longe do caminho vivo. Inclui testes: falha
@@ -185,6 +187,19 @@ try {
         Stop-ServiceAndWait $ServiceName $previousInfo.ProcessId
         $weStopped = $true
     }
+    # TRAVA ANTI-PERDA: com o servico parado, backup do banco antes de
+    # trocar qualquer arquivo; rollback restaura se algo falhar.
+    if (Test-Path -LiteralPath $dbPath) {
+        $dbBackupDir = Join-Path $backupDir 'db'
+        New-Item -ItemType Directory -Path $dbBackupDir -Force | Out-Null
+        foreach ($suffix in '', '-wal', '-shm') {
+            $dbFile = "$dbPath$suffix"
+            if (Test-Path -LiteralPath $dbFile) {
+                Copy-WithRetry $dbFile (Join-Path $dbBackupDir "printers.sqlite3$suffix")
+            }
+        }
+        Write-Host "Backup do banco em $dbBackupDir"
+    }
     Wait-ExeUnlocked $exe
     Copy-WithRetry $stagedExe $exe
     $replaced = $true
@@ -196,6 +211,44 @@ try {
     & powershell.exe @installArgs
     if ($LASTEXITCODE -ne 0) {
         throw "O instalador retornou codigo de saida $LASTEXITCODE."
+    }
+
+    # TRAVA ANTI-PERDA: contagens depois nao podem ser menores que as
+    # do backup do banco; banco zerado sobre instalacao com dados e
+    # falha e cai no rollback (que restaura o banco).
+    if ($dbBackupDir -and ($serviceWasRunning -or -not $serviceExisted)) {
+        $before = $null
+        try {
+            $countsJson = & $stagedExe --db-counts (Join-Path $dbBackupDir 'printers.sqlite3') 2>$null
+            if ($LASTEXITCODE -eq 0 -and $countsJson) {
+                $before = ($countsJson | Select-Object -Last 1) | ConvertFrom-Json
+            }
+        } catch { $before = $null }
+        if ($before) {
+            $healthHosts = @('127.0.0.1') + @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+                Where-Object { $_.IPAddress -notlike '169.254.*' } | Select-Object -ExpandProperty IPAddress)
+            $health = $null
+            foreach ($tentativa in 1..24) {
+                foreach ($healthHost in $healthHosts) {
+                    foreach ($scheme in 'http', 'https') {
+                        try {
+                            $h = Invoke-RestMethod -Uri "${scheme}://${healthHost}:8964/api/health" -TimeoutSec 3
+                            if ($h.status -eq 'ok') { $health = $h; break }
+                        } catch { }
+                    }
+                    if ($health) { break }
+                }
+                if ($health) { break }
+                Start-Sleep -Seconds 5
+            }
+            if (-not $health) { throw 'Health nao respondeu apos a atualizacao; rollback restaura exe, codigo e banco.' }
+            foreach ($table in 'printer', 'observation', 'replacement_event', 'stock_unit', 'counter_observation') {
+                if ([int]$health.storageCounts.$table -lt [int]$before.$table) {
+                    throw "Contagens do banco cairam na atualizacao ($table`: $($before.$table) -> $($health.storageCounts.$table)); rollback restaura o banco."
+                }
+            }
+            Write-Host 'Contagens do banco conferidas apos a atualizacao.'
+        }
     }
 
     $buildInfoPath = Join-Path $staging 'build-info.json'
@@ -214,7 +267,7 @@ catch {
     $failure = $_
     Write-Host "FALHA NA ATUALIZACAO: $($failure.Exception.Message)" -ForegroundColor Red
     try {
-        if ($replaced -and $backupMade) {
+        if (($replaced -or $dbBackupDir) -and $backupMade) {
             # Rollback que restaura: servico parado, exe/codigo do
             # backup datado, binPath/conta anteriores via CIM.
             $currentInfo = Get-ServiceInfo $ServiceName
@@ -231,6 +284,16 @@ catch {
             }
             foreach ($dir in $backedUpDirs) {
                 [void](Sync-CodeDirectory (Join-Path $backupDir $dir) (Join-Path $Root $dir))
+            }
+            if ($dbBackupDir -and (Test-Path -LiteralPath (Join-Path $dbBackupDir 'printers.sqlite3'))) {
+                New-Item -ItemType Directory -Path (Split-Path $dbPath) -Force | Out-Null
+                foreach ($suffix in '', '-wal', '-shm') {
+                    $currentDb = "$dbPath$suffix"
+                    if (Test-Path -LiteralPath $currentDb) { Remove-Item -LiteralPath $currentDb -Force }
+                    $savedDb = Join-Path $dbBackupDir "printers.sqlite3$suffix"
+                    if (Test-Path -LiteralPath $savedDb) { Copy-WithRetry $savedDb $currentDb }
+                }
+                Write-Warning "Banco restaurado de $dbBackupDir"
             }
             if ($previousInfo -and $previousInfo.ExePath) {
                 if ($previousInfo.Account) {

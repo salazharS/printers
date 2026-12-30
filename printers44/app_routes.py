@@ -349,6 +349,8 @@ class PrintersRequestHandler(BaseHTTPRequestHandler):
             notifications["passwordConfigured"] = has_chatseguro_credential(
                 self.server.project_root)
             settings["notifications"] = {"chatseguro": notifications}
+            from .database_backup import backup_status
+            settings["backup"] = backup_status(self.server.project_root)
             self.send_json(200, settings)
             return
         if parsed.path in ("/api/settings/printer-profiles/template.csv",
@@ -594,6 +596,15 @@ class PrintersRequestHandler(BaseHTTPRequestHandler):
                     elif password:
                         write_chatseguro_credential(self.server.project_root, password)
                     save_config(self.server.project_root, notifications)
+                backup_input = payload.get("backup", {})
+                if backup_input:
+                    from .database_backup import (
+                        load_config as load_backup, save_config as save_backup,
+                        validate_config as validate_backup)
+                    if not isinstance(backup_input, dict):
+                        raise ValueError("A configuração de backup é inválida.")
+                    save_backup(self.server.project_root, validate_backup(
+                        backup_input, load_backup(self.server.project_root)))
                 save_settings(self.server.project_root, settings)
                 self.send_json(200, {"saved": True, "restartRequired": True})
             elif path == "/api/settings/printer-profiles":
@@ -646,6 +657,13 @@ class PrintersRequestHandler(BaseHTTPRequestHandler):
                 except ChatSeguroError as exc:
                     raise ValueError(str(exc)) from exc
                 self.send_json(200, result)
+            elif path == "/api/settings/backup/run":
+                from .database_backup import BackupError, run_backup
+                try:
+                    state = run_backup(self.server.project_root, trigger="manual")
+                except BackupError as exc:
+                    raise ValueError(str(exc)) from exc
+                self.send_json(200, {"backedUp": True, "state": state})
             elif path == "/api/settings/tls/csr":
                 from .tls_management import generate_csr
                 result = generate_csr(self.server.project_root, payload.get("serverName"), payload.get("organization", ""))

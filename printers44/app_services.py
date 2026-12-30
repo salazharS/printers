@@ -12,6 +12,27 @@ from pathlib import Path
 
 from .app_config import app_root
 
+_aggregate_cache = {}
+
+
+def _cached_aggregate(name, root, compute):
+    """Cache de agregação por carimbo do banco (+WAL).
+
+    Agregados de contador varrem o histórico inteiro; sem escrita no
+    banco o resultado é idêntico. Escrita muda o carimbo e invalida.
+    """
+    import copy as _copy
+    from .canonical_store import canonical_db_path, db_file_stamp
+    db_path = canonical_db_path(Path(root))
+    key = (name, str(db_path), db_file_stamp(db_path))
+    cached = _aggregate_cache.get(key)
+    if cached is not None:
+        return _copy.deepcopy(cached)
+    result = compute()
+    _aggregate_cache.clear()
+    _aggregate_cache[key] = _copy.deepcopy(result)
+    return result
+
 
 def get_catalog(root=None):
     root = root or app_root()
@@ -649,6 +670,15 @@ def _counter_value(value):
 
 
 def monthly_production_series(root, summary, month_limit=5, serial=None):
+    root_path = Path(root or app_root())
+    ranked_key = tuple(_ranked_serials(summary)) if not serial else (str(serial),)
+    return _cached_aggregate(
+        f"monthly:{month_limit}:{ranked_key}", root_path,
+        lambda: _monthly_production_series_uncached(
+            root, summary, month_limit=month_limit, serial=serial))
+
+
+def _monthly_production_series_uncached(root, summary, month_limit=5, serial=None):
     """Páginas por mês calculadas do banco.
 
     Delta entre contadores consecutivos atribuído ao mês da leitura
@@ -1265,6 +1295,12 @@ def _report_catalogs(store):
 
 def _monthly_pages_all(store):
     """Delta mensal por impressora, mesma regra dos relatórios."""
+    return _cached_aggregate(
+        "monthly_pages_all", Path(store.path).parent.parent,
+        lambda: _monthly_pages_all_uncached(store))
+
+
+def _monthly_pages_all_uncached(store):
     points = store.counter_points()
     grouped = {}
     seen = {}
@@ -1316,6 +1352,12 @@ def _tracked_pairs(store):
 
 
 def _daily_pages_all(store):
+    return _cached_aggregate(
+        "daily_pages_all", Path(store.path).parent.parent,
+        lambda: _daily_pages_all_uncached(store))
+
+
+def _daily_pages_all_uncached(store):
     points = store.counter_points()
     grouped = {}
     seen = {}

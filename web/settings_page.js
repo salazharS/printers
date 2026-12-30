@@ -7,11 +7,12 @@
     ldap: {access: ['ldapEnabled', 'isActiveDirectory', 'ldapsUrl', 'caCertificatePath', 'userDomain', 'ldapBindUsername', 'authenticationQuery', 'userFilter', 'displayNameAttribute', 'emailAttribute', 'baseDn', 'defaultRole']},
     groups: {access: ['viewerMembers', 'technicianMembers', 'adminMembers']},
     notifications: {notifications: []},
+    backup: {backup: []},
   }[page];
   if (!fieldMap) return;
   const memberFields = new Set(['viewerMembers', 'technicianMembers', 'adminMembers']);
   const toggles = new Set(['tlsEnabled', 'ldapEnabled', 'isActiveDirectory']);
-  const actionIds = ['saveSettings', 'generateCsr', 'installCertificate', 'testLdap', 'testLdapConnection', 'testChatseguro'];
+  const actionIds = ['saveSettings', 'generateCsr', 'installCertificate', 'testLdap', 'testLdapConnection', 'testChatseguro', 'runBackup'];
   function setStatus(message, kind = '') {
     const dot = $('settingsStatusDot');
     $('settingsStatusText').textContent = message;
@@ -25,7 +26,7 @@
     for (const scope of Object.keys(fieldMap)) {
       for (const id of fieldMap[scope]) $(id).disabled = !enabled;
     }
-    for (const id of ['ldapBindPassword', 'clearLdapBindPassword', 'ldapConnectionTestPassword', 'ldapTestUsername', 'ldapTestPassword', 'ldapSampleUsername', 'chatseguroEnabled', 'companyLabel', 'baseUrl', 'senderJid', 'recipients', 'eventCritico', 'eventError', 'eventOffline', 'eventRecovery', 'offlineAfterCollections', 'chatseguroPassword', 'clearChatseguroPassword', 'messageTemplate', 'restoreTemplate']) {
+    for (const id of ['ldapBindPassword', 'clearLdapBindPassword', 'ldapConnectionTestPassword', 'ldapTestUsername', 'ldapTestPassword', 'ldapSampleUsername', 'chatseguroEnabled', 'companyLabel', 'baseUrl', 'senderJid', 'recipients', 'eventCritico', 'eventError', 'eventOffline', 'eventRecovery', 'offlineAfterCollections', 'chatseguroPassword', 'clearChatseguroPassword', 'messageTemplate', 'restoreTemplate', 'backupEnabled', 'backupIntervalHours', 'backupDestination', 'backupRetention']) {
       if ($(id)) $(id).disabled = !enabled;
     }
     for (const id of actionIds) if ($(id)) $(id).disabled = !enabled;
@@ -45,6 +46,14 @@
     if (page === 'ldap') {
       payload.access.ldapBindPassword = $('ldapBindPassword').value;
       payload.access.clearLdapBindPassword = $('clearLdapBindPassword').checked;
+    }
+    if (page === 'backup') {
+      payload.backup = {
+        enabled: $('backupEnabled').checked,
+        intervalHours: Number($('backupIntervalHours').value),
+        destination: $('backupDestination').value.trim(),
+        retention: Number($('backupRetention').value),
+      };
     }
     if (page === 'notifications') {
       payload.notifications = {chatseguro: {
@@ -103,8 +112,38 @@
           ? 'Há uma senha protegida salva. Deixe vazio para mantê-la ou informe outra para substituir.'
           : 'Nenhuma senha está salva. Ao salvar, ela fica protegida pelo Windows DPAPI.';
       }
+      if (page === 'backup') {
+        const backup = data.backup || {};
+        $('backupEnabled').checked = backup.enabled !== false;
+        $('backupIntervalHours').value = backup.intervalHours || 24;
+        $('backupDestination').value = backup.destination || '';
+        $('backupRetention').value = backup.retention || 7;
+        $('backupDestinationStatus').textContent = backup.effectiveDestination
+          ? `Destino efetivo: ${backup.effectiveDestination}` : '';
+        const state = backup.state || {};
+        $('backupLastStatus').textContent = state.lastError
+          ? `Último backup falhou: ${state.lastError}`
+          : state.lastSuccessAt
+            ? `Último backup: ${new Date(state.lastSuccessAt).toLocaleString('pt-BR')} · ${state.lastFile || ''} · ${Math.max(1, Math.round((state.lastSizeBytes || 0) / 1024))} KB`
+            : 'Nenhum backup registrado ainda.';
+      }
       if (page === 'groups') $('adminMembers').disabled = !data.access.adminMembersEditable;
       setEditable(true);
+      if (page === 'backup') {
+        const backup = data.backup || {};
+        $('backupEnabled').checked = backup.enabled !== false;
+        $('backupIntervalHours').value = backup.intervalHours || 24;
+        $('backupDestination').value = backup.destination || '';
+        $('backupRetention').value = backup.retention || 7;
+        $('backupDestinationStatus').textContent = backup.effectiveDestination
+          ? `Destino efetivo: ${backup.effectiveDestination}` : '';
+        const state = backup.state || {};
+        $('backupLastStatus').textContent = state.lastError
+          ? `Último backup falhou: ${state.lastError}`
+          : state.lastSuccessAt
+            ? `Último backup: ${new Date(state.lastSuccessAt).toLocaleString('pt-BR')} · ${state.lastFile || ''} · ${Math.max(1, Math.round((state.lastSizeBytes || 0) / 1024))} KB`
+            : 'Nenhum backup registrado ainda.';
+      }
       if (page === 'groups') $('adminMembers').disabled = !data.access.adminMembersEditable;
       setStatus('Configurações carregadas', 'ok');
     } catch (error) {
@@ -203,6 +242,17 @@
         const result = await response.json(); if (!response.ok) throw new Error(result.error || 'O teste de envio falhou.');
         $('chatseguroFeedback').textContent = `Teste enviado para ${result.sent.map(item => item.to).join(', ')}. Confira no ChatSeguro.`;
       } catch (error) { $('chatseguroFeedback').textContent = error.message; }
+    });
+  }
+  if (page === 'backup') {
+    $('runBackup').addEventListener('click', async () => {
+      $('backupFeedback').textContent = 'Gerando backup do banco...';
+      try {
+        const response = await (window.PrintersShell?.fetch||fetch)('/api/settings/backup/run', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'});
+        const result = await response.json(); if (!response.ok) throw new Error(result.error || 'O backup falhou.');
+        $('backupFeedback').textContent = `Backup concluído: ${result.state.lastFile} (${Math.max(1, Math.round((result.state.lastSizeBytes || 0) / 1024))} KB).`;
+        await loadSettings();
+      } catch (error) { $('backupFeedback').textContent = error.message; }
     });
   }
   loadSettings();

@@ -42,4 +42,9 @@ def collector_loop(stop_event, interval_minutes=DEFAULT_INTERVAL_MINUTES,
             run_collection_once(collector=collector, logger=logger)
         except Exception:
             logger.exception("Erro na coleta recorrente")
+        try:
+            from .database_backup import maybe_run_scheduled_backup
+            maybe_run_scheduled_backup(root or app_root())
+        except Exception:
+            logger.exception("Erro no backup agendado do banco")
         stop_event.wait(max(5, interval_minutes) * 60)

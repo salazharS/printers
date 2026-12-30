@@ -18,6 +18,7 @@ import os
 import json
 import re
 import sqlite3
+import threading
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
@@ -292,6 +293,22 @@ def _canonical_hash_value(value: Any) -> Any:
     return value
 
 
+_schema_ready = {}
+_schema_ready_lock = threading.Lock()
+_counter_points_cache = {}
+
+
+def db_file_stamp(path):
+    parts = []
+    for suffix in ("", "-wal"):
+        try:
+            stat = os.stat(str(path) + suffix)
+            parts.append((stat.st_mtime_ns, stat.st_size))
+        except OSError:
+            parts.append(None)
+    return tuple(parts)
+
+
 class CanonicalStore:
     """Conexão única com o SQLite canônico; escrita só via transação."""
 
@@ -308,12 +325,33 @@ class CanonicalStore:
             self._conn.execute("PRAGMA synchronous = NORMAL")
         self._tx_depth = 0
         try:
-            self._migrate()
-            if os.name != "nt" and str(self.path) != ":memory:":
+            # Schema já conferido neste processo para este arquivo
+            # inalterado: pular _migrate/chmod a cada abertura (eram
+            # dezenas de aberturas por request nas páginas).
+            stamp = None
+            if self.path != ":memory:":
                 try:
-                    os.chmod(self.path, 0o600)
+                    stat = os.stat(self.path)
+                    stamp = (stat.st_mtime_ns, stat.st_size)
                 except OSError:
-                    pass
+                    stamp = None
+            with _schema_ready_lock:
+                ready = stamp is not None and _schema_ready.get(self.path) == stamp
+            if not ready:
+                self._migrate()
+                if os.name != "nt" and str(self.path) != ":memory:":
+                    try:
+                        os.chmod(self.path, 0o600)
+                    except OSError:
+                        pass
+                if stamp is not None:
+                    try:
+                        stat = os.stat(self.path)
+                        stamp = (stat.st_mtime_ns, stat.st_size)
+                    except OSError:
+                        pass
+                    with _schema_ready_lock:
+                        _schema_ready[self.path] = stamp
         except BaseException:
             self._conn.close()
             raise
@@ -1237,7 +1275,19 @@ class CanonicalStore:
         return rows
 
     def counter_points(self, printer_ids=None) -> list:
-        """Pontos de contador (observações + contador próprio), com serial."""
+        """Pontos de contador (observações + contador próprio), com serial.
+
+        Cache por carimbo do arquivo (+WAL): relatórios/ECO/home pedem
+        os pontos várias vezes por request e a varredura completa era
+        o gargalo. Escrita muda o carimbo e invalida sozinho.
+        """
+        cache_key = None
+        if printer_ids is None and self.path != ":memory:":
+            cache_key = (self.path, db_file_stamp(self.path))
+            with _schema_ready_lock:
+                cached = _counter_points_cache.get(cache_key)
+            if cached is not None:
+                return [dict(point) for point in cached]
         where = ""
         params = []
         if printer_ids is not None:
@@ -1256,8 +1306,15 @@ class CanonicalStore:
             {where.replace('o.printer_id', 'c.printer_id')}
             ORDER BY 1, 2
         """
-        return [{"serial": row[0], "collectedAt": row[1], "pageCounter": row[2]}
-                for row in self._conn.execute(sql, (*params, *params))]
+        points = [{"serial": row[0], "collectedAt": row[1],
+                   "pageCounter": row[2]}
+                  for row in self._conn.execute(sql, (*params, *params))]
+        if cache_key is not None:
+            with _schema_ready_lock:
+                _counter_points_cache.clear()
+                _counter_points_cache[cache_key] = points
+            return [dict(point) for point in points]
+        return points
 
     def report_catalogs(self) -> dict:
         printers = []

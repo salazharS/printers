@@ -213,6 +213,9 @@ if ($PSCommandPath -and $PSCommandPath.StartsWith($Root + '\', [StringComparison
 }
 $backupDir = ''
 $backupInfo = $null
+$dbPath = Join-Path $Root 'data\printers.sqlite3'
+$dbBackupDir = ''
+$dbCountsBefore = $null
 $migrateApplied = $false
 $preMigrateBackup = ''
 
@@ -233,6 +236,33 @@ try {
                 Fail "O servico parou, mas o processo $($previousInfo.ProcessId) ainda nao encerrou; instalacao cancelada sem trocar arquivos."
             }
         }
+    }
+
+    # 2b. TRAVA ANTI-PERDA: backup do banco existente, sempre (mesmo com
+    #     -NoBackup), com o servico parado. Depois do health, as
+    #     contagens nao podem ser menores que as de antes; se forem, o
+    #     rollback restaura este banco. Banco zerado sobre instalacao
+    #     com dados nunca e sucesso (incidente 2026-12-30).
+    if (Test-Path -LiteralPath $dbPath) {
+        New-Item -ItemType Directory -Path $backupRoot -Force | Out-Null
+        Set-ProtectedAcl $backupRoot $null
+        $dbBackupDir = Join-Path $backupRoot "db-$stamp"
+        New-Item -ItemType Directory -Path $dbBackupDir -Force | Out-Null
+        Set-ProtectedAcl $dbBackupDir $null
+        foreach ($suffix in '', '-wal', '-shm') {
+            $dbFile = "$dbPath$suffix"
+            if (Test-Path -LiteralPath $dbFile) {
+                Copy-WithRetry $dbFile (Join-Path $dbBackupDir "printers.sqlite3$suffix")
+            }
+        }
+        $countsExe = Join-Path $Source 'printers44.exe'
+        try {
+            $countsJson = & $countsExe --db-counts (Join-Path $dbBackupDir 'printers.sqlite3') 2>$null
+            if ($LASTEXITCODE -eq 0 -and $countsJson) {
+                $dbCountsBefore = ($countsJson | Select-Object -Last 1) | ConvertFrom-Json
+            }
+        } catch { $dbCountsBefore = $null }
+        Step "Backup do banco em $dbBackupDir"
     }
 
     # 3. Backup datado do exe + codigo (nunca config/data aqui: o backup
@@ -408,22 +438,34 @@ try {
     Start-Service -Name $ServiceName
     (Get-Service -Name $ServiceName).WaitForStatus('Running', [TimeSpan]::FromSeconds(90))
     if (-not $SkipHealth) {
-        $webHost = '127.0.0.1'; $webPort = 8964; $scheme = 'http'
-        $cfgPath = Join-Path $Root 'config\service_config.json'
-        if (Test-Path -LiteralPath $cfgPath) {
-            $cfg = Get-Content -LiteralPath $cfgPath -Raw -Encoding UTF8 | ConvertFrom-Json
-            if ($cfg.webHost -and $cfg.webHost -notin @('0.0.0.0', '::')) { $webHost = [string]$cfg.webHost }
-            if ($cfg.webPort) { $webPort = [int]$cfg.webPort }
-            if ($cfg.tlsEnabled) { $scheme = 'https' }
-        }
+        # webHost vive no banco (v5), nao em service_config.json: procura
+        # o painel em loopback e nos IPs locais, http e https.
+        $healthHosts = @('127.0.0.1') + @(Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+            Where-Object { $_.IPAddress -notlike '169.254.*' } | Select-Object -ExpandProperty IPAddress)
         $health = $null
-        for ($i = 0; $i -lt 12; $i++) {
-            try {
-                $h = Invoke-RestMethod -Uri "${scheme}://${webHost}:${webPort}/api/health" -TimeoutSec 8
-                if ($h.status -eq 'ok') { $health = $h; break }
-            } catch { Start-Sleep -Seconds 5 }
+        for ($i = 0; $i -lt 24 -and -not $health; $i++) {
+            foreach ($healthHost in $healthHosts) {
+                foreach ($scheme in 'http', 'https') {
+                    try {
+                        $h = Invoke-RestMethod -Uri "${scheme}://${healthHost}:8964/api/health" -TimeoutSec 3
+                        if ($h.status -eq 'ok') { $health = $h; break }
+                    } catch { }
+                }
+                if ($health) { break }
+            }
+            if (-not $health) { Start-Sleep -Seconds 5 }
         }
         if (-not $health) { Fail 'O servico iniciou, mas /api/health nao respondeu.' }
+        if ($dbCountsBefore -and $health.storageCounts) {
+            foreach ($table in 'printer', 'observation', 'replacement_event', 'stock_unit', 'counter_observation') {
+                $before = [int]$dbCountsBefore.$table
+                $after = [int]$health.storageCounts.$table
+                if ($after -lt $before) {
+                    Fail "Contagens do banco cairam na atualizacao ($table`: $before -> $after). Rollback restaura o banco de $dbBackupDir."
+                }
+            }
+            Step 'Contagens do banco conferidas apos a atualizacao.'
+        }
         if ($health.version) {
             Step "Health ok: versao $($health.version), commit $($health.commit)."
         } else {
@@ -443,6 +485,16 @@ catch {
         if ($current -and $current.Status -ne 'Stopped') {
             Stop-Service -Name $ServiceName -Force
             (Get-Service -Name $ServiceName).WaitForStatus('Stopped', [TimeSpan]::FromSeconds(90))
+        }
+        if ($dbBackupDir -and (Test-Path -LiteralPath (Join-Path $dbBackupDir 'printers.sqlite3'))) {
+            New-Item -ItemType Directory -Path (Split-Path $dbPath) -Force | Out-Null
+            foreach ($suffix in '', '-wal', '-shm') {
+                $currentDb = "$dbPath$suffix"
+                if (Test-Path -LiteralPath $currentDb) { Remove-Item -LiteralPath $currentDb -Force }
+                $savedDb = Join-Path $dbBackupDir "printers.sqlite3$suffix"
+                if (Test-Path -LiteralPath $savedDb) { Copy-WithRetry $savedDb $currentDb }
+            }
+            Write-Warning "Banco restaurado de $dbBackupDir"
         }
         if ($backupInfo) {
             $backupExe = Join-Path $backupDir 'printers44.exe'

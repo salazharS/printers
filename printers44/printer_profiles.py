@@ -103,8 +103,24 @@ def profile_path(root=None):
     return os.path.join(project_path(root), "data", "printers.sqlite3")
 
 
+_profiles_cache = {}
+
+
 def load_profiles(root=None):
-    from .storage import open_store
+    # Cache por carimbo do banco: validar todos os perfis a cada
+    # impressora do catálogo era custo repetido por request.
+    import copy as _copy
+    from .canonical_store import canonical_db_path, db_file_stamp
+    from .storage import open_store, project_root
+    cache_key = None
+    try:
+        db_path = canonical_db_path(project_root(root))
+        cache_key = (str(db_path), db_file_stamp(db_path))
+        cached = _profiles_cache.get(cache_key)
+        if cached is not None:
+            return _copy.deepcopy(cached)
+    except Exception:
+        cache_key = None
     with open_store(root) as store:
         records = store.list_profile_records()
     if not records:
@@ -120,6 +136,9 @@ def load_profiles(root=None):
             store.replace_profile_records(payload["manufacturers"])
         return payload["manufacturers"]
     validate_profiles({"schemaVersion": 1, "manufacturers": records})
+    if cache_key is not None:
+        _profiles_cache.clear()
+        _profiles_cache[cache_key] = _copy.deepcopy(records)
     return records
 
 
