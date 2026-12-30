@@ -40,6 +40,10 @@ CONFIG_FILENAME = "notifications_config.json"
 STATE_FILENAME = "notifications_state.json"
 MAX_MESSAGE_CHARS = 8000
 EVENT_KEYS = ("critico", "error", "offline", "recovery")
+DEFAULT_MESSAGE_TEMPLATE = (
+    "🖨️ Printers · {empresa}\n{eventos}\nColeta de {data} {hora}")
+TEMPLATE_PLACEHOLDERS = ("empresa", "eventos", "impressora", "local",
+                         "estado", "detalhe", "icone", "data", "hora")
 _JID_RE = re.compile(r"^[^@\s/]+@[^@\s/]+\.[^@\s/]+$")
 
 
@@ -57,6 +61,7 @@ def default_config():
         "events": {"critico": True, "error": False,
                    "offline": False, "recovery": True},
         "offlineAfterCollections": 2,
+        "messageTemplate": DEFAULT_MESSAGE_TEMPLATE,
     }
 
 
@@ -168,6 +173,21 @@ def validate_config(payload, current=None):
     if not 1 <= offline_after <= 24:
         raise ValueError("Offline após quantas coletas deve ficar entre 1 e 24.")
     config["offlineAfterCollections"] = offline_after
+
+    template = str(config.get("messageTemplate") or "").strip() \
+        or DEFAULT_MESSAGE_TEMPLATE
+    if len(template) > 2000:
+        raise ValueError("O template da mensagem aceita até 2000 caracteres.")
+    unknown = sorted(set(re.findall(r"\{([a-z_]+)\}", template))
+                     - set(TEMPLATE_PLACEHOLDERS))
+    if unknown:
+        raise ValueError(
+            "Placeholder desconhecido no template: "
+            + ", ".join("{%s}" % name for name in unknown)
+            + ". Válidos: "
+            + ", ".join("{%s}" % name for name in TEMPLATE_PLACEHOLDERS)
+            + ".")
+    config["messageTemplate"] = template
 
     if config["enabled"]:
         if not config["senderJid"]:
@@ -366,21 +386,60 @@ def detect_events(snapshots, state, config):
     return events, proposed
 
 
-def format_message(events, config, when=None):
-    label = str(config.get("companyLabel") or "").strip()
-    header = "🖨️ Printers" + (f" · {label}" if label else "")
-    lines = [header]
-    for event in events:
-        where = f" ({event['location']})" if event.get("location") else ""
-        if event["status"] == "recovery":
-            lines.append(f"✅ {event['name']}{where} voltou ao normal")
-            continue
+def _event_line(event):
+    where = f" ({event['location']})" if event.get("location") else ""
+    if event["status"] == "recovery":
+        return f"✅ {event['name']}{where} voltou ao normal"
+    icon, title = _EVENT_LABELS[event["status"]]
+    detail = f": {event['detail']}" if event.get("detail") else ""
+    return f"{icon} {event['name']}{where} — {title}{detail}"
+
+
+def _event_values(event):
+    if event["status"] == "recovery":
+        icon, title = "✅", "Voltou ao normal"
+    else:
         icon, title = _EVENT_LABELS[event["status"]]
-        detail = f": {event['detail']}" if event.get("detail") else ""
-        lines.append(f"{icon} {event['name']}{where} — {title}{detail}")
-    stamp = (when or datetime.now().astimezone()).strftime("%d/%m/%Y %H:%M")
-    lines.append(f"Coleta de {stamp}")
-    return "\n".join(lines)[:MAX_MESSAGE_CHARS]
+    return {"impressora": str(event.get("name") or ""),
+            "local": str(event.get("location") or ""),
+            "estado": title,
+            "detalhe": str(event.get("detail") or ""),
+            "icone": icon}
+
+
+def format_message(events, config, when=None):
+    """Renderiza o template configurado com os eventos do ciclo.
+
+    Placeholders: {empresa} {eventos} {impressora} {local} {estado}
+    {detalhe} {icone} {data} {hora}. Com {eventos}, uma mensagem só
+    com uma linha por evento; sem {eventos}, o template é renderizado
+    uma vez por evento e as partes são unidas por linha em branco.
+    """
+    template = str(config.get("messageTemplate") or "").strip() \
+        or DEFAULT_MESSAGE_TEMPLATE
+    moment = when or datetime.now().astimezone()
+    label = str(config.get("companyLabel") or "").strip()
+    common = {"empresa": label,
+              "data": moment.strftime("%d/%m/%Y"),
+              "hora": moment.strftime("%H:%M"),
+              "eventos": "\n".join(_event_line(event) for event in events)}
+
+    def render(values):
+        text = template
+        for key, value in {**common, **values}.items():
+            text = text.replace("{%s}" % key, value)
+        if not label:
+            # Sem rótulo, não deixa o separador do cabeçalho pendurado.
+            text = re.sub(r"[ \t]*·[ \t]*(?=\n|$)", "", text)
+        return text.strip()
+
+    if "{eventos}" in template or len(events) <= 1:
+        first = _event_values(events[0]) if events else {}
+        message = render(first)
+    else:
+        message = "\n\n".join(render(_event_values(event))
+                                 for event in events)
+    return message[:MAX_MESSAGE_CHARS]
 
 
 def _client_for(root, config, password=None):
@@ -397,10 +456,11 @@ def _client_for(root, config, password=None):
 def send_test(root, config, password=None):
     """Mensagem de teste para todos os destinatários configurados."""
     client = _client_for(root, config, password)
-    label = str(config.get("companyLabel") or "").strip()
-    message = ("🖨️ Printers" + (f" · {label}" if label else "")
-               + "\nMensagem de teste da integração com o ChatSeguro. "
-                 "Se você recebeu, os alertas de impressora chegam aqui.")
+    message = format_message(
+        [{"name": "Impressora de teste", "location": "Teste",
+          "status": "critico", "detail": "Toner esgotado"}], config)
+    message += ("\n\nMensagem de teste da integração com o ChatSeguro "
+                "— nenhuma impressora real.")
     sent = []
     for recipient in config["recipients"]:
         sent.append({"to": recipient, "id": client.send(recipient, message)})

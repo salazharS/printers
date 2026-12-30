@@ -187,6 +187,28 @@ class TransitionTests(unittest.TestCase):
         events, state = detect_events([snapshot("offline")], state, cfg)
         self.assertEqual(events, [])  # não repete
 
+    def test_template_custom_grouped_and_per_event(self):
+        events = [
+            {"name": "PCP", "location": "Produção", "status": "critico",
+             "detail": "Black esgotado"},
+            {"name": "Expedição", "location": "", "status": "recovery",
+             "detail": ""}]
+        cfg = config(companyLabel="Matriz",
+                     messageTemplate="ALERTA {empresa}\n{eventos}\n{data} {hora}")
+        message = format_message(events, cfg)
+        self.assertTrue(message.startswith("ALERTA Matriz\n"))
+        self.assertIn("PCP (Produção) — Crítico: Black esgotado", message)
+        self.assertIn("Expedição", message)
+        # Sem {eventos}: repete o template por evento.
+        cfg = config(messageTemplate="{icone} {impressora}: {estado}")
+        self.assertEqual(
+            format_message(events, cfg),
+            "🔴 PCP: Crítico\n\n✅ Expedição: Voltou ao normal")
+        # Template vazio volta ao padrão; placeholder inválido é recusado.
+        self.assertIn("{eventos}", config(messageTemplate="")["messageTemplate"])
+        with self.assertRaises(ValueError):
+            config(messageTemplate="oi {foo}")
+
     def test_message_groups_events_with_label(self):
         cfg = config(companyLabel="Matriz")
         message = format_message(

@@ -25,7 +25,7 @@
     for (const scope of Object.keys(fieldMap)) {
       for (const id of fieldMap[scope]) $(id).disabled = !enabled;
     }
-    for (const id of ['ldapBindPassword', 'clearLdapBindPassword', 'ldapConnectionTestPassword', 'ldapTestUsername', 'ldapTestPassword', 'ldapSampleUsername', 'chatseguroEnabled', 'companyLabel', 'baseUrl', 'senderJid', 'recipients', 'eventCritico', 'eventError', 'eventOffline', 'eventRecovery', 'offlineAfterCollections', 'chatseguroPassword', 'clearChatseguroPassword']) {
+    for (const id of ['ldapBindPassword', 'clearLdapBindPassword', 'ldapConnectionTestPassword', 'ldapTestUsername', 'ldapTestPassword', 'ldapSampleUsername', 'chatseguroEnabled', 'companyLabel', 'baseUrl', 'senderJid', 'recipients', 'eventCritico', 'eventError', 'eventOffline', 'eventRecovery', 'offlineAfterCollections', 'chatseguroPassword', 'clearChatseguroPassword', 'messageTemplate', 'restoreTemplate']) {
       if ($(id)) $(id).disabled = !enabled;
     }
     for (const id of actionIds) if ($(id)) $(id).disabled = !enabled;
@@ -56,6 +56,7 @@
         events: {critico: $('eventCritico').checked, error: $('eventError').checked,
                  offline: $('eventOffline').checked, recovery: $('eventRecovery').checked},
         offlineAfterCollections: Number($('offlineAfterCollections').value),
+        messageTemplate: $('messageTemplate').value,
         password: $('chatseguroPassword').value,
         clearPassword: $('clearChatseguroPassword').checked,
       }};
@@ -95,6 +96,7 @@
         $('eventOffline').checked = Boolean(chatseguro.events?.offline);
         $('eventRecovery').checked = chatseguro.events?.recovery !== false;
         $('offlineAfterCollections').value = chatseguro.offlineAfterCollections || 2;
+        $('messageTemplate').value = chatseguro.messageTemplate || '';
         $('chatseguroPassword').value = '';
         $('clearChatseguroPassword').checked = false;
         $('chatseguroPasswordStatus').textContent = chatseguro.passwordConfigured
@@ -186,6 +188,9 @@
     for (const id of ['authenticationQuery', 'userFilter']) $(id).addEventListener('blur', () => validateLdap(false));
   }
   if (page === 'notifications') {
+    $('restoreTemplate').addEventListener('click', () => {
+      $('messageTemplate').value = '\u{1F5A8}\uFE0F Printers \u00B7 {empresa}\n{eventos}\nColeta de {data} {hora}';
+    });
     $('testChatseguro').addEventListener('click', async () => {
       const chatseguro = makePayload().notifications.chatseguro;
       if (!chatseguro.senderJid || !chatseguro.recipients.length) {
