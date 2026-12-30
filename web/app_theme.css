@@ -1890,7 +1890,7 @@ th.column-drop-after{box-shadow:inset -3px 0 0 var(--theme-accent,#1767a8)}
 .columns-order-controls button:hover:not(:disabled){color:var(--theme-accent,#1767a8);border-color:var(--theme-accent,#1767a8)}
 .columns-order-controls button:disabled{opacity:.35;cursor:default}
 .columns-dialog>footer{flex:0 0 auto;position:static;padding:.8rem 1.1rem}
-body.printer-dashboard .printer-name-cell{display:flex;align-items:flex-start;gap:.45rem}
+body.printer-dashboard .printer-name-wrap{display:flex;align-items:flex-start;gap:.45rem}
 body.printer-dashboard .printer-row-handle{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:26px;height:32px;margin-top:-2px;border:0;border-radius:7px;background:transparent;color:var(--theme-muted,#5b6b7c);cursor:grab;opacity:.55}
 body.printer-dashboard .printer-row-handle:hover{opacity:1;color:var(--theme-accent,#1767a8);background:color-mix(in srgb,var(--theme-accent,#1767a8) 10%,transparent)}
 body.printer-dashboard .printer-row-handle:active{cursor:grabbing}

@@ -26,11 +26,11 @@
     for (const scope of Object.keys(fieldMap)) {
       for (const id of fieldMap[scope]) $(id).disabled = !enabled;
     }
-    for (const id of ['ldapBindPassword', 'clearLdapBindPassword', 'ldapConnectionTestPassword', 'ldapTestUsername', 'ldapTestPassword', 'ldapSampleUsername', 'chatseguroEnabled', 'companyLabel', 'baseUrl', 'senderJid', 'recipients', 'eventCritico', 'eventError', 'eventOffline', 'eventRecovery', 'offlineAfterCollections', 'chatseguroPassword', 'clearChatseguroPassword', 'messageTemplate', 'restoreTemplate', 'backupEnabled', 'backupIntervalHours', 'backupDestination', 'backupRetention', 'scheduleEnabled', 'scheduleCollectOnStart', 'scheduleStartTime', 'scheduleEndTime', 'scheduleHolidays', 'scheduleBrazilHolidays']) {
+    for (const id of ['ldapBindPassword', 'clearLdapBindPassword', 'ldapConnectionTestPassword', 'ldapTestUsername', 'ldapTestPassword', 'ldapSampleUsername', 'chatseguroEnabled', 'companyLabel', 'baseUrl', 'senderJid', 'recipients', 'eventCritico', 'eventError', 'eventOffline', 'eventRecovery', 'offlineAfterCollections', 'chatseguroPassword', 'clearChatseguroPassword', 'messageTemplate', 'restoreTemplate', 'backupEnabled', 'backupIntervalHours', 'backupDestination', 'backupRetention', 'scheduleEnabled', 'scheduleCollectOnStart', 'scheduleStartTime', 'scheduleEndTime', 'scheduleHolidayDate', 'addScheduleHoliday', 'scheduleBrazilHolidays']) {
       if ($(id)) $(id).disabled = !enabled;
     }
     for (const id of actionIds) if ($(id)) $(id).disabled = !enabled;
-    document.querySelectorAll('#scheduleWeekdays input').forEach(el => { el.disabled = !enabled; });
+    document.querySelectorAll('#scheduleWeekdays input, #scheduleHolidayList button').forEach(el => { el.disabled = !enabled; });
   }
   function readValue(id) {
     const element = $(id);
@@ -54,7 +54,7 @@
         weekdays: [...document.querySelectorAll('#scheduleWeekdays input:checked')].map(el => Number(el.value)),
         startTime: $('scheduleStartTime').value,
         endTime: $('scheduleEndTime').value,
-        holidays: $('scheduleHolidays').value.split(/\r?\n/).map(v => v.trim()).filter(Boolean),
+        holidays: [...scheduleHolidays],
         useBrazilHolidays: $('scheduleBrazilHolidays').checked,
         collectOnWindowStart: $('scheduleCollectOnStart').checked,
       };
@@ -84,7 +84,32 @@
     }
     return payload;
   }
+  let scheduleHolidays = [];
+  function renderScheduleHolidays() {
+    if (page !== 'service') return;
+    const list = $('scheduleHolidayList');
+    list.innerHTML = scheduleHolidays.map(date => {
+      const [year, month, day] = date.split('-');
+      return `<li class="holiday-item"><span>${day}/${month}/${year}</span><button aria-label="Remover feriado ${day}/${month}/${year}" class="holiday-remove" data-holiday="${date}" type="button"><i aria-hidden="true" class="fas fa-xmark"></i></button></li>`;
+    }).join('');
+    $('scheduleHolidayEmpty').hidden = scheduleHolidays.length > 0;
+    list.querySelectorAll('button[data-holiday]').forEach(button => {
+      button.addEventListener('click', () => {
+        scheduleHolidays = scheduleHolidays.filter(date => date !== button.dataset.holiday);
+        renderScheduleHolidays();
+      });
+    });
+  }
   if (page === 'service') {
+    $('addScheduleHoliday').addEventListener('click', () => {
+      const date = $('scheduleHolidayDate').value;
+      if (!date) { setFeedback('Escolha uma data para adicionar o feriado.', 'error'); return; }
+      if (scheduleHolidays.includes(date)) { setFeedback('Esse feriado já está na lista.', 'error'); return; }
+      scheduleHolidays = [...scheduleHolidays, date].sort();
+      $('scheduleHolidayDate').value = '';
+      setFeedback('');
+      renderScheduleHolidays();
+    });
     const names = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
     $('scheduleWeekdays').innerHTML = names.map((name, day) =>
       `<label class="settings-inline" style="min-height:34px"><input type="checkbox" value="${day}" style="width:18px;height:18px"/> ${name}</label>`).join('');
@@ -150,7 +175,7 @@
         $('scheduleCollectOnStart').checked = agenda.collectOnWindowStart !== false;
         $('scheduleStartTime').value = agenda.startTime || '00:00';
         $('scheduleEndTime').value = agenda.endTime || '23:59';
-        $('scheduleHolidays').value = (agenda.holidays || []).join('\n');
+        scheduleHolidays = [...new Set(agenda.holidays || [])].sort(); renderScheduleHolidays();
         $('scheduleBrazilHolidays').checked = Boolean(agenda.useBrazilHolidays);
         const days = new Set(agenda.weekdays || [0,1,2,3,4,5,6]);
         document.querySelectorAll('#scheduleWeekdays input').forEach(el => { el.checked = days.has(Number(el.value)); });

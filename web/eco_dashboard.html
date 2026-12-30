@@ -96,9 +96,9 @@
     .eco-printer-table th{color:var(--theme-muted,#5b6b7c);font-size:.7rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase}
     .eco-printer-table tfoot td,.eco-printer-table tfoot th{border-top:2px solid var(--eco-pine-soft);border-bottom:0;font-weight:750}
     .eco-printer-copy{display:grid;gap:.12rem}.eco-printer-copy strong{color:var(--theme-text,#24364b);font-size:.88rem}.eco-printer-copy small{color:var(--theme-muted,#5b6b7c);font-size:.7rem}
-    .eco-pages-cell{display:grid;min-width:220px;gap:.32rem}
-    .eco-pages-cell>strong,.eco-value strong{color:var(--theme-text,#24364b);font-size:.92rem;font-variant-numeric:tabular-nums}
-    .eco-pages-cell small{color:var(--theme-muted,#5b6b7c);font-size:.72rem}
+    .eco-pages-wrap{display:grid;min-width:220px;gap:.32rem}
+    .eco-pages-wrap>strong,.eco-value strong{color:var(--theme-text,#24364b);font-size:.92rem;font-variant-numeric:tabular-nums}
+    .eco-pages-wrap small{color:var(--theme-muted,#5b6b7c);font-size:.72rem}
     .eco-share-bar{display:block;height:8px;border-radius:99px;background:color-mix(in srgb,var(--theme-success,#16845b) 14%,var(--theme-surface,#fff));overflow:hidden}
     .eco-share-bar span{display:block;height:100%;border-radius:99px;background:var(--eco-pine)}
     .eco-tree-grove{display:flex;flex-wrap:wrap;gap:.2rem;color:var(--eco-pine);font-size:.95rem;line-height:1}
@@ -339,8 +339,8 @@
           const tr=document.createElement('tr'),name=document.createElement('td');name.className='eco-printer-cell';
           const identity=document.createElement('div');identity.className='eco-printer-identity';
           const copy=document.createElement('span');copy.className='eco-printer-copy';const printerName=document.createElement('strong');printerName.textContent=item.printer.name;const serial=document.createElement('small');serial.textContent=item.printer.serial;copy.append(printerName,serial);identity.append(copy);name.append(identity);
-          const pages=document.createElement('td');pages.className='eco-pages-cell';const pageValue=document.createElement('strong'),share=document.createElement('small');
-          if(item.pages===null){pageValue.textContent='—';share.textContent='sem contador no período';pages.append(pageValue,share)}
+          const pages=document.createElement('td');const pagesWrap=document.createElement('div');pagesWrap.className='eco-pages-wrap';pages.append(pagesWrap);const pageValue=document.createElement('strong'),share=document.createElement('small');
+          if(item.pages===null){pageValue.textContent='—';share.textContent='sem contador no período';pagesWrap.append(pageValue,share)}
           else {
             const ratio=total?item.pages/total*100:0,treeEstimate=factors?item.pages*factors.trees:0,displayedTrees=Math.round(treeEstimate*2)/2,completeTrees=Math.floor(displayedTrees),hasHalfTree=displayedTrees-completeTrees>=.5;
             const treeCountText=new Intl.NumberFormat(regionalLocale,{maximumFractionDigits:1}).format(displayedTrees);
@@ -348,7 +348,7 @@
             const grove=document.createElement('span');grove.className='eco-tree-grove';grove.setAttribute('role','img');grove.setAttribute('aria-label',`Aproximadamente ${treeCountText} árvores equivalentes ao papel. Cada ícone inteiro representa uma árvore e o último pode representar meia árvore; não é contagem real de árvores abatidas.`);grove.title='Cada árvore inteira equivale a 1 unidade estimada; a meia árvore final equivale a 0,5. Não representa árvores efetivamente abatidas.';
             for(let index=0;index<completeTrees;index++){const tree=document.createElement('i');tree.className='fas fa-tree eco-tree-full';tree.setAttribute('aria-hidden','true');grove.append(tree)}
             if(hasHalfTree){const tree=document.createElement('span');tree.className='fas fa-tree eco-tree-half';tree.setAttribute('aria-hidden','true');const fill=document.createElement('i');fill.className='fas fa-tree eco-tree-half-fill';fill.setAttribute('aria-hidden','true');tree.append(fill);grove.append(tree)}
-            const bar=document.createElement('span');bar.className='eco-share-bar';const fill=document.createElement('span');fill.style.width=`${Math.max(2,ratio)}%`;bar.append(fill);pages.append(pageValue,bar,share,grove)
+            const bar=document.createElement('span');bar.className='eco-share-bar';const fill=document.createElement('span');fill.style.width=`${Math.max(2,ratio)}%`;bar.append(fill);pagesWrap.append(pageValue,bar,share,grove)
           }
           const water=document.createElement('td');water.className='eco-value';const waterValue=document.createElement('strong');waterValue.textContent=item.pages===null||!factors?'—':`${compact(item.pages*factors.water)} L`;water.append(waterValue);
           const carbon=document.createElement('td');carbon.className='eco-value';const carbonValue=document.createElement('strong');carbonValue.textContent=item.pages===null||!factors?'—':co2(item.pages);carbon.append(carbonValue);

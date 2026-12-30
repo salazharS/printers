@@ -699,7 +699,7 @@
                 const safeId = Number(printer.id);
                 row.dataset.serial = printer.serial || '';
                 row.innerHTML = `
-                    <td class="printer-name-cell"><button type="button" class="printer-row-handle" draggable="true" title="Arraste para reordenar" aria-label="Reordenar ${escapeHtml(printer.name)}: arraste, ou Alt mais setas para cima e para baixo"><i class="fas fa-bars" aria-hidden="true"></i></button><div><div class="printer-name"><a class="printer-name-link" href="printer.html?serial=${encodeURIComponent(printer.serial || '')}">${escapeHtml(printer.name)}</a></div><div class="printer-ip">${escapeHtml(printer.ip)}</div></div></td>
+                    <td class="printer-name-cell"><div class="printer-name-wrap"><button type="button" class="printer-row-handle" draggable="true" title="Arraste para reordenar" aria-label="Reordenar ${escapeHtml(printer.name)}: arraste, ou Alt mais setas para cima e para baixo"><i class="fas fa-bars" aria-hidden="true"></i></button><div><div class="printer-name"><a class="printer-name-link" href="printer.html?serial=${encodeURIComponent(printer.serial || '')}">${escapeHtml(printer.name)}</a></div><div class="printer-ip">${escapeHtml(printer.ip)}</div></div></div></td>
                     <td>${escapeHtml(printer.assetTag || '')}</td>
                     <td class="printer-serial-cell" title="${escapeHtml(printer.serial || '')}">${escapeHtml(printer.serial || '')}</td>
                     <td class="printer-manufacturer-cell" title="${escapeHtml(printer.manufacturerName || printer.manufacturer || '')}">${escapeHtml(printer.manufacturerName || printer.manufacturer || '')}</td>

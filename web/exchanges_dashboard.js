@@ -82,18 +82,18 @@
       values.forEach((value,index)=>{const cell=document.createElement('td');if(index===0&&(!event.detectedAt||event.dateStatus==='unknown')){const badge=document.createElement('span');badge.className='exchange-date-unknown';badge.textContent=value;cell.append(badge);}else cell.textContent=value;row.append(cell);});
       const origin=document.createElement('td'),badge=document.createElement('span');badge.className=`exchange-origin${isManual(event)?' manual':''}`;badge.textContent=isManual(event)?'Manual':'Automática';origin.append(badge);row.append(origin);
       const cycle=document.createElement('td');cycle.textContent=cycleText(event);row.append(cycle);
-      const actions=document.createElement('td');actions.className='exchange-actions-cell';
+      const actions=document.createElement('td');actions.className='exchange-actions-cell';const actionsWrap=document.createElement('div');actionsWrap.className='exchange-actions';actions.append(actionsWrap);
       const detail=document.createElement('button');detail.type='button';detail.className='btn-icon exchange-detail';detail.title='Ver detalhes da troca';
       detail.setAttribute('aria-label',`Ver detalhes da troca de ${event.consumableName||event.consumableKey||'consumível'} em ${event.printerName||event.serial||'impressora'}`);
       detail.setAttribute('aria-haspopup','dialog');detail.setAttribute('aria-controls','exchangeDetailModal');
       detail.innerHTML='<i class="fas fa-list" aria-hidden="true"></i>';
       detail.addEventListener('click',()=>openExchangeDetail(event,detail));
-      actions.append(detail);
+      actionsWrap.append(detail);
       if(isManual(event)){
         const group=document.createElement('div');group.className='exchange-actions';
         const edit=document.createElement('button');edit.type='button';edit.className='btn-icon';edit.title='Editar troca manual';edit.setAttribute('aria-label','Editar troca manual');edit.innerHTML='<i class="fas fa-pen" aria-hidden="true"></i>';edit.addEventListener('click',()=>openEdit(event));
         const remove=document.createElement('button');remove.type='button';remove.className='btn-icon exchange-delete';remove.title='Excluir troca manual';remove.setAttribute('aria-label','Excluir troca manual');remove.innerHTML='<i class="fas fa-trash" aria-hidden="true"></i>';remove.addEventListener('click',()=>removeEvent(event));
-        group.append(edit,remove);actions.append(group);
+        group.append(edit,remove);actionsWrap.append(group);
       }
       row.append(actions);body.append(row);
     });

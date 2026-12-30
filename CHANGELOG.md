@@ -1,5 +1,10 @@
 # Registro de alterações
 
+## Printers 5.3.1
+- Ajuste visual em Configurações: os cards de ação (agenda da coleta, Coletar agora, Testar envio, Fazer backup agora e demais ferramentas) usam o fundo padrão do tema, sem o fundo azulado.
+- Correção das tabelas de Impressoras, Consumíveis (estoque), Trocas e ECO: células com `display:flex/grid` direto no `<td>` quebravam altura da linha, alinhamento vertical e divisórias; o layout flex/grid agora fica num elemento interno e a célula volta a ser célula de tabela.
+- Feriados próprios da agenda de coleta ganham interface própria: campo de data com botão Adicionar e lista de datas cadastradas com remoção por item, ordenadas e sem duplicar — sem precisar digitar datas em formato cru, uma por linha.
+
 ## Printers 5.3.0
 - Agenda de coleta automática personalizável em Configurações → Serviço e coleta: dias da semana, janela de horário (pode atravessar a meia-noite), lista própria de feriados sem coleta, opção de feriados nacionais brasileiros calculados localmente (inclui Carnaval e Corpus Christi, pontos facultativos federais) e escolha de coletar ao entrar na janela ou esperar o intervalo. Tudo é configuração da instalação; o padrão é agenda desligada, mantendo o comportamento anterior. Fora da janela a coleta automática pausa (estado e próxima janela aparecem na tela e no health); "Coletar agora" manual funciona sempre e o backup periódico não é afetado. Na retomada, transições ocorridas durante a pausa notificam uma única vez, sem repetir estado já notificado.
 

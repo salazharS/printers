@@ -123,7 +123,7 @@ class V5MigrationTests(unittest.TestCase):
             self.assertEqual([], legacy_json_paths(root))
             self.assertEqual(1, len(read_all_history(str(root))["observations"]))
             self.assertEqual("sqlite", storage_status(root)["backend"])
-            self.assertEqual("5.3.0", APP_VERSION)
+            self.assertEqual("5.3.1", APP_VERSION)
 
 
 class V5RecordingAndAggregatesTests(unittest.TestCase):

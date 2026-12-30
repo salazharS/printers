@@ -173,5 +173,71 @@ class ResumeNotificationTests(unittest.TestCase):
             self.assertEqual(len(fake.sent), 2)
 
 
+class AgendaUiTest(unittest.TestCase):
+    """5.3.1: fundo padrao nos cards e feriados com UI de verdade."""
+
+    def _read(self, relative):
+        return (Path(__file__).resolve().parent.parent / relative).read_text(
+            encoding="utf-8")
+
+    def test_cards_de_acao_sem_fundo_colorido(self):
+        for page in ("settings.html", "settings_backup.html",
+                     "settings_grupos.html", "settings_https.html",
+                     "settings_ldap.html", "settings_notificacoes.html",
+                     "settings_servico.html"):
+            html = self._read(f"web/{page}")
+            rule = html.split(".settings-tool{", 1)[1].split("}", 1)[0]
+            self.assertIn("background:var(--theme-surface", rule, page)
+            self.assertNotIn("color-mix", rule, page)
+
+    def test_feriados_com_campo_de_data_e_lista(self):
+        html = self._read("web/settings_servico.html")
+        self.assertIn('id="scheduleHolidayDate" type="date"', html)
+        self.assertIn('id="addScheduleHoliday"', html)
+        self.assertIn('id="scheduleHolidayList"', html)
+        self.assertNotIn('id="scheduleHolidays"', html)
+        self.assertNotIn("um por linha", html)
+        # Checkbox de feriados nacionais continua.
+        self.assertIn('id="scheduleBrazilHolidays"', html)
+
+    def test_js_adiciona_remove_e_nao_duplica_feriado(self):
+        js = self._read("web/settings_page.js")
+        self.assertIn("scheduleHolidays.includes(date)", js)
+        self.assertIn("scheduleHolidays.filter(date => date !== button.dataset.holiday)", js)
+        self.assertIn("[...scheduleHolidays, date].sort()", js)
+        self.assertIn("holidays: [...scheduleHolidays]", js)
+        self.assertNotIn("$('scheduleHolidays')", js)
+
+
+class TabelasCelulasTest(unittest.TestCase):
+    """5.3.1: nenhum td com display flex/grid direto (quebra a linha)."""
+
+    def _read(self, relative):
+        return (Path(__file__).resolve().parent.parent / relative).read_text(
+            encoding="utf-8")
+
+    def test_nome_da_impressora_flex_no_div_interno(self):
+        css = self._read("web/app_theme.css")
+        self.assertIn(".printer-name-wrap{display:flex", css)
+        self.assertNotIn(".printer-name-cell{display:flex", css)
+        html = self._read("web/printer_dashboard.html")
+        self.assertIn('<td class="printer-name-cell"><div class="printer-name-wrap">', html)
+
+    def test_acoes_estoque_e_trocas_em_div_interno(self):
+        toner = self._read("web/toner_dashboard.html")
+        self.assertNotIn("insertCell();actions.className='action-buttons'", toner)
+        self.assertIn("actionsCell.append(actions)", toner)
+        trocas_css = self._read("web/trocas_dashboard.html")
+        self.assertNotIn(".exchange-actions-cell{display:flex", trocas_css)
+        trocas_js = self._read("web/exchanges_dashboard.js")
+        self.assertIn("actionsWrap.className='exchange-actions'", trocas_js)
+
+    def test_eco_paginas_grid_no_div_interno(self):
+        eco = self._read("web/eco_dashboard.html")
+        self.assertIn(".eco-pages-wrap{display:grid", eco)
+        self.assertNotIn(".eco-pages-cell{display:grid", eco)
+        self.assertIn("pagesWrap.className='eco-pages-wrap'", eco)
+
+
 if __name__ == "__main__":
     unittest.main()

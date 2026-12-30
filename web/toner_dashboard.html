@@ -234,7 +234,7 @@
         const compatible=(item.compatiblePrinterModels||[]).join(', ')||'Modelos não informados';
         row.innerHTML=`<td><strong>${esc(item.consumableName||item.consumableKey)}</strong><small>${esc(item.consumableKey||'')}</small></td><td>${esc(`${item.brand||''} ${item.model||''}`.trim()||'Produto não informado')}</td><td>${esc(compatible)}</td><td>${esc(stockScopeLabel(item))}</td><td>${dateText(item.purchaseDate)}</td><td>${Number.isFinite(Number(item.amountPaid))&&item.amountPaid!==''&&item.amountPaid!==null?money.format(Number(item.amountPaid)):'—'}</td>`;
         row.dataset.unitId=item.id||'';row.dataset.poolRef=item.poolId||'';
-        const actions=row.insertCell();actions.className='action-buttons';
+        const actionsCell=row.insertCell();const actions=document.createElement('div');actions.className='action-buttons';actionsCell.append(actions);
         const edit=document.createElement('button');edit.type='button';edit.className='btn-icon stock-edit';edit.title='Editar unidade';edit.setAttribute('aria-label',`Editar ${item.consumableName||'consumível'} ${item.brand||''} ${item.model||''}`);edit.innerHTML='<i class="fas fa-pen" aria-hidden="true"></i>';
         const remove=document.createElement('button');remove.type='button';remove.className='btn-icon stock-remove';remove.title='Excluir unidade do estoque';remove.setAttribute('aria-label',`Excluir ${item.consumableName||'consumível'} ${item.brand||''} ${item.model||''}`);remove.innerHTML='<i class="fas fa-trash" aria-hidden="true"></i>';
         actions.append(edit,remove);
@@ -247,7 +247,7 @@
         const values=group.items.map(i=>Number(i.amountPaid)).filter(v=>Number.isFinite(v));
         const valueText=values.length?(Math.min(...values)===Math.max(...values)?money.format(values[0]):`${money.format(Math.min(...values))} – ${money.format(Math.max(...values))}`):'—';
         row.innerHTML=`<td><strong>${esc(first.consumableName||first.consumableKey)}</strong><small>${esc(first.consumableKey||'')}</small></td><td>${esc(`${first.brand||''} ${first.model||''}`.trim()||'Produto não informado')}</td><td>${esc(group.compatible)}</td><td>${esc(stockScopeLabel(first))}</td><td><span class="stock-group-qty">${group.items.length} unidades</span></td><td>${valueText}</td>`;
-        const actions=row.insertCell();actions.className='action-buttons';
+        const actionsCell=row.insertCell();const actions=document.createElement('div');actions.className='action-buttons';actionsCell.append(actions);
         const toggle=document.createElement('button');toggle.type='button';toggle.className='btn-icon stock-group-toggle';
         toggle.title=expanded?'Recolher unidades':'Ver unidades';toggle.setAttribute('aria-label',`${toggle.title} de ${first.consumableName||'consumível'}`);toggle.setAttribute('aria-expanded',expanded?'true':'false');
         toggle.innerHTML=`<i class="fas ${expanded?'fa-chevron-up':'fa-chevron-down'}" aria-hidden="true"></i>`;
